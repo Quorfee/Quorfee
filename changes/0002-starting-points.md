@@ -1,13 +1,13 @@
 # Change 0002: Starting points, the starter repository and pinned technology
 
-- **Status:** Proposed. Pending owner approval. No edits applied.
+- **Status:** Approved by the owner on 13 December 2026, with both informers decided as recommended. Edits applied.
 - **Kind:** Suite-level change to Quorfee's own suite (ideas and backlog). No Vision document changes.
 - **Requested by:** owner, in conversation, 13 December 2026
 - **Drafted by:** an AI agent session, acting for the architect role
 - **Gate:** owner (Quorfee's own profile: ideas and backlog changes need owner approval)
 - **Builds on:** [Change 0001](0001-suite-repository.md), the suite repository
 
-> This record's format is provisional. The Change format is settled by M2-06. Until then, this file holds the change record. Nothing in sections 1 to 6 has been applied. They are applied exactly as written once the owner approves.
+> This record's format is provisional. The Change format is settled by M2-06. Until then, this file holds the change record. The owner approved the change on 13 December 2026, and the edits in sections 1 to 6 have been applied exactly as written below, with one correction: the new Test in section 4 is M5-02.V4, added after M5-02.V3, because M5-02.V3 already existed and IDs are never reused.
 
 ## What
 
@@ -198,10 +198,10 @@ Add a new Requirement after M5-02.R3:
 
 In M5-02.T1, change "**Implements:** M5-02.R1, M5-02.R2, M5-02.R3" to "**Implements:** M5-02.R1, M5-02.R2, M5-02.R3, M5-02.R4".
 
-Add a new Test after M5-02.V2:
+Add a new Test after M5-02.V3:
 
 ```markdown
-### M5-02.V3: A generated app builds from its pins and without Quorfee
+### M5-02.V4: A generated app builds from its pins and without Quorfee
 - **Type:** Test
 - **Verifies:** M5-02.R4
 - **Test level:** End-to-end
@@ -245,7 +245,7 @@ Each release is also published as a ready-made starter repository (M2-08).
 
 **Recommendation:** option 3, settled in M2-08.T1 with the owner's approval.
 
-**Decided by:** owner. Open.
+**Decided by:** owner, 13 December 2026: option 3. Libraries are fetched by pin by default, and a copy in the app repository is offered through the adapter as an informed choice. M2-08.T1 writes this into the starter specification and pin schema.
 
 ## Informer 2: starting a new suite from an existing suite
 
@@ -259,11 +259,11 @@ Each release is also published as a ready-made starter repository (M2-08).
 
 **Recommendation:** option 3. No backlog edit is proposed for it in this change.
 
-**Decided by:** owner. Open.
+**Decided by:** owner, 13 December 2026: option 3. A new suite may start as a full copy of an existing one. Layered suites are left for a separate Change, raised when an organisation owner needs them.
 
 ## Approval
 
-- [ ] Owner approves the idea text in section 1.
-- [ ] Owner approves the backlog edits in sections 2 to 6.
-- [ ] Informer 1, where an app's libraries come from: owner decides (recommended: option 3, settled in M2-08.T1).
-- [ ] Informer 2, starting a suite from a suite: owner decides (recommended: option 3).
+- [x] Owner approves the idea text in section 1 (13 December 2026). Applied.
+- [x] Owner approves the backlog edits in sections 2 to 6 (13 December 2026). Applied.
+- [x] Informer 1, where an app's libraries come from: option 3, as recommended.
+- [x] Informer 2, starting a suite from a suite: option 3, as recommended.

@@ -1,7 +1,7 @@
 # Quorfee
 ## Idea: The Suite Repository
 
-> Approved by the owner on 13 December 2026 as an idea document, through [Change 0001](changes/0001-suite-repository.md). It expresses the owner's intent and is not part of the Vision.
+> Approved by the owner on 13 December 2026 as an idea document, through [Change 0001](changes/0001-suite-repository.md), and amended through [Change 0002](changes/0002-starting-points.md). It expresses the owner's intent and is not part of the Vision.
 
 *One place for everything a suite knows.*
 
@@ -54,6 +54,16 @@ That is the contract. Which technology provides it is the owner's choice.
 - **Inside the suite repository** is the simplest choice: one history and one place to look. It suits individuals and small suites.
 - **A standalone app repository** has its own access, releases and history. It suits an app that is handed over, sold, published to a marketplace or worked on by a different team.
 - The choice can change later. An app moved out of the suite repository takes its history with it.
+
+### Starting points
+
+Getting from nothing to building apps goes through three starting points, each built on the one before:
+
+- **The Quorfee bundle.** Skills, role definitions, workflows, schemas and templates. It holds no technology, no adapter and no answers. `quorfee init` installs it into a new suite repository.
+- **A ready-made starter.** For anyone who would rather copy than run a command, each bundle release is also published as a starter repository: the bundle already installed, stamped with its version so it can be checked and upgraded later. It is the same thing as a fresh `init`, never a second source. One form of it always needs nothing to buy and works offline. On first use it starts the setup interview.
+- **Your suite.** Once the owner has answered the interview and the team has added its rules, roles and skills, the suite records the adapters the owner chose, and pins their versions and the libraries they bring. Each new app starts from the suite and inherits those pins. This is where "baked-in" technology belongs: an organisation can keep a suite with its approved technology and start every app from it.
+
+Technology never goes into the Quorfee bundle or the starter. It enters a suite only through the adapters its owner chose. An app built from the suite takes its libraries from the pins, and still builds and runs if Quorfee and the suite are taken away.
 
 ### What stays out of the repository
 

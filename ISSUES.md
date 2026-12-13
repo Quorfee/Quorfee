@@ -20,7 +20,7 @@ Backlog for Quorfee. It is structured as **Features**, **Requirements**, **Tasks
 - `ETHOS.md` and the other Vision documents it lists change only through an owner-approved Change. The ideas documents (`README.md`, `IDEAS.md`, `EXAMPLES.md` and each idea file) express the owner's intent. Agents may propose changes to them but must mark them for owner approval and never treat them as acceptance criteria to fill in on their own.
 - **Initial scope is individual and business apps**. Don't build game-specific features, owner types or adapters until the games stream starts; raise anything that seems to need them as an informer. Deferred game work is listed under "Deferred: games stream" at the end of this file and is not loaded as issues.
 - **Consistency and memory** ([CONSISTENCY.md](CONSISTENCY.md)). Change what the issue or change asks for, and keep everything else as it was. Don't re-decide layout, wording, structure or defaults that nobody asked to change. Record the decisions you make beyond the requirements, and read the existing ones before you start. A change you think is an improvement but nobody asked for is raised as an informer, never slipped in.
-- **Suite repository** ([SUITE_REPOSITORY.md](SUITE_REPOSITORY.md)). A suite and its apps live in repositories: the suite level in a suite repository, and each app either in it or in an app repository that inherits a pinned, versioned copy of the suite's files. The repository is a capability chosen through an adapter. Never assume a particular version control system or hosting service in the core, a contract or a requirement. Secrets and the owner's live data never go in a repository.
+- **Suite repository** ([SUITE_REPOSITORY.md](SUITE_REPOSITORY.md)). A suite and its apps live in repositories: the suite level in a suite repository, and each app either in it or in an app repository that inherits a pinned, versioned copy of the suite's files. The repository is a capability chosen through an adapter. Never assume a particular version control system or hosting service in the core, a contract or a requirement. Secrets and the owner's live data never go in a repository. A suite starts from the Quorfee bundle, either through `quorfee init` or from the ready-made starter generated from it (M2-08). Neither holds an adapter, technology library or profile answer. Technology enters a suite only through the adapters its profile selects, pinned with their libraries, and apps inherit the pins.
 - Who satisfies a gate (AI role, human or both) comes from the owner's profile. Do not hard-code "a human must confirm"; ship it as a profile default instead.
 
 ## Issue structure
@@ -588,7 +588,7 @@ Read the slice for technology terms. Check the report covers every item in M0-05
 - **Depends on:** M0-02, M0-03
 - **Context:** AI_SKILL_BASED.md, EXAMPLES.md
 
-A versioned bundle of agent instruction files, skills, role definitions, workflow definitions, schemas and templates that can be installed into any repository.
+A versioned bundle of agent instruction files, skills, role definitions, workflow definitions, schemas and templates that can be installed into any repository. Each release is also published as a ready-made starter repository (M2-08).
 
 ### M1-01.R1: The bundle is specified as a versioned, language-neutral contract
 - **Type:** Requirement
@@ -1342,6 +1342,107 @@ Create one sample app inside the suite and one standalone. Make the suite unreac
 - **Test level:** Integration
 
 Add a credential and a sample data export to a suite repository and to an app repository. `quorfee check` fails on each and names the file.
+
+## M2-08: Starting points: the starter repository and pinned technology
+- **Type:** Feature
+- **Milestone:** Iteration 2 – Profiles, adapters, rules and change records
+- **Labels:** platform, suite
+- **Owning role:** architect
+- **Layer:** Suite level
+- **Depends on:** M1-01, M1-02, M2-02, M2-07
+- **Context:** SUITE_REPOSITORY.md, ADAPTERS.md, LAYERS.md, LICENSING_INTENT.md
+
+A team can start from a ready-made starter repository instead of running `quorfee init`, with the same result. Once the owner has chosen adapters, the suite pins them and the libraries they bring, and every app inherits the pins.
+
+### M2-08.R1: The starter repository is the bundle, already installed, never a second source
+- **Type:** Requirement
+- **Kind:** Constraint
+- **Principle:** Minimalistic
+- **Source:** SUITE_REPOSITORY.md
+
+**Acceptance criteria**
+- [ ] A starter is generated from each bundle release by the same steps as a non-interactive `quorfee init` with no answers given.
+- [ ] It carries the bundle version and integrity hash, and `quorfee status` and `quorfee upgrade` work on it as on a fresh `init`.
+- [ ] It holds no adapter, technology library, profile answer or sample-domain content.
+- [ ] On first use it starts the profile interview (M2-01).
+
+### M2-08.R2: The starter can be had with nothing to buy, and no hosting service is assumed
+- **Type:** Requirement
+- **Kind:** Functional
+- **Principle:** Open
+- **Source:** SUITE_REPOSITORY.md, INFORMED_CHOICE.md
+
+**Acceptance criteria**
+- [ ] Each repository adapter declares whether, and in what form, it can offer the starter.
+- [ ] At least one form needs nothing to buy and works offline.
+- [ ] A hosting service's template feature, where used, is offered through that service's adapter and is never the only way.
+
+### M2-08.R3: A suite pins its adapters and their libraries, and its apps inherit the pins
+- **Type:** Requirement
+- **Kind:** Functional
+- **Principle:** Governed
+- **Source:** SUITE_REPOSITORY.md, ADAPTERS.md
+
+**Acceptance criteria**
+- [ ] The profile records each selected adapter with its version and integrity hash, and each library that adapter brings into an app with its version and licence.
+- [ ] An app inherits the pins through its pinned copy of the suite (M2-07.R3).
+- [ ] An app may add an adapter. Changing an inherited pin fails `quorfee check` and raises an informer, unless it comes through a suite-level Change.
+- [ ] `quorfee status` lists the pins and shows which apps are behind the suite's pins.
+
+### M2-08.T1: Write the starter specification and the pin schema
+- **Type:** Task
+- **Owning role:** architect
+- **Responsibility:** guard-contracts
+- **Area:** contracts
+- **Needs owner approval:** Yes
+- **Implements:** M2-08.R1, M2-08.R3
+
+Includes the owner's choice on where an app's libraries come from at build time (see the informer in Change 0002).
+
+### M2-08.T2: Generate and publish the starter with each bundle release
+- **Type:** Task
+- **Owning role:** release-engineer
+- **Responsibility:** maintain-pipeline
+- **Area:** .github
+- **Implements:** M2-08.R1, M2-08.R2
+
+### M2-08.T3: Implement pin recording, inheritance and status in the core
+- **Type:** Task
+- **Owning role:** application-developer
+- **Responsibility:** build-app
+- **Area:** core
+- **Implements:** M2-08.R3
+
+### M2-08.T4: Declare starter forms in the reference repository adapter
+- **Type:** Task
+- **Owning role:** application-developer
+- **Responsibility:** build-app
+- **Area:** adapters
+- **Implements:** M2-08.R2
+
+Offers at least the offline form. A hosting service's template feature, if offered, is an addition.
+
+### M2-08.V1: The starter and a fresh `init` give the same suite
+- **Type:** Test
+- **Verifies:** M2-08.R1, M2-08.R2
+- **Test level:** Integration
+
+Run a non-interactive `quorfee init` in an empty folder. Separately, unpack the offline starter for the same bundle release. Apart from ids and timestamps, `.quorfee/` is the same in both. `quorfee status` and `quorfee upgrade` succeed on both, and a tampered starter is refused.
+
+### M2-08.V2: The starter holds no technology
+- **Type:** Test
+- **Verifies:** M2-08.R1
+- **Test level:** Contract
+
+The starter validates against its schema, contains no adapter and no technology library, has an empty profile, and a scan finds no sample-domain term from `samples/`.
+
+### M2-08.V3: Apps inherit the pins, and an override is refused
+- **Type:** Test
+- **Verifies:** M2-08.R3
+- **Test level:** Integration
+- **Sample domains:** Both
+
+In a suite with one adapter pinned, create one app inside the suite and one standalone. Both show the pin in `quorfee status`. Adding a second adapter in one app is accepted. Changing the inherited pin in an app fails `quorfee check` and raises an informer. A new pin made through a suite-level Change is offered to both apps through their gates, and `status` shows each app behind until it accepts.
 
 ---
 
@@ -2573,7 +2674,7 @@ With an organisation profile on the corporate pattern and the BPMN skill loaded,
 - **Labels:** orchestration
 - **Owning role:** project-manager
 - **Layer:** Core
-- **Depends on:** M5-01, M4-01, M4-06, M4-07
+- **Depends on:** M5-01, M4-01, M4-06, M4-07, M2-08
 - **Context:** EXAMPLES.md, CONSISTENCY.md
 
 The Project Manager plans tasks; the Database Developer, ORM Developer, UX Designer and Application Developer roles generate model, data layer and screens **through the adapters in the owner's profile**, using the workflow engine. The output is a runnable app in the owner's repo.
@@ -2605,12 +2706,22 @@ The Project Manager plans tasks; the Database Developer, ORM Developer, UX Desig
 **Acceptance criteria**
 - [ ] Roles write the decisions they make beyond the requirements to the app memory, and read it before every later build.
 
+### M5-02.R4: Generated apps build from the suite's pins and never need Quorfee
+- **Type:** Requirement
+- **Kind:** Constraint
+- **Principle:** Layered
+- **Source:** LAYERS.md, SUITE_REPOSITORY.md
+
+**Acceptance criteria**
+- [ ] A generated app's build takes its libraries only from its suite's pins (M2-08.R3), never from the bundle.
+- [ ] With Quorfee and the suite removed, the app still builds and runs.
+
 ### M5-02.T1: Implement plan-and-build orchestration through the workflow engine
 - **Type:** Task
 - **Owning role:** application-developer
 - **Responsibility:** build-app
 - **Area:** core
-- **Implements:** M5-02.R1, M5-02.R2, M5-02.R3
+- **Implements:** M5-02.R1, M5-02.R2, M5-02.R3, M5-02.R4
 
 ### M5-02.V1: Prototype of each sample domain on profile A
 - **Type:** Test
@@ -2635,6 +2746,15 @@ A lint finds no sample-domain term and no adapter id in the orchestration code.
 - **Sample domains:** Both
 
 After a build, the app memory holds the decisions made; a second build reads it and makes the same decisions.
+
+### M5-02.V4: A generated app builds from its pins and without Quorfee
+- **Type:** Test
+- **Verifies:** M5-02.R4
+- **Test level:** End-to-end
+- **Sample domains:** Both
+- **Technology profiles:** A (.NET)
+
+Generate each sample app, then copy the app repository to a machine with neither Quorfee nor the suite present. It builds and starts. Every library it uses matches a pin, and none comes from the bundle.
 
 ## M5-03: Security review gate
 - **Type:** Feature
@@ -4050,7 +4170,7 @@ A known-vulnerable dependency in a deployed sample app produces a change and a p
 - **Depends on:** M4-02, M5-06, M1-01
 - **Context:** DATA_MANAGEMENT.md, LIFECYCLE.md (Upgrade)
 
-When a new Quorfee bundle, library or adapter version is released, assess each deployed app, raise an upgrade change, apply library and data migrations, and redeploy through the normal gates. How this works depends on the embedding model chosen in M0-04.
+When a new Quorfee bundle, library or adapter version is released, assess each deployed app and raise an upgrade change. A library or adapter upgrade first changes the suite's pins (M2-08), which then reach each app through its own gate (M2-07.R4). Apply library and data migrations, and redeploy through the normal gates. How Quorfee runtime code, if any, is upgraded depends on the embedding model chosen in M0-04.
 
 ### M9-07.R1: Deployed apps can be upgraded with their data preserved
 - **Type:** Requirement
