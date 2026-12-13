@@ -16,7 +16,7 @@
 3. **Iterations stay as milestones**, set on Feature and Task issues.
 4. **Custom issue fields and issue types are dropped.** Their values become plain text in the spec files and issue bodies, with the same allowed values. `feature`, `task` and `role:<id>` labels do the slicing.
 5. **`ISSUES.md` keeps the conventions** for agents and describes the new structure. The backlog moves to [`backlog/`](../backlog/README.md).
-6. **A loader that respects GitHub's limits** ([`scripts/backlog/load_github.py`](../scripts/backlog/load_github.py)): dry run by default, paced writes that honour Retry-After, resumable, reuses existing issues by ID, and makes no Projects API calls (the Project's auto-add workflow picks the issues up).
+6. **A loader that respects GitHub's limits** ([`scripts/backlog/load_github.py`](../scripts/backlog/load_github.py)): dry run by default; writes kept below GitHub's secondary limits (1 s apart, at most 60 a minute and 400 an hour); waits as long as GitHub asks when throttled; resumable from saved progress instead of rolled back; reuses existing issues by ID and never creates one twice, even after a timeout; makes no Projects API calls (the Project's auto-add workflow picks the issues up). Tested against a fake GitHub ([`test_load_github.py`](../scripts/backlog/test_load_github.py)).
 7. **Tasks can be loaded an iteration at a time** (`--iterations 0-2`), so the Project holds the work in hand, not the whole plan.
 
 IDs don't change. Nothing in the content of the backlog changes: [`scripts/backlog/split_issues.py`](../scripts/backlog/split_issues.py) moved it mechanically, and every line of every item was checked to be present in the new files.
@@ -36,5 +36,5 @@ IDs don't change. Nothing in the content of the backlog changes: [`scripts/backl
 ## Informers for the owner
 
 1. **Old issues.** If the 504 issues from the earlier load still exist, the loader can reuse their Features and Tasks and close the Requirement and Test issues as *not planned*, each with a link to its spec file (`--close-superseded`). *Recommended:* do that, rather than deleting them, so history and links are kept. Alternatively, delete the old issues and Project in GitHub first and load fresh.
-2. **How much to load.** *Recommended:* load all 74 Features, and the Tasks of Iterations 0 to 2 (40 Tasks), and load later iterations' Tasks when they are planned. Alternatively, load all 123 Tasks now (about 13 minutes).
+2. **How much to load.** *Recommended:* load all 74 Features, and the Tasks of Iterations 0 to 2 (40 Tasks), and load later iterations' Tasks when they are planned. Alternatively, load all 123 Tasks now (384 writes, about 6 minutes).
 3. **Feature dependencies.** *Recommended:* keep "Depends on" as links in the Feature issue body (no extra calls). Alternatively, `--dependencies` also records them as GitHub blocked-by links, about 100 more calls.
