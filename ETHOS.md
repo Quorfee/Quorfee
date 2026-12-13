@@ -5,7 +5,7 @@
 >
 > Vision v1.2 is this document together with [Informed Choice](INFORMED_CHOICE.md), [Adapters](ADAPTERS.md), [Informers](INFORMERS.md), [Open Adaptation](OPEN_ADAPTATION.md), [Licensing Intent](LICENSING_INTENT.md) and [No Leaking Between Layers](LAYERS.md).
 >
-> Changes: v1.1 added principle 7, Layered ([changes/VISION-1.1.md](changes/VISION-1.1.md)). v1.2 added "Quorfee applied to itself" ([changes/VISION-1.2.md](changes/VISION-1.2.md)).
+> Changes: v1.1 added principle 7, Layered. v1.2 added "Quorfee applied to itself".
 
 ### The vision
 

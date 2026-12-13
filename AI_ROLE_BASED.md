@@ -24,5 +24,3 @@ When creating an application or suite of applications the organisation or indivi
 Each will have skills appropriate to the role but using any AI model or provider that the owner chooses.
 
 The key takeaway is that these roles are distinct and define the responsibilities each must fulfil. Each role can also challenge the other roles when they overstep their responsibilities.
-
-The roles, the responsibilities each holds and the skills each draws on are set out in the [role catalogue](docs/roles/CATALOGUE.md), based on a comparison of how [SMEs and large corporations](docs/roles/LANDSCAPE.md) build business applications today.

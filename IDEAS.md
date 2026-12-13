@@ -22,7 +22,6 @@ The vision and its seven principles (minimalistic, adaptive, open, governed, goa
 
 - [Quorfee Applied to Itself](SELF_APPLIED.md)
 
-
 ### Areas
 
 - [Organisations](ORGANISATIONS.md)
@@ -30,7 +29,6 @@ The vision and its seven principles (minimalistic, adaptive, open, governed, goa
 - [Individuals](INDIVIDUALS.md)
 
 - [Creatives](CREATIVES.md)
-
 
 ### Actors
 
@@ -42,7 +40,6 @@ The vision and its seven principles (minimalistic, adaptive, open, governed, goa
 
   - [Workflow Based](AI_WORKFLOW_BASED.md)
 
-
 - Human Intelligence
 
   - [Responsibility Based](HI_RESPONSIBILITY_BASED.md)
@@ -50,7 +47,6 @@ The vision and its seven principles (minimalistic, adaptive, open, governed, goa
   - [Training Based](HI_TRAINING_BASED.md)
 
   - [Process Based](HI_PROCESS_BASED.md)
-
 
 ### Architecture
 
@@ -63,7 +59,6 @@ The vision and its seven principles (minimalistic, adaptive, open, governed, goa
 - [Lifecycle](LIFECYCLE.md)
 
 - [Consistency and Memory](CONSISTENCY.md)
-
 
 ### Targets
 
@@ -81,7 +76,6 @@ The vision and its seven principles (minimalistic, adaptive, open, governed, goa
 
 - [Form Factor](FORM_FACTOR.md)
 
-
 ### Intent
 
 - [Portal Application Suite](PORTAL_APPS.md)
@@ -89,7 +83,6 @@ The vision and its seven principles (minimalistic, adaptive, open, governed, goa
 - [Native Application Suite](NATIVE_APPS.md)
 
 - [Marketplace Applications](MARKETPLACE_APPS.md)
-
 
 ### Abilities
 

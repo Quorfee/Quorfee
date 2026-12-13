@@ -29,5 +29,6 @@ Quorfee is governed by the same principles it helps others follow. Where its own
 The examples in these documents (a golf society app, SQL Server, .NET and so on) illustrate the vision. They are not specifications, and none of them is meant to be built literally.
 
 The [Vision and Ethos](ETHOS.md) document provides further guidance.
+
 - [Ideas](IDEAS.md)
 - [Examples](EXAMPLES.md)
