@@ -1,11 +1,11 @@
 # Quorfee – Issues for AI Agent Sessions
 
-Backlog for the plan in [PROJECT_PLAN.md](PROJECT_PLAN.md). The backlog is structured as **Features**, **Requirements**, **Tasks** and **Tests**, so it can be loaded into GitHub with a custom issue type for each and custom issue fields where they help (see "Issue structure"). Each issue is self-contained enough for an AI agent session to pick it up alone, starting from its Feature.
+Backlog for Quorfee. It is structured as **Features**, **Requirements**, **Tasks** and **Tests**, so it can be loaded into GitHub with a custom issue type for each and custom issue fields where they help (see "Issue structure"). Each issue is self-contained enough for an AI agent session to pick it up alone, starting from its Feature.
 
 ## Conventions for agents
 
-- Read `LINE_IN_THE_SAND.md` first: it is the agreed baseline, and everything in it is settled. Then read `ETHOS.md`. It is the owner-approved vision and seven principles (minimalistic, adaptive, open, governed, goal focused, role based, layered) and it overrides anything else. If an issue seems to conflict with it, stop and raise an informer for the owner.
-- Then read `README.md`, `IDEAS.md`, `EXAMPLES.md` and the "Context" docs listed in the Feature. Then read "What Quorfee is, and what it is not" in `PROJECT_PLAN.md`.
+- Read `ETHOS.md` first. It is the owner-approved vision and seven principles (minimalistic, adaptive, open, governed, goal focused, role based, layered) and it overrides anything else. If an issue seems to conflict with it, stop and raise an informer for the owner.
+- Then read `README.md`, `IDEAS.md`, `EXAMPLES.md` and the "Context" docs listed in the Feature.
 - **Examples illustrate, never specify.** Quorfee is a framework, not an app. The golf society, Nickname, Golfer Age, expense approval and every other example are sample domains, used only as test data under `samples/`. Never put a sample-domain concept in Quorfee's core, schemas, roles, skills or code. The two sample domains are the **golf society** and **business analysis** (actors, processes, requirements, entities, measures and metrics, with discussion and change history). Where an acceptance criterion names one, it must pass with both. The business analysis sample shares vocabulary with Quorfee's own concepts but must never be used as, or wired into, Quorfee's own requirements or change records.
 - **Requirements are goal focused and technology-free.** They may name open standards and compliance goals (OAuth 2.0, WCAG, GDPR), never products, vendors or implementations. Technologies named in examples (SQL Server, .NET, Azure, OAuth2, React, MAUI, Blazor…) are placeholders for the owner's choice, not defaults. Technology belongs only in suite-level **adapters** in the owner's profile. Requirements never mention tables, ORMs, column types, frameworks or providers. Swapping an adapter must change no requirement.
 - **Reference technology profiles** for testing: **A: .NET** (built first; owner's preference) and **B: TypeScript/React**. They are the owner's test choices, not Quorfee defaults. Nothing in the core may assume either.
@@ -13,12 +13,12 @@ Backlog for the plan in [PROJECT_PLAN.md](PROJECT_PLAN.md). The backlog is struc
 - **Minimalistic: wrap, don't reinvent.** Adapters sit on existing ORMs, databases, UI frameworks, hosts and engines. Do not build a Quorfee ORM or storage engine. Keep Quorfee's own layers thin, and don't reduce every technology to what all of them can do.
 - **No leaking between layers** (`LAYERS.md`). Each layer (suite, requirements, adapters, core, roles, samples, generated apps) and each role owns its own concerns. Layers meet only through declared, change-controlled contracts. A leak that seems necessary is raised as a challenge or an informer, never made quietly.
 - Quorfee's own core and CLI are written in **.NET** (owner decision, recorded in ADR `M0-02`). This is unrelated to the technology of the apps Quorfee helps build. .NET must never leak out of the core: contracts are language-neutral schemas, never .NET types, and adapters can be written in any language. Until the ADRs are accepted, do not write implementation code other than for M0 issues.
-- **Gates bind to responsibilities, never to role names** (Baseline 2, item 3). Where an issue says a role approves or blocks something, it means the responsibility that role holds by default in the [role catalogue](docs/roles/CATALOGUE.md) (for example `approve-security`), and the profile decides who holds it.
+- **Gates bind to responsibilities, never to role names**. Where an issue says a role approves or blocks something, it means the responsibility that role holds by default in the role catalogue (for example `approve-security`), and the profile decides who holds it.
 - Prefer enabling skills and known frameworks over long prohibition lists (`AI_SKILL_BASED.md`).
 - Every Feature's pull requests must include tests, doc updates, and no secrets. Security-relevant changes need a note for the Security Officer role.
 - Keep changes small; do not start a Feature, or any of its Tasks, while anything in its "Depends on" is open.
 - `ETHOS.md` and the other Vision documents it lists change only through an owner-approved Change. The ideas documents (`README.md`, `IDEAS.md`, `EXAMPLES.md` and each idea file) express the owner's intent. Agents may propose changes to them but must mark them for owner approval and never treat them as acceptance criteria to fill in on their own.
-- **Initial scope is individual and business apps** ([changes/INITIAL-SCOPE.md](changes/INITIAL-SCOPE.md)). Don't build game-specific features, owner types or adapters until the games stream starts; raise anything that seems to need them as an informer. Deferred game work is listed under "Deferred: games stream" at the end of this file and is not loaded as issues.
+- **Initial scope is individual and business apps**. Don't build game-specific features, owner types or adapters until the games stream starts; raise anything that seems to need them as an informer. Deferred game work is listed under "Deferred: games stream" at the end of this file and is not loaded as issues.
 - **Consistency and memory** ([CONSISTENCY.md](CONSISTENCY.md)). Change what the issue or change asks for, and keep everything else as it was. Don't re-decide layout, wording, structure or defaults that nobody asked to change. Record the decisions you make beyond the requirements, and read the existing ones before you start. A change you think is an improvement but nobody asked for is raised as an informer, never slipped in.
 - Who satisfies a gate (AI role, human or both) comes from the owner's profile. Do not hard-code "a human must confirm"; ship it as a profile default instead.
 
@@ -28,7 +28,7 @@ Backlog for the plan in [PROJECT_PLAN.md](PROJECT_PLAN.md). The backlog is struc
 
 | Type | What it is | Written as | Closed when |
 |---|---|---|---|
-| **Feature** | A capability of the Quorfee framework, delivered in one iteration. The unit the plan quotes (for example `M2-04`). | The outcome, in plain words, with its context and dependencies | All its Requirements and Tasks are closed |
+| **Feature** | A capability of the Quorfee framework, delivered in one iteration. | The outcome, in plain words, with its context and dependencies | All its Requirements and Tasks are closed |
 | **Requirement** | One goal the Feature must meet. These are **Quorfee's own requirements**, so they follow its own rule: goals, never implementation ([ETHOS.md](ETHOS.md), "Quorfee applied to itself"). Implementation choices go in Tasks and ADRs. | A statement of what must be true, plus acceptance criteria | Every Test that verifies it passes |
 | **Task** | A piece of work that delivers one or more Requirements: a document, an ADR, code, a schema, a pipeline. Owned by one role. | What to produce, and "done when" | Its pull request is merged |
 | **Test** | A check that proves a Requirement is met: an automated test, a documented manual test, a demonstration, or an inspection (review) where nothing can be automated yet. | Given / when / then, or the review checklist | It passes, and the result is recorded |
@@ -42,12 +42,12 @@ Feature (M2-04)
 └── Task (M2-04.T1)                 sub-issue of the Feature; "Implements" names its Requirements
 ```
 
-- **IDs.** Features keep the existing IDs (`M0-01` … `M10-03`), because the baseline, the plan and the Changes quote them. Children add a suffix: `.R` for a Requirement, `.T` for a Task and `.V` for a Test (verification). IDs are never reused.
+- **IDs.** Features keep their existing IDs (`M0-01` … `M10-03`). Children add a suffix: `.R` for a Requirement, `.T` for a Task and `.V` for a Test (verification). IDs are never reused.
 - **Sub-issues.** Requirements and Tasks are sub-issues of their Feature. A Test is a sub-issue of the first Requirement it verifies, so a Requirement's progress bar shows its passing Tests.
 - **Implements / Verifies.** A Task lists the Requirements it delivers. A Test lists every Requirement it verifies. The loader rewrites these to issue links.
 - **Depends on.** Set on Features and turned into GitHub "blocked by" relationships. A Feature's Tasks inherit it.
 - **Milestone and labels.** Set on the Feature and inherited by its children. Milestones are the iterations. Labels are topics only (for example `data`, `security`); the type and the owning role are no longer labels.
-- **Separation of duties.** Tests are owned by the Tester role (`derive-tests`, `verify-app`), which the [role catalogue](docs/roles/CATALOGUE.md) makes incompatible with the building responsibilities. Whoever works a Task doesn't also verify it, unless the profile records that as an informed choice. Requirements are owned by the Business Analyst (`capture-requirements`) and accepted by the Product Owner.
+- **Separation of duties.** Tests are owned by the Tester role (`derive-tests`, `verify-app`), which the role catalogue makes incompatible with the building responsibilities. Whoever works a Task doesn't also verify it, unless the profile records that as an informed choice. Requirements are owned by the Business Analyst (`capture-requirements`) and accepted by the Product Owner.
 
 ### Custom issue fields
 
@@ -55,8 +55,8 @@ Create these as organisation issue fields in GitHub and pin each to the types sh
 
 | Field | GitHub field type | Used on | Values | Default |
 |---|---|---|---|---|
-| **Owning role** | Single select | All four | The role ids in the [role catalogue](docs/roles/CATALOGUE.md): `product-owner`, `project-manager`, `architect`, `change-controller`, `business-analyst`, `security-officer`, `privacy-compliance-officer`, `tester`, `support-technician`, `ux-designer`, `database-developer`, `orm-developer`, `application-developer`, `database-administrator`, `data-analyst`, `release-engineer`, plus `owner` | Requirement: `business-analyst`. Test: `tester`. Feature and Task: must be given |
-| **Responsibility** | Single select | Task, Test | The responsibility ids in the [role catalogue](docs/roles/CATALOGUE.md) (for example `build-app`, `guard-contracts`, `verify-app`) | Test: `verify-app` |
+| **Owning role** | Single select | All four | The role ids in the role catalogue: `product-owner`, `project-manager`, `architect`, `change-controller`, `business-analyst`, `security-officer`, `privacy-compliance-officer`, `tester`, `support-technician`, `ux-designer`, `database-developer`, `orm-developer`, `application-developer`, `database-administrator`, `data-analyst`, `release-engineer`, plus `owner` | Requirement: `business-analyst`. Test: `tester`. Feature and Task: must be given |
+| **Responsibility** | Single select | Task, Test | The responsibility ids in the role catalogue (for example `build-app`, `guard-contracts`, `verify-app`) | Test: `verify-app` |
 | **Layer** | Single select | Feature, Requirement | The layers in [LAYERS.md](LAYERS.md), plus Contracts from the approved layout, plus Quorfee project for Quorfee's own governance: `Suite level`, `Requirements`, `Adapters`, `Core`, `Contracts`, `Roles`, `Samples`, `Generated apps`, `Quorfee project` | Requirement: its Feature's layer |
 | **Requirement kind** | Single select | Requirement | `Functional`, `Non-functional`, `Constraint`, `Compliance` | `Functional` |
 | **Principle** | Single select | Requirement | The seven principles: `Minimalistic`, `Adaptive`, `Open`, `Governed`, `Goal focused`, `Role based`, `Layered` (the one it mainly upholds) | none |
@@ -72,15 +72,11 @@ Milestone, labels, sub-issues and "blocked by" use GitHub's built-in features, n
 
 ### Format in this file
 
-Each `## ID: Title` heading is a Feature and each `### ID: Title` heading under it is one of its Requirements, Tasks or Tests. Fields are the bullet lines `- **Field:** value` directly under the heading. Load with `python scripts/load_issues.py`: a dry run by default that checks every ID, link and field value, and also checks that every Requirement has a Task that implements it and a Test that verifies it. `--create --repo owner/name` creates the issues with `gh api`.
+Each `## ID: Title` heading is a Feature and each `### ID: Title` heading under it is one of its Requirements, Tasks or Tests. Fields are the bullet lines `- **Field:** value` directly under the heading.
 
 ### Owning roles
 
-Quorfee's own backlog is worked using its role model. Each Feature and Task names its owning role. Until the roles exist (M3-01), the owner, or an agent session acting for them, plays each role. Legal and licensing work is owned by the Project Manager and escalated to the owner. Roles and their responsibilities are set out in [docs/roles/CATALOGUE.md](docs/roles/CATALOGUE.md).
-
-### Backlog review
-
-The review of this backlog against the newer documents (the role catalogue, Consistency and Memory, the initial scope and the repository layout), and the points that need the owner, are in [docs/proposals/BACKLOG_REVIEW.md](docs/proposals/BACKLOG_REVIEW.md).
+Quorfee's own backlog is worked using its role model. Each Feature and Task names its owning role. Until the roles exist (M3-01), the owner, or an agent session acting for them, plays each role. Legal and licensing work is owned by the Project Manager and escalated to the owner.
 
 ---
 
@@ -91,7 +87,7 @@ The review of this backlog against the newer documents (the role catalogue, Cons
 - **Owning role:** architect
 - **Layer:** Quorfee project
 - **Depends on:** none
-- **Context:** README.md, IDEAS.md, LIFECYCLE.md, OPERATIONAL.md, CONSISTENCY.md, docs/roles/CATALOGUE.md, docs/proposals/REPO_LAYOUT_AND_CONTRACTS.md
+- **Context:** README.md, IDEAS.md, LIFECYCLE.md, OPERATIONAL.md, CONSISTENCY.md
 
 A shared vocabulary and one picture of how Quorfee fits together, with the suite / app line and the requirements / adapters line visible, so every later decision uses the same words.
 
@@ -99,7 +95,7 @@ A shared vocabulary and one picture of how Quorfee fits together, with the suite
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Goal focused
-- **Source:** README.md, IDEAS.md, CONSISTENCY.md, docs/roles/CATALOGUE.md
+- **Source:** README.md, IDEAS.md, CONSISTENCY.md
 
 Every term used in the existing `.md` files is defined, or linked to the document that defines it.
 
@@ -113,7 +109,7 @@ Every term used in the existing `.md` files is defined, or linked to the documen
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Layered
-- **Source:** LAYERS.md, PROJECT_PLAN.md
+- **Source:** LAYERS.md
 
 **Acceptance criteria**
 - [ ] Requirements are shown flowing through adapters to generated code, with no path for technology to flow back into requirements.
@@ -168,15 +164,15 @@ Search every `.md` file for terms not in the glossary. Trace each arrow in the d
 - **Owning role:** architect
 - **Layer:** Quorfee project
 - **Depends on:** M0-01, M0-05
-- **Context:** AI_SKILL_BASED.md, USER_INTERFACE.md, DATA_STORAGE.md, docs/proposals/REPO_LAYOUT_AND_CONTRACTS.md (approved direction), docs/roles/CATALOGUE.md
+- **Context:** AI_SKILL_BASED.md, USER_INTERFACE.md, DATA_STORAGE.md
 
-The big choices written down as decision records (status: proposed), each with options, trade-offs and a recommendation, for the owner to accept. They start from Baseline 2 and the feasibility spike findings.
+The big choices written down as decision records (status: proposed), each with options, trade-offs and a recommendation, for the owner to accept. They start from the feasibility spike findings.
 
 ### M0-02.R1: Every core choice is an owner-accepted decision with options
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Governed
-- **Source:** ETHOS.md, LINE_IN_THE_SAND.md
+- **Source:** ETHOS.md
 
 **Acceptance criteria**
 - [ ] One ADR per decision, each with at least two options and a recommendation.
@@ -186,7 +182,7 @@ The big choices written down as decision records (status: proposed), each with o
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Goal focused
-- **Source:** ADAPTERS.md, PROJECT_PLAN.md
+- **Source:** ADAPTERS.md
 
 **Acceptance criteria**
 - [ ] The requirements-language ADR shows a sample requirement with no technology terms.
@@ -207,11 +203,10 @@ The big choices written down as decision records (status: proposed), each with o
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Layered
-- **Source:** docs/proposals/REPO_LAYOUT_AND_CONTRACTS.md, docs/roles/CATALOGUE.md
 
 **Acceptance criteria**
 - [ ] The layout ADR starts from the approved proposal: `contracts/`, `core/`, `adapters/`, `roles/`, `skills/` and `samples/`, with its dependency rule, capability binding for adapters and responsibility binding for roles.
-- [ ] The roles format ADR confirms the role manifest and responsibility catalogue formats so the [role catalogue](docs/roles/CATALOGUE.md) can be written as manifests without reinterpretation, and fixes the id naming rules.
+- [ ] The roles format ADR confirms the role manifest and responsibility catalogue formats so the role catalogue can be written as manifests without reinterpretation, and fixes the id naming rules.
 
 ### M0-02.T1: ADR – Quorfee's own core and CLI implementation language
 - **Type:** Task
@@ -269,7 +264,7 @@ Checklist per ADR: at least two options, trade-offs, a recommendation, status pr
 - **Owning role:** release-engineer
 - **Layer:** Quorfee project
 - **Depends on:** M0-02
-- **Context:** OPERATIONAL.md (Deployment and release), docs/proposals/REPO_LAYOUT_AND_CONTRACTS.md
+- **Context:** OPERATIONAL.md (Deployment and release)
 
 The empty repository layout, as confirmed by M0-02, with CI that keeps it honest from the first commit.
 
@@ -277,7 +272,6 @@ The empty repository layout, as confirmed by M0-02, with CI that keeps it honest
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Layered
-- **Source:** docs/proposals/REPO_LAYOUT_AND_CONTRACTS.md
 
 **Acceptance criteria**
 - [ ] A change fails CI when a path or reference breaks the dependency rule (for example `core/` naming an adapter or role, or an adapter depending on `core/`).
@@ -296,12 +290,11 @@ The empty repository layout, as confirmed by M0-02, with CI that keeps it honest
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Role based
-- **Source:** PROJECT_PLAN.md (Definition of done)
 
 **Acceptance criteria**
 - [ ] Contribution guide, issue templates for the four issue types, and a pull request template exist.
-- [ ] The pull request template contains the Definition of Done from the plan.
-- [ ] Agent instruction files point agent sessions to the baseline first.
+- [ ] The pull request template contains the Definition of Done.
+- [ ] Agent instruction files point agent sessions to `ETHOS.md` first.
 
 ### M0-03.T1: Scaffold the layout and the dependency-rule check
 - **Type:** Task
@@ -342,7 +335,7 @@ Given the empty skeleton, when CI runs, then it passes. Given a branch where `co
 - **Verifies:** M0-03.R3
 - **Test level:** Inspection
 
-The PR template contains the Definition of Done. The four issue templates match "Issue structure" in ISSUES.md. Agent instruction files point to `LINE_IN_THE_SAND.md` first.
+The PR template contains the Definition of Done. The four issue templates match "Issue structure" in ISSUES.md. Agent instruction files point to `ETHOS.md` first.
 
 ## M0-04: Licence, embedding model and data-privacy decision
 - **Type:** Feature
@@ -351,9 +344,9 @@ The PR template contains the Definition of Done. The four issue templates match 
 - **Owning role:** project-manager
 - **Layer:** Quorfee project
 - **Depends on:** none
-- **Context:** LICENSING_INTENT.md, LICENSE.md, INFORMED_CHOICE.md, DATA_STORAGE.md, MARKETPLACE_APPS.md, ORGANISATIONS.md
+- **Context:** LICENSING_INTENT.md, INFORMED_CHOICE.md, DATA_STORAGE.md, MARKETPLACE_APPS.md, ORGANISATIONS.md
 
-The owner's intent is set out in `LICENSING_INTENT.md`. It is the set of requirements the licensing must meet. `LICENSE.md` is currently AGPL v3, which delivers point 1 (changes must be shared, even for online use). But if any AGPL code ends up inside the apps people build, those apps must be AGPL too. That rules out closed business apps and conflicts with some app store terms, which goes against "an essentially free set of tools that remove technology friction".
+The owner's intent is set out in `LICENSING_INTENT.md`. It is the set of requirements the licensing must meet. There is no licence file yet. AGPL v3 would deliver point 1 (changes must be shared, even for online use), but if any AGPL code ends up inside the apps people build, those apps must be AGPL too. That rules out closed business apps and conflicts with some app store terms, which goes against "an essentially free set of tools that remove technology friction".
 
 **Owner's proposed direction: option (b), MPL 2.0 for the framework and Apache 2.0 for runtime code inside generated apps.** The ADR tests this direction against the five points and confirms it, or shows clearly why it should change. Relicensing is simplest now, while all contributions come from the owner. Settle it before the repository goes public or accepts outside contributions. Flag questions for the owner; do not give legal advice, and recommend a review by an open source lawyer before public release.
 
@@ -423,7 +416,7 @@ Map each of the five points to how it is delivered, comparing at least:
 - (b) **MPL 2.0** for the framework, with **Apache 2.0** for anything embedded in generated apps. Changes to Quorfee's own files must stay open (point 1), but the framework can be combined with closed code, so commercial forks and closed apps are fine.
 - (c) **AGPL v3** for the framework, with a permissive licence for anything embedded in generated apps.
 
-Also cover how framework and runtime code are kept apart in the repository so each carries the right licence, and how the change from AGPL v3 is made.
+Also cover how framework and runtime code are kept apart in the repository so each carries the right licence.
 
 ### M0-04.T2: Draft NOTICE, TRADEMARKS.md, contribution terms and a funding file
 - **Type:** Task
@@ -443,7 +436,7 @@ Prepared for the chosen option.
 - **Needs owner approval:** Yes
 - **Implements:** M0-04.R1
 
-A draft replacement for `LICENSE.md` (MPL 2.0) and an Apache 2.0 licence file for the runtime folder, as a pull request for owner approval. Not merged until the ADR is accepted.
+A draft `LICENSE.md` (MPL 2.0) and an Apache 2.0 licence file for the runtime folder, as a pull request for owner approval. Not merged until the ADR is accepted.
 
 ### M0-04.T4: Write `docs/PRIVACY.md`
 - **Type:** Task
@@ -469,9 +462,9 @@ Walk each of the five points to its delivery. Confirm generated code carries no 
 - **Owning role:** tester
 - **Layer:** Quorfee project
 - **Depends on:** none
-- **Context:** PROJECT_PLAN.md ("What Quorfee is, and what it is not", "Sample domains and reference technology profiles"), DATA_STORAGE.md, DATA_MANAGEMENT.md, CONSISTENCY.md
+- **Context:** DATA_STORAGE.md, DATA_MANAGEMENT.md, CONSISTENCY.md
 
-Timeboxed to about one week; can run alongside M0-01. Tests the riskiest assumption in the plan: can one set of technology-free requirements be turned into working apps on two very different stacks, and changed afterwards, without the requirements ever mentioning technology?
+Timeboxed to about one week; can run alongside M0-01. Tests the riskiest assumption: can one set of technology-free requirements be turned into working apps on two very different stacks, and changed afterwards, without the requirements ever mentioning technology?
 
 The spike code is **throwaway**. It lives under `spikes/feasibility/`, is not part of the framework, and is not reused in later issues (this is the one exception to "no implementation code before the ADRs"). The findings are what's kept.
 
@@ -479,7 +472,6 @@ The spike code is **throwaway**. It lives under `spikes/feasibility/`, is not pa
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Goal focused
-- **Source:** PROJECT_PLAN.md
 
 **Acceptance criteria**
 - [ ] The requirements slice contains no technology terms (manual review, since `quorfee check` doesn't exist yet). Any place where technology seemed unavoidable is listed in the report.
@@ -498,11 +490,11 @@ The spike code is **throwaway**. It lives under `spikes/feasibility/`, is not pa
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Governed
-- **Source:** PROJECT_PLAN.md (Iteration 0), CONSISTENCY.md
+- **Source:** CONSISTENCY.md
 
 **Acceptance criteria**
 - [ ] The report covers: test results for each stack; human interventions and their size; what the requirements had to express that wasn't anticipated; where technology tried to leak into requirements; drift between the two generation runs, and how many incidental differences the change scenario produced, with and without the recorded decisions given back; whether file storage met the non-functional need; every limit that needed a choice (what an informer should have said, and who should have decided); whether the requirements format felt like a bottleneck, or pushed either stack down to what both could do; AI cost and elapsed time; recommendations for the requirements language and the adapter mechanism (inputs to M0-02).
-- [ ] The report ends with a recommendation of **go / adjust / stop**, and the owner records their decision as a Change in the plan before Iteration 1 starts.
+- [ ] The report ends with a recommendation of **go / adjust / stop**, and the owner records their decision as a Change before Iteration 1 starts.
 
 ### M0-05.T1: Write the requirements slice, domain acceptance tests and two stack briefs
 - **Type:** Task
@@ -590,7 +582,7 @@ A versioned bundle of agent instruction files, skills, role definitions, workflo
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Layered
-- **Source:** LAYERS.md, docs/proposals/REPO_LAYOUT_AND_CONTRACTS.md
+- **Source:** LAYERS.md
 
 **Acceptance criteria**
 - [ ] A bundle spec document and its schema exist.
@@ -610,7 +602,6 @@ A versioned bundle of agent instruction files, skills, role definitions, workflo
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Minimalistic
-- **Source:** PROJECT_PLAN.md, docs/proposals/REPO_LAYOUT_AND_CONTRACTS.md
 
 **Acceptance criteria**
 - [ ] Adapters are installed separately, as the profile selects them.
@@ -711,7 +702,7 @@ Native instruction files for at least two AI development platforms (for example 
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Open
-- **Source:** README.md, PROJECT_PLAN.md (The goal)
+- **Source:** README.md
 
 **Acceptance criteria**
 - [ ] A single prompt "pull in the Quorfee stack" results in a configured repo on both platforms.
@@ -720,7 +711,7 @@ Native instruction files for at least two AI development platforms (for example 
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Minimalistic
-- **Source:** ADAPTERS.md, docs/proposals/REPO_LAYOUT_AND_CONTRACTS.md
+- **Source:** ADAPTERS.md
 
 **Acceptance criteria**
 - [ ] Platform adapters are thin and generated from one source.
@@ -730,7 +721,6 @@ Native instruction files for at least two AI development platforms (for example 
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Goal focused
-- **Source:** PROJECT_PLAN.md (Key risks)
 
 **Acceptance criteria**
 - [ ] Every generated instruction pack starts with: examples are not specifications, and requirements stay free of technology.
@@ -866,7 +856,7 @@ A data-driven question flow for **suite-level** choices: owner type (organisatio
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Governed
-- **Source:** INDIVIDUALS.md, changes/INITIAL-SCOPE.md
+- **Source:** INDIVIDUALS.md
 
 **Acceptance criteria**
 - [ ] An individual owner never sees a corporate-only question.
@@ -875,7 +865,7 @@ A data-driven question flow for **suite-level** choices: owner type (organisatio
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Goal focused
-- **Source:** ADAPTERS.md, PROJECT_PLAN.md
+- **Source:** ADAPTERS.md
 
 **Acceptance criteria**
 - [ ] Technology answers are recorded as adapters in the profile and never written into any app's requirements.
@@ -935,7 +925,7 @@ The versioned Profile (organisation, personal), stored in the repo. This is the 
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Layered
-- **Source:** LIFECYCLE.md, PROJECT_PLAN.md
+- **Source:** LIFECYCLE.md
 
 **Acceptance criteria**
 - [ ] Changes create a Change record (M2-06); the profile says whether that change needs approval.
@@ -945,7 +935,6 @@ The versioned Profile (organisation, personal), stored in the repo. This is the 
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Adaptive
-- **Source:** changes/INITIAL-SCOPE.md
 
 **Acceptance criteria**
 - [ ] A new owner type (for example creative, for the games stream) can be added through a versioned contract change, without changing the core.
@@ -1019,7 +1008,7 @@ Accept supporting documents (Word, PDF, Markdown, text, spreadsheets) and extrac
 - **Type:** Requirement
 - **Kind:** Compliance
 - **Principle:** Open
-- **Source:** DATA_STORAGE.md, PROJECT_PLAN.md (Privacy)
+- **Source:** DATA_STORAGE.md
 
 **Acceptance criteria**
 - [ ] Documents are processed locally or by the owner-chosen AI provider only.
@@ -1234,15 +1223,14 @@ The format is plain text, lives in the app repository, holds nothing already in 
 - **Owning role:** architect
 - **Layer:** Roles
 - **Depends on:** M1-01
-- **Context:** docs/roles/CATALOGUE.md, docs/roles/LANDSCAPE.md, AI_ROLE_BASED.md, MANAGERIAL.md, SUPPORTIVE.md, OPERATIONAL.md
+- **Context:** AI_ROLE_BASED.md, MANAGERIAL.md, SUPPORTIVE.md, OPERATIONAL.md
 
-Roles as data: name, responsibilities, permitted actions, inputs/outputs, who may challenge it. Ship the defaults from the [role catalogue](docs/roles/CATALOGUE.md), grouped as Managerial, Supportive and Operational: Product Owner, Project Manager, Architect, Change Controller; Business Analyst, Security Officer, Privacy and Compliance Officer, Tester, Support Technician; UX Designer, Database Developer, ORM Developer, Application Developer, Database Administrator, Data Analyst, Release Engineer.
+Roles as data: name, responsibilities, permitted actions, inputs/outputs, who may challenge it. Ship the defaults from the role catalogue, grouped as Managerial, Supportive and Operational: Product Owner, Project Manager, Architect, Change Controller; Business Analyst, Security Officer, Privacy and Compliance Officer, Tester, Support Technician; UX Designer, Database Developer, ORM Developer, Application Developer, Database Administrator, Data Analyst, Release Engineer.
 
 ### M3-01.R1: The default roles and responsibilities ship as data, from the catalogue
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Role based
-- **Source:** docs/roles/CATALOGUE.md, docs/proposals/REPO_LAYOUT_AND_CONTRACTS.md
 
 **Acceptance criteria**
 - [ ] The responsibility catalogue, including its incompatible pairs, is shipped in `contracts/responsibilities/` from the role catalogue.
@@ -1253,7 +1241,7 @@ Roles as data: name, responsibilities, permitted actions, inputs/outputs, who ma
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Governed
-- **Source:** docs/roles/CATALOGUE.md, INFORMED_CHOICE.md
+- **Source:** INFORMED_CHOICE.md
 
 **Acceptance criteria**
 - [ ] Holding an incompatible pair in one role, or with one actor, is rejected unless recorded as an informed choice.
@@ -1263,7 +1251,7 @@ Roles as data: name, responsibilities, permitted actions, inputs/outputs, who ma
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Role based
-- **Source:** AI_ROLE_BASED.md, HI_RESPONSIBILITY_BASED.md, docs/roles/CATALOGUE.md
+- **Source:** AI_ROLE_BASED.md, HI_RESPONSIBILITY_BASED.md
 
 **Acceptance criteria**
 - [ ] A profile can map the owner's own job titles and people onto roles.
@@ -1309,7 +1297,7 @@ One `roles/<role-id>/role.yaml` per role in the catalogue, without reinterpretat
 - **Verifies:** M3-01.R1
 - **Test level:** Contract
 
-Every responsibility and incompatible pair in `docs/roles/CATALOGUE.md` is in `contracts/responsibilities/`; every default role manifest validates and holds exactly the catalogue's responsibilities. Add, split, merge and rename a role and confirm no core or workflow file changes.
+Every responsibility and incompatible pair in the role catalogue is in `contracts/responsibilities/`; every default role manifest validates and holds exactly the catalogue's responsibilities. Add, split, merge and rename a role and confirm no core or workflow file changes.
 
 ### M3-01.V2: Separation-of-duties and orphan checks
 - **Type:** Test
@@ -1332,7 +1320,7 @@ Map a job title and a person to a role, assign another role to a mock AI provide
 - **Owning role:** architect
 - **Layer:** Roles
 - **Depends on:** M3-01
-- **Context:** AI_SKILL_BASED.md, HI_TRAINING_BASED.md, docs/proposals/REPO_LAYOUT_AND_CONTRACTS.md
+- **Context:** AI_SKILL_BASED.md, HI_TRAINING_BASED.md
 
 Skill format and initial packs, in two kinds. **Process skills**: ITIL change, PRINCE project, BPMN analysis, secure coding, in the shared `skills/` area. **Technology skills**: for example .NET development and React development, shipped with their adapter. These are examples of the format, not a commitment to those technologies.
 
@@ -1351,7 +1339,7 @@ Skill format and initial packs, in two kinds. **Process skills**: ITIL change, P
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Layered
-- **Source:** PROJECT_PLAN.md (Iteration 3), LAYERS.md
+- **Source:** LAYERS.md
 
 **Acceptance criteria**
 - [ ] Technology skills are loaded only when an adapter in the profile calls for them.
@@ -1394,7 +1382,7 @@ Each pack reads as enabling guidance, not a prohibition list.
 - **Owning role:** architect
 - **Layer:** Core
 - **Depends on:** M3-01, M2-06
-- **Context:** AI_WORKFLOW_BASED.md, HI_PROCESS_BASED.md, LIFECYCLE.md, docs/proposals/REPO_LAYOUT_AND_CONTRACTS.md
+- **Context:** AI_WORKFLOW_BASED.md, HI_PROCESS_BASED.md, LIFECYCLE.md
 
 Iterative workflow patterns with gates (for example requirements approved, security approved, tests passed) following the Lifecycle stages. The process itself is change-controlled through M2-06.
 
@@ -1402,7 +1390,7 @@ Iterative workflow patterns with gates (for example requirements approved, secur
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Adaptive
-- **Source:** AI_WORKFLOW_BASED.md, changes/INITIAL-SCOPE.md
+- **Source:** AI_WORKFLOW_BASED.md
 
 **Acceptance criteria**
 - [ ] At least two patterns shipped (corporate and lightweight), and a further pattern can be added as data without changing the engine.
@@ -1411,7 +1399,7 @@ Iterative workflow patterns with gates (for example requirements approved, secur
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Governed
-- **Source:** LINE_IN_THE_SAND.md (item 3), docs/proposals/REPO_LAYOUT_AND_CONTRACTS.md, ETHOS.md (Governed)
+- **Source:** ETHOS.md (Governed)
 
 **Acceptance criteria**
 - [ ] Every gate names a responsibility, never a role name.
@@ -1473,7 +1461,7 @@ A pluggable model/provider interface so each role may use a different model, inc
 
 **Acceptance criteria**
 - [ ] Two providers implemented, plus a mock for tests.
-- [ ] Roles on either side of an incompatible pair can be put on different models or providers, as an option ([role catalogue](docs/roles/CATALOGUE.md)).
+- [ ] Roles on either side of an incompatible pair can be put on different models or providers, as an option.
 
 ### M3-04.R2: Prompts, data and keys stay within the owner's choices
 - **Type:** Requirement
@@ -1566,7 +1554,7 @@ A human actor acts outside their role and is challenged the same way.
 - **Owning role:** change-controller
 - **Layer:** Roles
 - **Depends on:** M3-01, M1-04
-- **Context:** HI_RESPONSIBILITY_BASED.md, HI_TRAINING_BASED.md, docs/roles/CATALOGUE.md
+- **Context:** HI_RESPONSIBILITY_BASED.md, HI_TRAINING_BASED.md
 
 A responsibility register ("I am responsible for / you are responsible for") covering humans and AI, built on the responsibility catalogue.
 
@@ -1601,7 +1589,7 @@ Query from the CLI and chat. A profile with an unassigned or over-restricted res
 - **Owning role:** architect
 - **Layer:** Suite level
 - **Depends on:** M3-01, M3-03
-- **Context:** MANAGERIAL.md, README.md, docs/roles/CATALOGUE.md
+- **Context:** MANAGERIAL.md, README.md
 
 The architecture approval gate (`approve-app-design`, held by the Architect by default): each app's design is approved against the profile and ADRs. Plus owner-approved guidance for high-level branding, ethics and strategy that every role loads.
 
@@ -1609,7 +1597,7 @@ The architecture approval gate (`approve-app-design`, held by the Architect by d
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Governed
-- **Source:** MANAGERIAL.md, docs/roles/CATALOGUE.md
+- **Source:** MANAGERIAL.md
 
 **Acceptance criteria**
 - [ ] Architecture approval (`approve-app-design`) is a gate in the corporate and lightweight patterns, collapsible for individuals.
@@ -1652,7 +1640,7 @@ Change the guidance through M2-06, then raise a challenge against conflicting wo
 - **Owning role:** project-manager
 - **Layer:** Core
 - **Depends on:** M3-04, M3-09
-- **Context:** README.md, MANAGERIAL.md, docs/roles/CATALOGUE.md
+- **Context:** README.md, MANAGERIAL.md
 
 AI usage cost per project, role and task through the provider abstraction; hosting cost estimates where known. Budgets per project/role, cost estimates before building, and cost reports used by every later iteration's demo. Alongside cost, the Project Manager reports where the work stands (`report-progress`).
 
@@ -1660,7 +1648,7 @@ AI usage cost per project, role and task through the provider abstraction; hosti
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Minimalistic
-- **Source:** README.md, PROJECT_PLAN.md (Cost)
+- **Source:** README.md
 
 **Acceptance criteria**
 - [ ] Each workflow run produces a cost report, per project, role and task.
@@ -1679,7 +1667,6 @@ AI usage cost per project, role and task through the provider abstraction; hosti
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Role based
-- **Source:** docs/roles/CATALOGUE.md (report-progress, Project Manager)
 
 **Acceptance criteria**
 - [ ] A progress report shows, per project, the planned tasks and which are done, in progress or waiting, against the plan.
@@ -1810,7 +1797,7 @@ A security trade-off produces an informer routed to the holder of `approve-secur
 - **Owning role:** business-analyst
 - **Layer:** Contracts
 - **Depends on:** M0-02, M0-04
-- **Context:** DATA_MANAGEMENT.md, PROJECT_PLAN.md ("What Quorfee is, and what it is not")
+- **Context:** DATA_MANAGEMENT.md
 
 A language for describing entities, fields, relationships, validation, data quality and integrity rules in the users' terms (for example "a Member has an Age between 1 and 117"). Data management concerns from `DATA_MANAGEMENT.md` (CRUD, quality, integrity, upgrades) are expressed here neutrally and made real by adapters (M4-03).
 
@@ -1849,7 +1836,6 @@ A language for describing entities, fields, relationships, validation, data qual
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Goal focused
-- **Source:** PROJECT_PLAN.md (Sample domains)
 
 **Acceptance criteria**
 - [ ] Expressive enough for both sample domains (M4-07), including business analysis's many-to-many relationships, free-text discussion and change history.
@@ -1967,7 +1953,7 @@ Move each sample app's data from one storage adapter to the other and compare ev
 - **Owning role:** architect
 - **Layer:** Adapters
 - **Depends on:** M4-01, M4-04, M4-07, M3-09
-- **Context:** DATA_STORAGE.md, ADAPTERS.md, docs/proposals/REPO_LAYOUT_AND_CONTRACTS.md, LICENSING_INTENT.md
+- **Context:** DATA_STORAGE.md, ADAPTERS.md, LICENSING_INTENT.md
 
 The adapter interface from ADR M0-02 (`contracts/adapter/` and `contracts/capabilities/`): an adapter consumes technology-free requirements and produces code, schema, migrations and configuration for one technology choice. Storage adapters are driven only by the data management concerns and governed by security. Implement the storage adapters for the two **reference technology profiles**, wrapping existing technology: **A: .NET** (proposed: Entity Framework Core over a relational database, built first) and **B: TypeScript** (proposed: file-based storage from Node.js). They prove the adapters can be swapped. They are not defaults. Quorfee does not implement its own ORM or storage engine.
 
@@ -1975,7 +1961,7 @@ The adapter interface from ADR M0-02 (`contracts/adapter/` and `contracts/capabi
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Layered
-- **Source:** ADAPTERS.md, PROJECT_PLAN.md
+- **Source:** ADAPTERS.md
 
 **Acceptance criteria**
 - [ ] Both sample domains pass the same requirement-derived test suite on both reference profiles.
@@ -1995,7 +1981,7 @@ The adapter interface from ADR M0-02 (`contracts/adapter/` and `contracts/capabi
 - **Type:** Requirement
 - **Kind:** Non-functional
 - **Principle:** Minimalistic
-- **Source:** LAYERS.md, docs/proposals/REPO_LAYOUT_AND_CONTRACTS.md
+- **Source:** LAYERS.md
 
 **Acceptance criteria**
 - [ ] A short guide explains how to add a new adapter (for example another database or ORM) without touching the core, and without needing to know the core's language.
@@ -2168,7 +2154,7 @@ The threat model covers authentication, authorisation, audit and data security, 
 - **Owning role:** business-analyst
 - **Layer:** Requirements
 - **Depends on:** M4-01, M4-04, M4-07
-- **Context:** WORKFLOW.md, PROJECT_PLAN.md (Sample domains)
+- **Context:** WORKFLOW.md
 
 Technology-free state, step and approval primitives for the apps Quorfee builds, definable from a requirements description and persisted through whichever storage adapter the profile selects (an app database, or a shared file with manual approvals).
 
@@ -2289,7 +2275,7 @@ Rebuild a sample app from its UI definition and compare structure (screens, acti
 - **Owning role:** tester
 - **Layer:** Samples
 - **Depends on:** M4-01
-- **Context:** EXAMPLES.md, PROJECT_PLAN.md ("Sample domains and reference technology profiles")
+- **Context:** EXAMPLES.md
 
 The two sample domains as technology-free requirement sets under `samples/`, with no code. They are the shared test data for every later iteration.
 
@@ -2300,7 +2286,7 @@ The two sample domains as technology-free requirement sets under `samples/`, wit
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Goal focused
-- **Source:** EXAMPLES.md, PROJECT_PLAN.md
+- **Source:** EXAMPLES.md
 
 **Acceptance criteria**
 - [ ] Both sets pass the M2-04 technology-free rule.
@@ -2311,7 +2297,7 @@ The two sample domains as technology-free requirement sets under `samples/`, wit
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Layered
-- **Source:** PROJECT_PLAN.md (Sample domains), LAYERS.md
+- **Source:** LAYERS.md
 
 **Acceptance criteria**
 - [ ] The business analysis sample's own discussion and change history are app-level features of the sample. They are not wired into Quorfee's decision log (M2-06) or change records.
@@ -2362,7 +2348,7 @@ A dependency check finds no reference from the core, contracts or decision log t
 - **Owning role:** business-analyst
 - **Layer:** Requirements
 - **Depends on:** M2-03, M3-02, M3-03
-- **Context:** EXAMPLES.md (Examples 2, 3), docs/roles/CATALOGUE.md, SUPPORTIVE.md, INDIVIDUALS.md
+- **Context:** EXAMPLES.md (Examples 2, 3), SUPPORTIVE.md, INDIVIDUALS.md
 
 The Business Analyst role (`capture-requirements`) produces structured, **technology-free** requirements in the M4-01 language, through conversation, uploaded documents, or researching an example app. The user may review or skip to a prototype. Where the profile's workflow pattern calls for it, the analyst also describes the business processes the app supports (`model-processes`).
 
@@ -2380,7 +2366,7 @@ The Business Analyst role (`capture-requirements`) produces structured, **techno
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Layered
-- **Source:** LAYERS.md, PROJECT_PLAN.md
+- **Source:** LAYERS.md
 
 **Acceptance criteria**
 - [ ] Drafted requirements pass the M2-04 technology-free rule.
@@ -2390,7 +2376,6 @@ The Business Analyst role (`capture-requirements`) produces structured, **techno
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Goal focused
-- **Source:** PROJECT_PLAN.md ("Examples illustrate")
 
 **Acceptance criteria**
 - [ ] Re-creates both sample requirement sets (M4-07) from a conversation, with nothing specific to either domain in the analyst's role or skills.
@@ -2399,7 +2384,7 @@ The Business Analyst role (`capture-requirements`) produces structured, **techno
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Governed
-- **Source:** docs/roles/CATALOGUE.md (model-processes), SUPPORTIVE.md (Process analysis), INDIVIDUALS.md
+- **Source:** SUPPORTIVE.md (Process analysis), INDIVIDUALS.md
 
 **Acceptance criteria**
 - [ ] Where the profile's workflow pattern calls for process modelling, the analyst describes the processes the app supports, in users' language, and links each to the requirements and workflows that serve it.
@@ -2451,7 +2436,7 @@ With an organisation profile on the corporate pattern and the BPMN skill loaded,
 - **Owning role:** project-manager
 - **Layer:** Core
 - **Depends on:** M5-01, M4-01, M4-06, M4-07
-- **Context:** EXAMPLES.md, CONSISTENCY.md, docs/roles/CATALOGUE.md
+- **Context:** EXAMPLES.md, CONSISTENCY.md
 
 The Project Manager plans tasks; the Database Developer, ORM Developer, UX Designer and Application Developer roles generate model, data layer and screens **through the adapters in the owner's profile**, using the workflow engine. The output is a runnable app in the owner's repo.
 
@@ -2459,7 +2444,7 @@ The Project Manager plans tasks; the Database Developer, ORM Developer, UX Desig
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Role based
-- **Source:** EXAMPLES.md, PROJECT_PLAN.md (The goal)
+- **Source:** EXAMPLES.md
 
 **Acceptance criteria**
 - [ ] A prototype of each sample domain is generated from a short conversation and runs locally on reference profile A (.NET).
@@ -2520,7 +2505,7 @@ After a build, the app memory holds the decisions made; a second build reads it 
 - **Owning role:** security-officer
 - **Layer:** Core
 - **Depends on:** M5-02, M4-04
-- **Context:** SECURITY_MANAGEMENT.md, docs/roles/CATALOGUE.md
+- **Context:** SECURITY_MANAGEMENT.md
 
 The Security Officer role (`review-security`) runs static analysis, dependency checks and authorisation review, and whoever holds `approve-security` passes or blocks the release.
 
@@ -2556,7 +2541,7 @@ A sample app with a known-vulnerable dependency and a missing authorisation chec
 - **Owning role:** tester
 - **Layer:** Core
 - **Depends on:** M5-02
-- **Context:** SUPPORTIVE.md, CONSISTENCY.md, docs/roles/CATALOGUE.md
+- **Context:** SUPPORTIVE.md, CONSISTENCY.md
 
 The Tester role derives tests from requirements (`derive-tests`), runs them (`verify-app`), and compares each build with the last release (`compare-with-release`).
 
@@ -2621,13 +2606,11 @@ Make a requirement change and also move a button; the comparison classifies the 
 - **Owning role:** tester
 - **Layer:** Quorfee project
 - **Depends on:** M5-03, M5-04, M5-06, M5-09, M5-10, M5-11, M3-08
-- **Context:** PROJECT_PLAN.md (Iteration 5)
 
 ### M5-05.R1: The whole chat-to-app journey is proven automatically on every change
 - **Type:** Requirement
 - **Kind:** Non-functional
 - **Principle:** Governed
-- **Source:** PROJECT_PLAN.md (Iteration 5)
 
 **Acceptance criteria**
 - [ ] An automated end-to-end test of the whole chat-to-app journey, including deployment, runs in CI with the mock AI provider.
@@ -2684,7 +2667,7 @@ Provision the owner's chosen hosting, database and identity through their adapte
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Governed
-- **Source:** LIFECYCLE.md (Release), docs/roles/CATALOGUE.md
+- **Source:** LIFECYCLE.md (Release)
 
 **Acceptance criteria**
 - [ ] Deployment (`deploy-app`) waits for the release gate (`approve-release`), and the two are held by different actors unless the profile records an informed choice.
@@ -2729,7 +2712,7 @@ A simple, self-hostable browser front end over the chat tool server (M1-04): sig
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Minimalistic
-- **Source:** PROJECT_PLAN.md (The goal), INDIVIDUALS.md
+- **Source:** INDIVIDUALS.md
 
 **Acceptance criteria**
 - [ ] A non-developer can complete Example 1 and Example 2 from a browser alone.
@@ -2780,7 +2763,7 @@ A preview can't reach production data or resources; the front end starts locally
 - **Owning role:** tester
 - **Layer:** Quorfee project
 - **Depends on:** M5-02, M3-03
-- **Context:** INDIVIDUALS.md, changes/INITIAL-SCOPE.md
+- **Context:** INDIVIDUALS.md
 
 Run a small individual's app (for example a club sign-up form or a family website) through the same chat-to-app path using an individual profile and the lightweight workflow pattern. Record which framework pieces fit and which are business-shaped, and raise issues for the gaps. Replaces the creative path check, which is deferred to the games stream (see "Deferred: games stream").
 
@@ -2788,7 +2771,7 @@ Run a small individual's app (for example a club sign-up form or a family websit
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Governed
-- **Source:** INDIVIDUALS.md, ETHOS.md (Governed), changes/INITIAL-SCOPE.md
+- **Source:** INDIVIDUALS.md, ETHOS.md (Governed)
 
 **Acceptance criteria**
 - [ ] The individual's app reaches "here's your app" with no BPMN or corporate gates.
@@ -2798,7 +2781,6 @@ Run a small individual's app (for example a club sign-up form or a family websit
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Adaptive
-- **Source:** changes/INITIAL-SCOPE.md (Consequences)
 
 **Acceptance criteria**
 - [ ] The gap list is written up and turned into proposed issues for owner approval.
@@ -2837,7 +2819,7 @@ Every business-shaped piece found is in the gap list and has a proposed issue aw
 - **Owning role:** tester
 - **Layer:** Quorfee project
 - **Depends on:** M5-02, M5-04, M4-03
-- **Context:** PROJECT_PLAN.md ("What Quorfee is, and what it is not"), DATA_STORAGE.md, CONSISTENCY.md
+- **Context:** DATA_STORAGE.md, CONSISTENCY.md
 
 The test that matters most for the vision. Take one sample app's requirements, generate and verify it under reference profile A (.NET), change the profile to reference profile B (TypeScript/React: different language, UI and storage adapters), regenerate and verify again. Do this for both sample domains.
 
@@ -2845,7 +2827,6 @@ The test that matters most for the vision. Take one sample app's requirements, g
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Layered
-- **Source:** PROJECT_PLAN.md ("Technology is isolated from requirements")
 
 **Acceptance criteria**
 - [ ] The swap is a single suite-level Change record. The diff of the requirements files is empty.
@@ -2884,7 +2865,7 @@ In CI with the mock AI provider, for each domain: generate and verify on A, make
 - **Owning role:** product-owner
 - **Layer:** Core
 - **Depends on:** M5-02, M5-04, M3-03
-- **Context:** docs/roles/CATALOGUE.md, LIFECYCLE.md (Verification, Release), INDIVIDUALS.md, docs/proposals/BACKLOG_REVIEW.md (B1)
+- **Context:** LIFECYCLE.md (Verification, Release), INDIVIDUALS.md
 
 The Product Owner's responsibilities, `own-app-goals` and `accept-app`, get somewhere to work: each app records what it is for, and before release whoever holds `accept-app` confirms the app meets those goals, from evidence prepared for them.
 
@@ -2892,7 +2873,7 @@ The Product Owner's responsibilities, `own-app-goals` and `accept-app`, get some
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Goal focused
-- **Source:** docs/roles/CATALOGUE.md (Product Owner), ETHOS.md (Goal focused)
+- **Source:** ETHOS.md (Goal focused)
 
 **Acceptance criteria**
 - [ ] Each app records its goals, scope and priorities in users' language, set by whoever holds `own-app-goals`.
@@ -2903,7 +2884,7 @@ The Product Owner's responsibilities, `own-app-goals` and `accept-app`, get some
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Governed
-- **Source:** docs/roles/CATALOGUE.md (responsibility catalogue), LIFECYCLE.md
+- **Source:** LIFECYCLE.md
 
 **Acceptance criteria**
 - [ ] Acceptance (`accept-app`) is a gate before release in the corporate and lightweight patterns, and names the responsibility, never a role.
@@ -2914,7 +2895,7 @@ The Product Owner's responsibilities, `own-app-goals` and `accept-app`, get some
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Governed
-- **Source:** INDIVIDUALS.md, changes/INITIAL-SCOPE.md
+- **Source:** INDIVIDUALS.md
 
 **Acceptance criteria**
 - [ ] With an individual profile, acceptance collapses to a single quick confirmation by the owner.
@@ -2963,7 +2944,7 @@ With an individual profile, acceptance is a single quick confirmation by the own
 - **Owning role:** privacy-compliance-officer
 - **Layer:** Core
 - **Depends on:** M5-02, M4-01, M4-04, M3-03, M3-09
-- **Context:** docs/roles/CATALOGUE.md (Privacy and Compliance Officer), SECURITY_MANAGEMENT.md, DATA_STORAGE.md, ETHOS.md (Open, Goal focused), docs/proposals/BACKLOG_REVIEW.md (B1)
+- **Context:** SECURITY_MANAGEMENT.md, DATA_STORAGE.md, ETHOS.md (Open, Goal focused)
 
 The Privacy and Compliance Officer's responsibilities, `assess-privacy`, `approve-data-processing` and `check-compliance-goals`, get somewhere to work: each app's personal data is inventoried from its requirements and data model, checked against the owner's rules and the compliance goals the requirements name, and passed or blocked before release.
 
@@ -2971,7 +2952,7 @@ The Privacy and Compliance Officer's responsibilities, `assess-privacy`, `approv
 - **Type:** Requirement
 - **Kind:** Compliance
 - **Principle:** Open
-- **Source:** docs/roles/CATALOGUE.md (assess-privacy), ETHOS.md (Open)
+- **Source:** ETHOS.md (Open)
 
 **Acceptance criteria**
 - [ ] Personal data is identified from the requirements and data model, with its purpose, retention and where it is stored.
@@ -2982,7 +2963,7 @@ The Privacy and Compliance Officer's responsibilities, `assess-privacy`, `approv
 - **Type:** Requirement
 - **Kind:** Compliance
 - **Principle:** Goal focused
-- **Source:** docs/roles/CATALOGUE.md (check-compliance-goals), ETHOS.md (Goal focused)
+- **Source:** ETHOS.md (Goal focused)
 
 **Acceptance criteria**
 - [ ] Retention, deletion and storage location are checked against the owner's rules and profile.
@@ -2993,7 +2974,6 @@ The Privacy and Compliance Officer's responsibilities, `assess-privacy`, `approv
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Governed
-- **Source:** docs/roles/CATALOGUE.md (approve-data-processing)
 
 **Acceptance criteria**
 - [ ] `approve-data-processing` is a gate before release in the corporate and lightweight patterns, and names the responsibility, never a role.
@@ -3256,7 +3236,7 @@ The app passes the smoke test on an iOS simulator and on macOS. CI builds both w
 - **Owning role:** change-controller
 - **Layer:** Core
 - **Depends on:** M2-06, M3-03, M4-04
-- **Context:** EXAMPLES.md (Examples 4, 5), MANAGERIAL.md, docs/roles/CATALOGUE.md
+- **Context:** EXAMPLES.md (Examples 4, 5), MANAGERIAL.md
 
 Extend the M2-06 Change entity to apps: link it to issues, requirements, PRs, releases and approvals.
 
@@ -3264,7 +3244,6 @@ Extend the M2-06 Change entity to apps: link it to issues, requirements, PRs, re
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Governed
-- **Source:** PROJECT_PLAN.md (The line: suite level vs app level), docs/roles/CATALOGUE.md
 
 **Acceptance criteria**
 - [ ] **App-level** changes (requirements only) pass `approve-app-change`; **suite-level** changes (profile, adapters, rules, roles) pass `approve-suite-change`; the profile says who holds each.
@@ -3284,7 +3263,6 @@ Extend the M2-06 Change entity to apps: link it to issues, requirements, PRs, re
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Governed
-- **Source:** docs/roles/CATALOGUE.md (separation of duties)
 
 **Acceptance criteria**
 - [ ] Self-approval (`author-change` with an approval responsibility) is allowed only when the profile permits it as an informed choice, and is logged.
@@ -3326,7 +3304,7 @@ A user reports a change by chat → issue → Change Controller approval → tea
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Layered
-- **Source:** EXAMPLES.md (Example 4), PROJECT_PLAN.md
+- **Source:** EXAMPLES.md (Example 4)
 
 **Acceptance criteria**
 - [ ] An app-level change runs end to end from chat to release candidate, editing requirements only, with code regenerated through the adapters.
@@ -3344,7 +3322,6 @@ A user reports a change by chat → issue → Change Controller approval → tea
 - **Type:** Requirement
 - **Kind:** Constraint
 - **Principle:** Layered
-- **Source:** PROJECT_PLAN.md (Iteration 7)
 
 **Acceptance criteria**
 - [ ] A suite-level adapter change regenerates and re-verifies every affected app without editing any requirement.
@@ -3617,7 +3594,7 @@ Without a permit or approved change, publication is blocked. With both, it proce
 - **Owning role:** data-analyst
 - **Layer:** Generated apps
 - **Depends on:** M4-03, M4-04
-- **Context:** DATA_EXPLOITATION.md, docs/roles/CATALOGUE.md
+- **Context:** DATA_EXPLOITATION.md
 
 Secure ad hoc analysis, prescribed reports and scheduled statutory reports for humans and AI via the security layer, including speculative, AI-assisted exploration (asking questions of the data in plain language). Reports are built on measures and metrics defined first, in users' terms (`define-measures`).
 
@@ -3643,7 +3620,7 @@ Secure ad hoc analysis, prescribed reports and scheduled statutory reports for h
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Goal focused
-- **Source:** docs/roles/CATALOGUE.md (define-measures, Data Analyst), DATA_EXPLOITATION.md
+- **Source:** DATA_EXPLOITATION.md
 
 **Acceptance criteria**
 - [ ] Measures and metrics an app or suite reports on are defined in users' terms (what is counted or calculated, from which data, over what period), with no technology terms, and pass the M2-04 rule.
@@ -3843,7 +3820,7 @@ Given telemetry with one repeated problem, one issue is raised, citing the data,
 - **Owning role:** support-technician
 - **Layer:** Roles
 - **Depends on:** M7-02, M9-01
-- **Context:** SUPPORTIVE.md, AI_ROLE_BASED.md (Support Technician), LIFECYCLE.md (Operation), docs/roles/CATALOGUE.md
+- **Context:** SUPPORTIVE.md, AI_ROLE_BASED.md (Support Technician), LIFECYCLE.md (Operation)
 
 The Support Technician role gets a working queue (`support-users`, `manage-incidents`, `capture-feedback`): user questions and incidents from the in-app widget or chat are triaged, answered from the app's requirements and docs where possible, and turned into change issues when a fix is needed.
 
@@ -4015,7 +3992,7 @@ Retire a deployed sample app through an approved change: no hosted resources rem
 - **Owning role:** database-administrator
 - **Layer:** Adapters
 - **Depends on:** M5-06, M4-02, M4-03, M3-09
-- **Context:** docs/roles/CATALOGUE.md (Database Administrator), DATA_STORAGE.md, DATA_MANAGEMENT.md, LIFECYCLE.md (Operation), docs/proposals/BACKLOG_REVIEW.md (B1)
+- **Context:** DATA_STORAGE.md, DATA_MANAGEMENT.md, LIFECYCLE.md (Operation)
 
 The Database Administrator's responsibility, `operate-database`, gets somewhere to work: the owner's live data is backed up, restorable and performant, through whichever storage adapter the profile selects.
 
@@ -4023,7 +4000,7 @@ The Database Administrator's responsibility, `operate-database`, gets somewhere 
 - **Type:** Requirement
 - **Kind:** Non-functional
 - **Principle:** Open
-- **Source:** DATA_STORAGE.md, docs/roles/CATALOGUE.md (operate-database)
+- **Source:** DATA_STORAGE.md
 
 **Acceptance criteria**
 - [ ] Every deployed app's data is backed up on a schedule the profile sets, to a location the owner chooses.
@@ -4044,7 +4021,7 @@ The Database Administrator's responsibility, `operate-database`, gets somewhere 
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Adaptive
-- **Source:** docs/roles/CATALOGUE.md (Database Administrator), INFORMERS.md, INFORMED_CHOICE.md
+- **Source:** INFORMERS.md, INFORMED_CHOICE.md
 
 **Acceptance criteria**
 - [ ] Data size and performance are monitored against the storage adapter's declared limits.
@@ -4127,7 +4104,7 @@ Every finding has a severity and is either resolved (with its fix linked) or acc
 - **Owning role:** architect
 - **Layer:** Quorfee project
 - **Depends on:** M8-01, M5-08
-- **Context:** INDIVIDUALS.md, ORGANISATIONS.md, changes/INITIAL-SCOPE.md
+- **Context:** INDIVIDUALS.md, ORGANISATIONS.md
 
 User guide, role/skill authoring guide, adapter authoring guide, and worked examples for organisation and individual owners, building on the M5-08 individual path check. The creative (game) example is deferred to the games stream.
 
@@ -4195,7 +4172,7 @@ Semantic versioning, signed releases, changelog and upgrade notes for the stack 
 
 ## Deferred: games stream
 
-Deferred by the owner on 13 December 2026 ([changes/INITIAL-SCOPE.md](changes/INITIAL-SCOPE.md)). These are kept so the work isn't lost, not worked. They are not in the Feature / Requirement / Task / Test structure and use `###` headings with `G-` IDs, so `scripts/load_issues.py` doesn't load them. Whether the games stream becomes a branch of this repository or a separate fork is still open; when it starts, a Change brings these back with new IDs, in the same structure as the rest of the backlog.
+Deferred by the owner on 13 December 2026. These are kept so the work isn't lost, not worked. They are not in the Feature / Requirement / Task / Test structure and use `###` headings with `G-` IDs, so they aren't loaded as issues. Whether the games stream becomes a branch of this repository or a separate fork is still open; when it starts, a Change brings these back with new IDs, in the same structure as the rest of the backlog.
 
 ### G-01: Creative path check
 - **Labels:** testing, creative

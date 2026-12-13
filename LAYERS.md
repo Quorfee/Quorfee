@@ -28,7 +28,7 @@ When a leak looks necessary, it is never made quietly:
 
 ### The core language never leaks
 
-Quorfee's own core is written in .NET (an owner decision in the [Project Plan](PROJECT_PLAN.md)). That choice must stay internal, so it never becomes a bottleneck:
+Quorfee's own core is written in .NET (an owner decision). That choice must stay internal, so it never becomes a bottleneck:
 
 1. **Contracts are language-neutral.** The requirements language, profile, rules, role definitions and adapter interface are plain open formats with schemas (for example YAML or JSON with JSON Schema). They are never defined as types in the core's language.
 2. **Adapters can be written in any language.** An adapter is data, templates and skills, plus, where it needs to run code, a program the core talks to through a language-neutral protocol, never an in-process plugin. Nobody has to know .NET to write an adapter.
