@@ -43,7 +43,6 @@ A: Let me investigate... got it, I'll draft my own requirements as a starting po
 H: Prototype
 A: Ok, asking project lead to plan tasks... asking data manager to create object relational model... asking UI developer to create screens... asking security officer to secure the app based on the requirements... asking the tester to verify the app meets the requirements... done, here's your app.
 
-
 ### 3 - AI Driven Application Development - By Requirements
 
 H: I want to build my second application.
@@ -73,7 +72,6 @@ A: Change approved. Shall I instruct our team to implement the change?
 H: Yes.
 A: Ok, asking project lead to plan tasks... asking data manager to create object relational model... asking UI developer to create screens... asking security officer to secure the app based on the requirements... asking the tester to verify the app meets the requirements... done, here's your app.
 
-
 ### 5 - Human Application Development - Zero Code
 
 H: Add validation to the Golfer Age field to limit it to between 1 and 117.
@@ -101,7 +99,6 @@ H: Re-assign.
 A: Ok, I've instructed the team to integrate your manual change and take ownership. Do you want me to publish the app?
 H: Yes.
 A: Ok, asking project lead to plan tasks... asking data manager to create object relational model... asking UI developer to create screens... asking security officer to secure the app based on the requirements... asking the tester to verify the app meets the requirements... done, here's your app.
-
 
 ### 8 - Application Publication
 H: Can you publish the Golf Society app to the Google Play Store?
