@@ -20,7 +20,7 @@ Backlog for Quorfee. It is structured as **Features**, **Requirements**, **Tasks
 - `ETHOS.md` and the other Vision documents it lists change only through an owner-approved Change. The ideas documents (`README.md`, `IDEAS.md`, `EXAMPLES.md` and each idea file) express the owner's intent. Agents may propose changes to them but must mark them for owner approval and never treat them as acceptance criteria to fill in on their own.
 - **Initial scope is individual and business apps**. Don't build game-specific features, owner types or adapters until the games stream starts; raise anything that seems to need them as an informer. Deferred game work is listed under "Deferred: games stream" at the end of this file and is not loaded as issues.
 - **Consistency and memory** ([CONSISTENCY.md](CONSISTENCY.md)). Change what the issue or change asks for, and keep everything else as it was. Don't re-decide layout, wording, structure or defaults that nobody asked to change. Record the decisions you make beyond the requirements, and read the existing ones before you start. A change you think is an improvement but nobody asked for is raised as an informer, never slipped in.
-- **Suite repository** ([SUITE_REPOSITORY.md](SUITE_REPOSITORY.md)). A suite and its apps live in repositories: the suite level in a suite repository, and each app either in it or in an app repository that inherits a pinned, versioned copy of the suite's files. The repository is a capability chosen through an adapter. Never assume a particular version control system or hosting service in the core, a contract or a requirement. Secrets and the owner's live data never go in a repository.
+- **Suite repository** ([SUITE_REPOSITORY.md](SUITE_REPOSITORY.md)). A suite and its apps live in repositories: the suite level in a suite repository, and each app either in it or in an app repository that inherits a pinned, versioned copy of the suite's files. The repository is a capability chosen through an adapter. Never assume a particular version control system or hosting service in the core, a contract or a requirement. Secrets and the owner's live data never go in a repository. A suite starts from the Quorfee bundle, either through `quorfee init` or from the ready-made starter generated from it (M2-08). Neither holds an adapter, technology library or profile answer. Technology enters a suite only through the adapters its profile selects, pinned with their libraries, and apps inherit the pins.
 - Who satisfies a gate (AI role, human or both) comes from the owner's profile. Do not hard-code "a human must confirm"; ship it as a profile default instead.
 
 ## Issue structure
@@ -49,6 +49,21 @@ Feature (M2-04)
 - **Depends on.** Set on Features and turned into GitHub "blocked by" relationships. A Feature's Tasks inherit it.
 - **Milestone and labels.** Set on the Feature and inherited by its children. Milestones are the iterations. Labels are topics only (for example `data`, `security`); the type and the owning role are no longer labels.
 - **Separation of duties.** Tests are owned by the Tester role (`derive-tests`, `verify-app`), which are incompatible with the building responsibilities (a separation of duties M3-01 enforces). Whoever works a Task doesn't also verify it, unless the profile records that as an informed choice. Requirements are owned by the Business Analyst (`capture-requirements`) and accepted by the Product Owner.
+
+### Milestones and phases
+
+Milestones are iterations. They are grouped into phases that follow the Vision's everyday path ([ETHOS.md](ETHOS.md)): set up a suite, define an app, then build it.
+
+| Phase | Iterations | Ends with |
+|---|---|---|
+| **Foundations** | 0 – Foundations | Decisions recorded, and Quorfee's own repository laid out as its first suite |
+| **Set up a suite** | 1 – "Pull in the stack"; 2 – Profiles, adapters, rules and change records; 3 – The AI team | A suite repository with its profile, rules, roles, skills, gates and pinned adapters, where every change is gated, reported as set up (M4-08) |
+| **Define an app** | 4 – Define an app | An app repository with accepted, technology-free requirements and no code, reported as ready to build (M4-08) |
+| **Build and run** | 5 – Technology-neutral core and adapters; 6 – First end-to-end vertical slice; 7 – Any platform; 8 – Governance and change; 9 – Suites, native and marketplace; 10 – Run, support and improve; 11 – Harden and open up | Apps built, published, governed, run and improved |
+
+- **Phases order the work. They never freeze it.** A suite keeps changing through Changes after its apps are defined, and a later phase may raise a Change to an earlier phase's output.
+- **A Feature keeps the ID it was first planned with.** Its milestone says where it is now, so an ID's prefix and its iteration number can differ (for example, M5-01 is in Iteration 4).
+- Features appear in this file in milestone order, and in ID order within a milestone.
 
 ### Custom issue fields
 
@@ -308,14 +323,24 @@ The empty repository layout, as confirmed by M0-02, with CI that keeps it honest
 - [ ] The pull request template contains the Definition of Done.
 - [ ] Agent instruction files point agent sessions to `ETHOS.md` first.
 
+### M0-03.R4: Quorfee's own repository is laid out as its own first suite
+- **Type:** Requirement
+- **Kind:** Constraint
+- **Principle:** Governed
+- **Source:** ETHOS.md (Quorfee applied to itself), SUITE_REPOSITORY.md
+
+**Acceptance criteria**
+- [ ] Quorfee's own governance files (its Vision, ideas, backlog, change records and decision log) sit where the suite repository layout (M0-02.R5) puts them, beside the monorepo layout (M0-02.R4).
+- [ ] Once `quorfee check` can validate a suite repository (M2-07), it passes on Quorfee's own repository, and CI runs it.
+
 ### M0-03.T1: Scaffold the layout and the dependency-rule check
 - **Type:** Task
 - **Owning role:** release-engineer
 - **Responsibility:** maintain-pipeline
 - **Area:** scripts
-- **Implements:** M0-03.R1
+- **Implements:** M0-03.R1, M0-03.R4
 
-Add the empty layout confirmed by M0-02, and a CI script that checks paths and references against the dependency table.
+Add the empty layout confirmed by M0-02, with Quorfee's own governance files laid out as a suite repository, and a CI script that checks paths and references against the dependency table.
 
 ### M0-03.T2: Add CI workflows and lint, format and test tooling
 - **Type:** Task
@@ -349,6 +374,13 @@ Given the empty skeleton, when CI runs, then it passes. Given a branch where `co
 
 The PR template contains the Definition of Done. The four issue templates match "Issue structure" in ISSUES.md. Agent instruction files point to `ETHOS.md` first.
 
+### M0-03.V3: Quorfee's own repository follows the suite layout
+- **Type:** Test
+- **Verifies:** M0-03.R4
+- **Test level:** Inspection
+
+Every governance file in Quorfee's own repository sits where the suite repository layout ADR puts it, and nothing in the monorepo layout is moved to make room. Once M2-07 lands, this becomes a CI run of `quorfee check` on the repository.
+
 ## M0-04: Licence, embedding model and data-privacy decision
 - **Type:** Feature
 - **Milestone:** Iteration 0 – Foundations
@@ -362,7 +394,7 @@ The owner's intent is set out in `LICENSING_INTENT.md`. It is the set of require
 
 **Owner's proposed direction: option (b), MPL 2.0 for the framework and Apache 2.0 for runtime code inside generated apps.** The ADR tests this direction against the five points and confirms it, or shows clearly why it should change. Relicensing is simplest now, while all contributions come from the owner. Settle it before the repository goes public or accepts outside contributions. Flag questions for the owner; do not give legal advice, and recommend a review by an open source lawyer before public release.
 
-**This decision gates Iteration 4** (M4-01, M4-04, M4-06).
+**This decision gates Iteration 5** (M4-04, M4-06), the start of building. Defining apps (Iteration 4) does not wait for it, because the licence affects runtime code inside generated apps, not how requirements are written.
 
 ### M0-04.R1: Every point of the licensing intent is shown as delivered
 - **Type:** Requirement
@@ -393,7 +425,7 @@ The owner's intent is set out in `LICENSING_INTENT.md`. It is the set of require
 **Acceptance criteria**
 - [ ] Plain-English summary and a list of open questions for the owner.
 - [ ] ADR with options, trade-offs for each owner type (organisation, individual) and store publishing, and a recommendation.
-- [ ] Owner has accepted or changed the ADR before Iteration 4 starts, and before the repository is made public.
+- [ ] Owner has accepted or changed the ADR before Iteration 5 starts, and before the repository is made public.
 
 ### M0-04.R4: What a licence can't protect is covered by other tools
 - **Type:** Requirement
@@ -465,7 +497,7 @@ A draft `LICENSE.md` (MPL 2.0) and an Apache 2.0 licence file for the runtime fo
 - **Responsibility:** approve-suite-change
 - **Test level:** Inspection
 
-Walk each of the five points to its delivery. Confirm generated code carries no obligation in every option, the drafts exist for the chosen option, the licence pull request is unmerged, and the privacy statement names storage, AI provider and telemetry. Record the owner's acceptance or change before Iteration 4.
+Walk each of the five points to its delivery. Confirm generated code carries no obligation in every option, the drafts exist for the chosen option, the licence pull request is unmerged, and the privacy statement names storage, AI provider and telemetry. Record the owner's acceptance or change before Iteration 5.
 
 ## M0-05: Feasibility spike – one set of requirements, two stacks
 - **Type:** Feature
@@ -588,7 +620,7 @@ Read the slice for technology terms. Check the report covers every item in M0-05
 - **Depends on:** M0-02, M0-03
 - **Context:** AI_SKILL_BASED.md, EXAMPLES.md
 
-A versioned bundle of agent instruction files, skills, role definitions, workflow definitions, schemas and templates that can be installed into any repository.
+A versioned bundle of agent instruction files, skills, role definitions, workflow definitions, schemas and templates that can be installed into any repository. Each release is also published as a ready-made starter repository (M2-08).
 
 ### M1-01.R1: The bundle is specified as a versioned, language-neutral contract
 - **Type:** Requirement
@@ -917,7 +949,7 @@ Answer "individual" and assert no corporate-only question is asked.
 - **Labels:** profile
 - **Owning role:** architect
 - **Layer:** Suite level
-- **Depends on:** M2-01, M2-06
+- **Depends on:** M2-01, M2-06, M2-07
 - **Context:** ORGANISATIONS.md, HI_PROCESS_BASED.md, LIFECYCLE.md
 
 The versioned Profile (organisation, personal), stored in the suite repository. This is the suite-level record. Locked-in choices carry to future apps.
@@ -1232,7 +1264,7 @@ The format is plain text, lives in the app repository, holds nothing already in 
 - **Labels:** platform, suite
 - **Owning role:** architect
 - **Layer:** Suite level
-- **Depends on:** M1-02, M2-02, M2-06
+- **Depends on:** M1-02, M2-06
 - **Context:** SUITE_REPOSITORY.md, LAYERS.md, CONSISTENCY.md, ADAPTERS.md
 
 A suite lives in a suite repository, and each app lives in it or in an app repository that inherits the suite's files. The repository is a capability met by an adapter.
@@ -1258,6 +1290,7 @@ A suite lives in a suite repository, and each app lives in it or in an app repos
 **Acceptance criteria**
 - [ ] `quorfee init` provisions a suite repository holding the profile, rules, roles, skills and decision log.
 - [ ] With no owner preference, the proposed repository adapter is free and runs on the owner's own machine. Hosted or paid options are offered as informed choices.
+- [ ] The suite repository is provisioned before the profile is written, using the owner's stated preference or, with none, the free, local adapter. Choosing another repository adapter in the interview later is a suite-level Change that moves the whole history.
 - [ ] The owner can export the whole repository, history included, at any time.
 
 ### M2-07.R3: An app repository inherits a pinned copy and stands alone
@@ -1280,6 +1313,7 @@ A suite lives in a suite repository, and each app lives in it or in an app repos
 **Acceptance criteria**
 - [ ] A new suite version is offered to each app repository as a Change, through the app's gate.
 - [ ] `quorfee status` shows the suite version each app is on, and what an update would change, in plain English.
+- [ ] Until M3-10 lands, the app's gate is the owner's approval, recorded in the app's Change record.
 
 ### M2-07.R5: Secrets and live data never enter a repository
 - **Type:** Requirement
@@ -1342,6 +1376,107 @@ Create one sample app inside the suite and one standalone. Make the suite unreac
 - **Test level:** Integration
 
 Add a credential and a sample data export to a suite repository and to an app repository. `quorfee check` fails on each and names the file.
+
+## M2-08: Starting points: the starter repository and pinned technology
+- **Type:** Feature
+- **Milestone:** Iteration 2 – Profiles, adapters, rules and change records
+- **Labels:** platform, suite
+- **Owning role:** architect
+- **Layer:** Suite level
+- **Depends on:** M1-01, M1-02, M2-02, M2-07
+- **Context:** SUITE_REPOSITORY.md, ADAPTERS.md, LAYERS.md, LICENSING_INTENT.md
+
+A team can start from a ready-made starter repository instead of running `quorfee init`, with the same result. Once the owner has chosen adapters, the suite pins them and the libraries they bring, and every app inherits the pins.
+
+### M2-08.R1: The starter repository is the bundle, already installed, never a second source
+- **Type:** Requirement
+- **Kind:** Constraint
+- **Principle:** Minimalistic
+- **Source:** SUITE_REPOSITORY.md
+
+**Acceptance criteria**
+- [ ] A starter is generated from each bundle release by the same steps as a non-interactive `quorfee init` with no answers given.
+- [ ] It carries the bundle version and integrity hash, and `quorfee status` and `quorfee upgrade` work on it as on a fresh `init`.
+- [ ] It holds no adapter, technology library, profile answer or sample-domain content.
+- [ ] On first use it starts the profile interview (M2-01).
+
+### M2-08.R2: The starter can be had with nothing to buy, and no hosting service is assumed
+- **Type:** Requirement
+- **Kind:** Functional
+- **Principle:** Open
+- **Source:** SUITE_REPOSITORY.md, INFORMED_CHOICE.md
+
+**Acceptance criteria**
+- [ ] Each repository adapter declares whether, and in what form, it can offer the starter.
+- [ ] At least one form needs nothing to buy and works offline.
+- [ ] A hosting service's template feature, where used, is offered through that service's adapter and is never the only way.
+
+### M2-08.R3: A suite pins its adapters and their libraries, and its apps inherit the pins
+- **Type:** Requirement
+- **Kind:** Functional
+- **Principle:** Governed
+- **Source:** SUITE_REPOSITORY.md, ADAPTERS.md
+
+**Acceptance criteria**
+- [ ] The profile records each selected adapter with its version and integrity hash, and each library that adapter brings into an app with its version and licence.
+- [ ] An app inherits the pins through its pinned copy of the suite (M2-07.R3).
+- [ ] An app may add an adapter. Changing an inherited pin fails `quorfee check` and raises an informer, unless it comes through a suite-level Change.
+- [ ] `quorfee status` lists the pins and shows which apps are behind the suite's pins.
+
+### M2-08.T1: Write the starter specification and the pin schema
+- **Type:** Task
+- **Owning role:** architect
+- **Responsibility:** guard-contracts
+- **Area:** contracts
+- **Needs owner approval:** Yes
+- **Implements:** M2-08.R1, M2-08.R3
+
+Includes the owner's choice on where an app's libraries come from at build time (see the informer in Change 0002).
+
+### M2-08.T2: Generate and publish the starter with each bundle release
+- **Type:** Task
+- **Owning role:** release-engineer
+- **Responsibility:** maintain-pipeline
+- **Area:** .github
+- **Implements:** M2-08.R1, M2-08.R2
+
+### M2-08.T3: Implement pin recording, inheritance and status in the core
+- **Type:** Task
+- **Owning role:** application-developer
+- **Responsibility:** build-app
+- **Area:** core
+- **Implements:** M2-08.R3
+
+### M2-08.T4: Declare starter forms in the reference repository adapter
+- **Type:** Task
+- **Owning role:** application-developer
+- **Responsibility:** build-app
+- **Area:** adapters
+- **Implements:** M2-08.R2
+
+Offers at least the offline form. A hosting service's template feature, if offered, is an addition.
+
+### M2-08.V1: The starter and a fresh `init` give the same suite
+- **Type:** Test
+- **Verifies:** M2-08.R1, M2-08.R2
+- **Test level:** Integration
+
+Run a non-interactive `quorfee init` in an empty folder. Separately, unpack the offline starter for the same bundle release. Apart from ids and timestamps, `.quorfee/` is the same in both. `quorfee status` and `quorfee upgrade` succeed on both, and a tampered starter is refused.
+
+### M2-08.V2: The starter holds no technology
+- **Type:** Test
+- **Verifies:** M2-08.R1
+- **Test level:** Contract
+
+The starter validates against its schema, contains no adapter and no technology library, has an empty profile, and a scan finds no sample-domain term from `samples/`.
+
+### M2-08.V3: Apps inherit the pins, and an override is refused
+- **Type:** Test
+- **Verifies:** M2-08.R3
+- **Test level:** Integration
+- **Sample domains:** Both
+
+In a suite with one adapter pinned, create one app inside the suite and one standalone. Both show the pin in `quorfee status`. Adding a second adapter in one app is accepted. Changing the inherited pin in an app fails `quorfee check` and raises an informer. A new pin made through a suite-level Change is offered to both apps through their gates, and `status` shows each app behind until it accepts.
 
 ---
 
@@ -1926,15 +2061,85 @@ A need the current adapter can't meet raises a technological-limit informer with
 
 A security trade-off produces an informer routed to the holder of `approve-security`, and the work waits.
 
+## M3-10: Changes are proposed, gated and applied in the repository
+- **Type:** Feature
+- **Milestone:** Iteration 3 – The AI team
+- **Labels:** governance, suite
+- **Owning role:** change-controller
+- **Layer:** Suite level
+- **Depends on:** M2-06, M2-07, M3-03, M3-09
+- **Context:** SUITE_REPOSITORY.md, LIFECYCLE.md, INFORMERS.md, LAYERS.md
+
+Every change to a suite or app repository is proposed apart from the current state, and applied only when the gate its workflow pattern names has passed. It works on the repository capability alone. A hosting service's review features, such as pull requests, are an optional review adapter. Later governance work (M7-01, M7-04) builds on this.
+
+### M3-10.R1: Every change is held apart until its gate passes
+- **Type:** Requirement
+- **Kind:** Functional
+- **Principle:** Governed
+- **Source:** SUITE_REPOSITORY.md, LIFECYCLE.md
+
+**Acceptance criteria**
+- [ ] A change to a suite or app repository (profile, rules, roles, skills, adapters, pins or requirements) is held apart as a proposal, with its Change record, until the gate its workflow pattern names (M3-03) passes.
+- [ ] Applying it records who approved it, and when, in the Change record and the decision log.
+- [ ] `quorfee check` flags any change applied without a passed gate, and names the files.
+
+### M3-10.R2: Gating needs only the repository capability, and review features are an optional adapter
+- **Type:** Requirement
+- **Kind:** Constraint
+- **Principle:** Minimalistic
+- **Source:** SUITE_REPOSITORY.md, ADAPTERS.md
+
+**Acceptance criteria**
+- [ ] Proposing, gating and applying work on any repository adapter that meets the capability contract (M2-07.R1), with no hosting service.
+- [ ] A review adapter can show proposals and collect approvals through a hosting service's own review features. It is optional, and the approvals it collects are recorded in the Change record like any other.
+- [ ] Where an adapter can't show who approved a change, or can't stop a change being applied directly, it raises an informer (M3-09) instead of weakening the gate.
+
+### M3-10.T1: Write the proposal and review adapter contracts
+- **Type:** Task
+- **Owning role:** architect
+- **Responsibility:** guard-contracts
+- **Area:** contracts
+- **Implements:** M3-10.R1, M3-10.R2
+
+### M3-10.T2: Implement proposing, gating, applying and the check in the core
+- **Type:** Task
+- **Owning role:** application-developer
+- **Responsibility:** build-app
+- **Area:** core
+- **Implements:** M3-10.R1, M3-10.R2
+
+### M3-10.T3: Write the reference review adapter
+- **Type:** Task
+- **Owning role:** application-developer
+- **Responsibility:** build-app
+- **Area:** adapters
+- **Implements:** M3-10.R2
+
+Wraps a hosting service's review features (proposed: pull requests on the hosting service Quorfee's own suite uses). It is a proof, not a default. It runs out of process, like every adapter.
+
+### M3-10.V1: A change waits for its gate, then is applied and recorded
+- **Type:** Test
+- **Verifies:** M3-10.R1
+- **Test level:** Integration
+
+Propose a profile change and a rule change in a suite repository. Neither is applied until the gate passes. When each passes, it is applied, and the Change record and decision log name who approved it and when. A change applied directly, without a passed gate, makes `quorfee check` fail and name the files.
+
+### M3-10.V2: Gating with no hosting service, and with the review adapter
+- **Type:** Test
+- **Verifies:** M3-10.R2
+- **Test level:** Integration
+
+Run M3-10.V1 on the reference repository adapter with no hosting service. Run it again with the reference review adapter: approvals given through the hosting service's review features appear in the Change record. A test-only repository adapter that can't stop direct changes raises an informer when the suite is set up.
+
 ---
 
 ## M4-01: Technology-free requirements and data model language
 - **Type:** Feature
-- **Milestone:** Iteration 4 – Technology-neutral core and adapters
+- **Milestone:** Iteration 4 – Define an app
 - **Labels:** data
 - **Owning role:** business-analyst
 - **Layer:** Contracts
-- **Depends on:** M0-02, M0-04
+- **Depends on:** M0-02
 - **Context:** DATA_MANAGEMENT.md
 
 A language for describing entities, fields, relationships, validation, data quality and integrity rules in the users' terms (for example "a Member has an Age between 1 and 117"). Data management concerns from `DATA_MANAGEMENT.md` (CRUD, quality, integrity, upgrades) are expressed here neutrally and made real by adapters (M4-03).
@@ -1960,15 +2165,15 @@ A language for describing entities, fields, relationships, validation, data qual
 - [ ] Each construct is justified by a sample requirement.
 - [ ] Anything only one stack can do is left to adapters.
 
-### M4-01.R3: One set of definitions drives every adapter, with rules defined once
+### M4-01.R3: One set of definitions is written to drive every adapter, with rules defined once
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Layered
 - **Source:** ADAPTERS.md, DATA_MANAGEMENT.md
 
 **Acceptance criteria**
-- [ ] The same definitions are consumed by two different adapters (M4-03) without change.
-- [ ] Validation rules are defined once and enforced by every adapter on every interface.
+- [ ] Definitions say what must be true, never how it is done, so any adapter can consume them unchanged. Two adapters consuming them is verified in M4-03.
+- [ ] Each validation rule is defined once, in the definitions, never per screen, interface or adapter.
 
 ### M4-01.R4: The language can express both sample domains without domain-specific constructs
 - **Type:** Requirement
@@ -2013,18 +2218,250 @@ A language for describing entities, fields, relationships, validation, data qual
 
 Every construct traces to a sample requirement; none is domain-specific; both sample sets are expressible.
 
-### M4-01.V3: Same definitions, two adapters, rules on every interface
+### M4-01.V3: Rules are defined once, and definitions say what, not how
 - **Type:** Test
 - **Verifies:** M4-01.R3
+- **Test level:** Contract
+- **Sample domains:** Both
+
+Every validation rule in both sample sets appears once in the definitions. The core rejects a requirements file that repeats a rule per interface, or says how a rule is enforced.
+
+## M4-07: Sample domain requirement sets
+- **Type:** Feature
+- **Milestone:** Iteration 4 – Define an app
+- **Labels:** testing, samples
+- **Owning role:** tester
+- **Layer:** Samples
+- **Depends on:** M4-01
+- **Context:** EXAMPLES.md
+
+The two sample domains as technology-free requirement sets under `samples/`, with no code. They are the shared test data for every later iteration.
+
+- `samples/golf-society/`: members (including Age 1–117), fixtures, scores and committee permissions, drawn from the examples. Includes a fixture change approval workflow: a member proposes a change and a committee member approves or rejects it.
+- `samples/business-analysis/`: actors, processes, requirements, entities, measures and metrics, and how they relate (for example a process involves actors, a requirement concerns entities, a metric measures a process). Every item keeps a record of the discussion about it and the changes made to it. Includes a requirement approval workflow: a requirement is drafted, submitted for review, then approved and baselined or returned with a comment.
+
+### M4-07.R1: Both sample sets are technology-free and verifiable by every adapter
+- **Type:** Requirement
+- **Kind:** Constraint
+- **Principle:** Goal focused
+- **Source:** EXAMPLES.md
+
+**Acceptance criteria**
+- [ ] Both sets pass the M2-04 technology-free rule.
+- [ ] Each set has requirement IDs and acceptance tests written in domain terms, so every adapter can be verified against the same tests.
+- [ ] Each set includes one approval workflow, described in domain terms, as test data for M4-05.
+
+### M4-07.R2: The business analysis sample never becomes Quorfee's own record
+- **Type:** Requirement
+- **Kind:** Constraint
+- **Principle:** Layered
+- **Source:** LAYERS.md
+
+**Acceptance criteria**
+- [ ] The business analysis sample's own discussion and change history are app-level features of the sample. They are not wired into Quorfee's decision log (M2-06) or change records.
+
+### M4-07.T1: Write the golf society requirement set
+- **Type:** Task
+- **Owning role:** business-analyst
+- **Responsibility:** capture-requirements
+- **Area:** samples
+- **Implements:** M4-07.R1
+
+### M4-07.T2: Write the business analysis requirement set
+- **Type:** Task
+- **Owning role:** business-analyst
+- **Responsibility:** capture-requirements
+- **Area:** samples
+- **Implements:** M4-07.R1, M4-07.R2
+
+### M4-07.T3: Write the domain-language acceptance tests for both sets
+- **Type:** Task
+- **Owning role:** tester
+- **Responsibility:** derive-tests
+- **Area:** samples
+- **Implements:** M4-07.R1
+
+### M4-07.V1: Sample sets pass the technology-free rule and have IDs and tests
+- **Type:** Test
+- **Verifies:** M4-07.R1
+- **Test level:** Contract
+- **Sample domains:** Both
+
+`quorfee check` passes on both sets; every requirement has an ID and at least one domain-language acceptance test.
+
+### M4-07.V2: No wiring between the sample and Quorfee's own records
+- **Type:** Test
+- **Verifies:** M4-07.R2
+- **Test level:** Unit
+- **Sample domains:** Business analysis
+
+A dependency check finds no reference from the core, contracts or decision log to `samples/business-analysis/`, and no write to the decision log when the sample records a change.
+
+## M4-08: Ready to build: when a suite is set up and an app is defined
+- **Type:** Feature
+- **Milestone:** Iteration 4 – Define an app
+- **Labels:** lifecycle, suite
+- **Owning role:** project-manager
+- **Layer:** Suite level
+- **Depends on:** M2-07, M2-08, M3-03, M3-10, M4-01
+- **Context:** LIFECYCLE.md, SUITE_REPOSITORY.md, INFORMED_CHOICE.md, INDIVIDUALS.md
+
+`quorfee status` says when a suite is set up and when an app is defined well enough to build, and what is missing in each case. What "set up" and "ready" mean is data in the profile's workflow pattern, so each owner sets their own.
+
+### M4-08.R1: A suite says when it is set up, and what is missing
+- **Type:** Requirement
+- **Kind:** Functional
+- **Principle:** Governed
+- **Source:** LIFECYCLE.md, SUITE_REPOSITORY.md
+
+**Acceptance criteria**
+- [ ] What "set up" means is data in the workflow pattern (M3-03). Each shipped pattern has a default.
+- [ ] The corporate default includes at least: the profile is valid; every responsibility a gate names is held by someone; every selected adapter is pinned (M2-08); no open informer is waiting on a suite-level decision.
+- [ ] The lightweight default asks only what an individual needs.
+- [ ] `quorfee status` reports the suite as set up, or lists what is missing in plain English.
+
+### M4-08.R2: An app says when it is ready to build, and what is missing
+- **Type:** Requirement
+- **Kind:** Functional
+- **Principle:** Goal focused
+- **Source:** LIFECYCLE.md, INFORMED_CHOICE.md
+
+**Acceptance criteria**
+- [ ] "Ready to build" is a gate named in the workflow pattern, satisfied by whoever holds the responsibility the pattern names.
+- [ ] The default requires: the suite is set up; the app's requirements pass `quorfee check`; they have been accepted through their gate; the app is on a pinned suite version; no open informer is waiting on a requirement.
+- [ ] `quorfee status` reports the app as ready to build, or lists what is missing in plain English.
+
+### M4-08.R3: Readiness is re-checked when things change
+- **Type:** Requirement
+- **Kind:** Functional
+- **Principle:** Adaptive
+- **Source:** LIFECYCLE.md
+
+**Acceptance criteria**
+- [ ] Applying a Change to an app's requirements, or to its suite, re-checks readiness and reports what changed. Nothing has to be defined again from the start.
+
+### M4-08.T1: Add readiness to the workflow contract and the shipped patterns
+- **Type:** Task
+- **Owning role:** project-manager
+- **Responsibility:** plan-work
+- **Area:** contracts
+- **Implements:** M4-08.R1, M4-08.R2
+
+### M4-08.T2: Implement readiness checks in the core and `quorfee status`
+- **Type:** Task
+- **Owning role:** application-developer
+- **Responsibility:** build-app
+- **Area:** core
+- **Implements:** M4-08.R1, M4-08.R2, M4-08.R3
+
+### M4-08.V1: A new suite becomes set up, on both patterns
+- **Type:** Test
+- **Verifies:** M4-08.R1
+- **Test level:** Integration
+
+Start a suite with the corporate pattern. `status` lists what is missing. Complete each item through a Change until the suite reports as set up. Repeat with an individual profile on the lightweight pattern, and confirm it asks for less and asks no corporate-only question.
+
+### M4-08.V2: An app becomes ready to build, and is re-checked after a change
+- **Type:** Test
+- **Verifies:** M4-08.R2, M4-08.R3
 - **Test level:** Integration
 - **Sample domains:** Both
-- **Technology profiles:** Both
 
-Both reference adapters consume the same unchanged definitions. A validation rule rejects bad input through every interface on both.
+For each sample domain, draft requirements in a set-up suite. Before acceptance, `status` reports the app as not ready and lists why. Accept the requirements through their gate: the app reports as ready. Apply a Change to one requirement: readiness is re-checked and the change is reported.
+
+## M5-01: Requirements drafting (chat, document, or by example)
+- **Type:** Feature
+- **Milestone:** Iteration 4 – Define an app
+- **Labels:** ai
+- **Owning role:** business-analyst
+- **Layer:** Requirements
+- **Depends on:** M2-03, M3-02, M3-03
+- **Context:** EXAMPLES.md (Examples 2, 3), SUPPORTIVE.md, INDIVIDUALS.md
+
+The Business Analyst role (`capture-requirements`) produces structured, **technology-free** requirements in the M4-01 language, through conversation, uploaded documents, or researching an example app. The user may review or skip to a prototype. Where the profile's workflow pattern calls for it, the analyst also describes the business processes the app supports (`model-processes`).
+
+### M5-01.R1: Requirements can be drafted from a conversation, documents or an example app
+- **Type:** Requirement
+- **Kind:** Functional
+- **Principle:** Goal focused
+- **Source:** EXAMPLES.md (Examples 2, 3)
+
+**Acceptance criteria**
+- [ ] The requirements file has IDs so tests and code trace back to them.
+- [ ] The user can review the requirements before they are accepted.
+
+### M5-01.R2: Drafted requirements stay technology-free, and technology talk becomes an adapter change
+- **Type:** Requirement
+- **Kind:** Constraint
+- **Principle:** Layered
+- **Source:** LAYERS.md
+
+**Acceptance criteria**
+- [ ] Drafted requirements pass the M2-04 technology-free rule.
+- [ ] If the user mentions technology while describing requirements ("store it in SQL Server"), the analyst offers to record it as a suite-level adapter change instead.
+
+### M5-01.R3: The analyst knows nothing about any particular domain
+- **Type:** Requirement
+- **Kind:** Constraint
+- **Principle:** Goal focused
+
+**Acceptance criteria**
+- [ ] Re-creates both sample requirement sets (M4-07) from a conversation, with nothing specific to either domain in the analyst's role or skills.
+
+### M5-01.R4: Business processes are described only where the profile calls for it
+- **Type:** Requirement
+- **Kind:** Functional
+- **Principle:** Governed
+- **Source:** SUPPORTIVE.md (Process analysis), INDIVIDUALS.md
+
+**Acceptance criteria**
+- [ ] Where the profile's workflow pattern calls for process modelling, the analyst describes the processes the app supports, in users' language, and links each to the requirements and workflows that serve it.
+- [ ] The modelling method is a process skill loaded by the profile (for example BPMN, M3-02), never built into the role.
+- [ ] Process models are technology-free and pass the M2-04 rule.
+- [ ] With an individual profile, or the lightweight pattern unless the owner switches it on, no process modelling is asked for or produced.
+
+### M5-01.T1: Implement requirements drafting in the Business Analyst role and skills
+- **Type:** Task
+- **Owning role:** business-analyst
+- **Responsibility:** capture-requirements
+- **Area:** roles
+- **Implements:** M5-01.R1, M5-01.R2, M5-01.R3
+
+### M5-01.T2: Implement process modelling in the Business Analyst role, switched by the workflow pattern
+- **Type:** Task
+- **Owning role:** business-analyst
+- **Responsibility:** model-processes
+- **Area:** roles
+- **Implements:** M5-01.R4
+
+### M5-01.V1: Re-create both sample sets from conversation
+- **Type:** Test
+- **Verifies:** M5-01.R1, M5-01.R3
+- **Test level:** Integration
+- **Sample domains:** Both
+
+With the mock AI provider, drive a scripted conversation for each domain; the result has IDs and matches the M4-07 set. A scan finds no domain term in the analyst's role or skills.
+
+### M5-01.V2: Technology mentioned in conversation becomes an adapter offer
+- **Type:** Test
+- **Verifies:** M5-01.R2
+- **Test level:** Integration
+
+Say "store it in SQL Server" while describing a need: the requirement stays technology-free, passes `quorfee check`, and an adapter change is offered.
+
+### M5-01.V3: Process models for an organisation, none for an individual
+- **Type:** Test
+- **Verifies:** M5-01.R4
+- **Test level:** Integration
+- **Sample domains:** Both
+
+With an organisation profile on the corporate pattern and the BPMN skill loaded, each sample conversation produces process models linked to their requirements, and they pass `quorfee check`. Unloading the skill leaves the role unchanged. With an individual profile, the same conversation produces no process model and asks no process question.
+
+---
 
 ## M4-02: Versioned migrations
 - **Type:** Feature
-- **Milestone:** Iteration 4 – Technology-neutral core and adapters
+- **Milestone:** Iteration 5 – Technology-neutral core and adapters
 - **Labels:** data
 - **Owning role:** database-developer
 - **Layer:** Adapters
@@ -2086,7 +2523,7 @@ Move each sample app's data from one storage adapter to the other and compare ev
 
 ## M4-03: Adapter interface and the two reference profiles' storage adapters
 - **Type:** Feature
-- **Milestone:** Iteration 4 – Technology-neutral core and adapters
+- **Milestone:** Iteration 5 – Technology-neutral core and adapters
 - **Labels:** data
 - **Owning role:** architect
 - **Layer:** Adapters
@@ -2103,6 +2540,7 @@ The adapter interface from ADR M0-02 (`contracts/adapter/` and `contracts/capabi
 
 **Acceptance criteria**
 - [ ] Both sample domains pass the same requirement-derived test suite on both reference profiles.
+- [ ] Both reference adapters consume the same requirement definitions without change, and each validation rule is enforced by both on every interface (moved here from M4-01.R3).
 - [ ] Switching adapters is a single profile change. No requirement file changes.
 - [ ] The core binds to capabilities, never to a particular adapter.
 
@@ -2181,7 +2619,7 @@ The starting capabilities from `ADAPTERS.md`, without game engine (deferred to t
 - **Sample domains:** Both
 - **Technology profiles:** Both
 
-Run the requirement-derived suite for both domains on both profiles; switch by one profile change and confirm an empty requirements diff. A lint finds no storage access in generated code outside the adapter, and no adapter id in the core.
+Run the requirement-derived suite for both domains on both profiles; switch by one profile change and confirm an empty requirements diff. A lint finds no storage access in generated code outside the adapter, and no adapter id in the core. Both profiles consume the same unchanged definitions, and a validation rule rejects bad input through every interface on both.
 
 ### M4-03.V2: Many simultaneous editors raise an informer on file storage only
 - **Type:** Test
@@ -2209,7 +2647,7 @@ Someone who doesn't know the core's language follows the guide and adds a trivia
 
 ## M4-04: Security layer – authentication, authorisation, audit
 - **Type:** Feature
-- **Milestone:** Iteration 4 – Technology-neutral core and adapters
+- **Milestone:** Iteration 5 – Technology-neutral core and adapters
 - **Labels:** security
 - **Owning role:** security-officer
 - **Layer:** Core
@@ -2287,7 +2725,7 @@ The threat model covers authentication, authorisation, audit and data security, 
 
 ## M4-05: Standard workflow steps for applications
 - **Type:** Feature
-- **Milestone:** Iteration 4 – Technology-neutral core and adapters
+- **Milestone:** Iteration 5 – Technology-neutral core and adapters
 - **Labels:** workflow
 - **Owning role:** business-analyst
 - **Layer:** Requirements
@@ -2330,7 +2768,7 @@ For each, an approval by someone without permission is refused, and a rejected i
 
 ## M4-06: Themed UI component set and tokens
 - **Type:** Feature
-- **Milestone:** Iteration 4 – Technology-neutral core and adapters
+- **Milestone:** Iteration 5 – Technology-neutral core and adapters
 - **Labels:** ui
 - **Owning role:** ux-designer
 - **Layer:** Requirements
@@ -2406,174 +2844,15 @@ Automated accessibility checks at WCAG AA pass on every screen of both sample ap
 
 Rebuild a sample app from its UI definition and compare structure (screens, actions, navigation, wording, defaults) with the previous build: no differences.
 
-## M4-07: Sample domain requirement sets
-- **Type:** Feature
-- **Milestone:** Iteration 4 – Technology-neutral core and adapters
-- **Labels:** testing, samples
-- **Owning role:** tester
-- **Layer:** Samples
-- **Depends on:** M4-01
-- **Context:** EXAMPLES.md
-
-The two sample domains as technology-free requirement sets under `samples/`, with no code. They are the shared test data for every later iteration.
-
-- `samples/golf-society/`: members (including Age 1–117), fixtures, scores and committee permissions, drawn from the examples. Includes a fixture change approval workflow: a member proposes a change and a committee member approves or rejects it.
-- `samples/business-analysis/`: actors, processes, requirements, entities, measures and metrics, and how they relate (for example a process involves actors, a requirement concerns entities, a metric measures a process). Every item keeps a record of the discussion about it and the changes made to it. Includes a requirement approval workflow: a requirement is drafted, submitted for review, then approved and baselined or returned with a comment.
-
-### M4-07.R1: Both sample sets are technology-free and verifiable by every adapter
-- **Type:** Requirement
-- **Kind:** Constraint
-- **Principle:** Goal focused
-- **Source:** EXAMPLES.md
-
-**Acceptance criteria**
-- [ ] Both sets pass the M2-04 technology-free rule.
-- [ ] Each set has requirement IDs and acceptance tests written in domain terms, so every adapter can be verified against the same tests.
-- [ ] Each set includes one approval workflow, described in domain terms, as test data for M4-05.
-
-### M4-07.R2: The business analysis sample never becomes Quorfee's own record
-- **Type:** Requirement
-- **Kind:** Constraint
-- **Principle:** Layered
-- **Source:** LAYERS.md
-
-**Acceptance criteria**
-- [ ] The business analysis sample's own discussion and change history are app-level features of the sample. They are not wired into Quorfee's decision log (M2-06) or change records.
-
-### M4-07.T1: Write the golf society requirement set
-- **Type:** Task
-- **Owning role:** business-analyst
-- **Responsibility:** capture-requirements
-- **Area:** samples
-- **Implements:** M4-07.R1
-
-### M4-07.T2: Write the business analysis requirement set
-- **Type:** Task
-- **Owning role:** business-analyst
-- **Responsibility:** capture-requirements
-- **Area:** samples
-- **Implements:** M4-07.R1, M4-07.R2
-
-### M4-07.T3: Write the domain-language acceptance tests for both sets
-- **Type:** Task
-- **Owning role:** tester
-- **Responsibility:** derive-tests
-- **Area:** samples
-- **Implements:** M4-07.R1
-
-### M4-07.V1: Sample sets pass the technology-free rule and have IDs and tests
-- **Type:** Test
-- **Verifies:** M4-07.R1
-- **Test level:** Contract
-- **Sample domains:** Both
-
-`quorfee check` passes on both sets; every requirement has an ID and at least one domain-language acceptance test.
-
-### M4-07.V2: No wiring between the sample and Quorfee's own records
-- **Type:** Test
-- **Verifies:** M4-07.R2
-- **Test level:** Unit
-- **Sample domains:** Business analysis
-
-A dependency check finds no reference from the core, contracts or decision log to `samples/business-analysis/`, and no write to the decision log when the sample records a change.
-
 ---
-
-## M5-01: Requirements drafting (chat, document, or by example)
-- **Type:** Feature
-- **Milestone:** Iteration 5 – First end-to-end vertical slice
-- **Labels:** ai
-- **Owning role:** business-analyst
-- **Layer:** Requirements
-- **Depends on:** M2-03, M3-02, M3-03
-- **Context:** EXAMPLES.md (Examples 2, 3), SUPPORTIVE.md, INDIVIDUALS.md
-
-The Business Analyst role (`capture-requirements`) produces structured, **technology-free** requirements in the M4-01 language, through conversation, uploaded documents, or researching an example app. The user may review or skip to a prototype. Where the profile's workflow pattern calls for it, the analyst also describes the business processes the app supports (`model-processes`).
-
-### M5-01.R1: Requirements can be drafted from a conversation, documents or an example app
-- **Type:** Requirement
-- **Kind:** Functional
-- **Principle:** Goal focused
-- **Source:** EXAMPLES.md (Examples 2, 3)
-
-**Acceptance criteria**
-- [ ] The requirements file has IDs so tests and code trace back to them.
-- [ ] The user can review the requirements, or skip straight to a prototype.
-
-### M5-01.R2: Drafted requirements stay technology-free, and technology talk becomes an adapter change
-- **Type:** Requirement
-- **Kind:** Constraint
-- **Principle:** Layered
-- **Source:** LAYERS.md
-
-**Acceptance criteria**
-- [ ] Drafted requirements pass the M2-04 technology-free rule.
-- [ ] If the user mentions technology while describing requirements ("store it in SQL Server"), the analyst offers to record it as a suite-level adapter change instead.
-
-### M5-01.R3: The analyst knows nothing about any particular domain
-- **Type:** Requirement
-- **Kind:** Constraint
-- **Principle:** Goal focused
-
-**Acceptance criteria**
-- [ ] Re-creates both sample requirement sets (M4-07) from a conversation, with nothing specific to either domain in the analyst's role or skills.
-
-### M5-01.R4: Business processes are described only where the profile calls for it
-- **Type:** Requirement
-- **Kind:** Functional
-- **Principle:** Governed
-- **Source:** SUPPORTIVE.md (Process analysis), INDIVIDUALS.md
-
-**Acceptance criteria**
-- [ ] Where the profile's workflow pattern calls for process modelling, the analyst describes the processes the app supports, in users' language, and links each to the requirements and workflows that serve it.
-- [ ] The modelling method is a process skill loaded by the profile (for example BPMN, M3-02), never built into the role.
-- [ ] Process models are technology-free and pass the M2-04 rule.
-- [ ] With an individual profile, or the lightweight pattern unless the owner switches it on, no process modelling is asked for or produced.
-
-### M5-01.T1: Implement requirements drafting in the Business Analyst role and skills
-- **Type:** Task
-- **Owning role:** business-analyst
-- **Responsibility:** capture-requirements
-- **Area:** roles
-- **Implements:** M5-01.R1, M5-01.R2, M5-01.R3
-
-### M5-01.T2: Implement process modelling in the Business Analyst role, switched by the workflow pattern
-- **Type:** Task
-- **Owning role:** business-analyst
-- **Responsibility:** model-processes
-- **Area:** roles
-- **Implements:** M5-01.R4
-
-### M5-01.V1: Re-create both sample sets from conversation
-- **Type:** Test
-- **Verifies:** M5-01.R1, M5-01.R3
-- **Test level:** Integration
-- **Sample domains:** Both
-
-With the mock AI provider, drive a scripted conversation for each domain; the result has IDs and matches the M4-07 set. A scan finds no domain term in the analyst's role or skills.
-
-### M5-01.V2: Technology mentioned in conversation becomes an adapter offer
-- **Type:** Test
-- **Verifies:** M5-01.R2
-- **Test level:** Integration
-
-Say "store it in SQL Server" while describing a need: the requirement stays technology-free, passes `quorfee check`, and an adapter change is offered.
-
-### M5-01.V3: Process models for an organisation, none for an individual
-- **Type:** Test
-- **Verifies:** M5-01.R4
-- **Test level:** Integration
-- **Sample domains:** Both
-
-With an organisation profile on the corporate pattern and the BPMN skill loaded, each sample conversation produces process models linked to their requirements, and they pass `quorfee check`. Unloading the skill leaves the role unchanged. With an individual profile, the same conversation produces no process model and asks no process question.
 
 ## M5-02: Plan-and-build orchestration
 - **Type:** Feature
-- **Milestone:** Iteration 5 – First end-to-end vertical slice
+- **Milestone:** Iteration 6 – First end-to-end vertical slice
 - **Labels:** orchestration
 - **Owning role:** project-manager
 - **Layer:** Core
-- **Depends on:** M5-01, M4-01, M4-06, M4-07
+- **Depends on:** M5-01, M4-01, M4-06, M4-07, M2-08, M4-08
 - **Context:** EXAMPLES.md, CONSISTENCY.md
 
 The Project Manager plans tasks; the Database Developer, ORM Developer, UX Designer and Application Developer roles generate model, data layer and screens **through the adapters in the owner's profile**, using the workflow engine. The output is a runnable app in the owner's repo.
@@ -2605,12 +2884,33 @@ The Project Manager plans tasks; the Database Developer, ORM Developer, UX Desig
 **Acceptance criteria**
 - [ ] Roles write the decisions they make beyond the requirements to the app memory, and read it before every later build.
 
+### M5-02.R4: Generated apps build from the suite's pins and never need Quorfee
+- **Type:** Requirement
+- **Kind:** Constraint
+- **Principle:** Layered
+- **Source:** LAYERS.md, SUITE_REPOSITORY.md
+
+**Acceptance criteria**
+- [ ] A generated app's build takes its libraries only from its suite's pins (M2-08.R3), never from the bundle.
+- [ ] With Quorfee and the suite removed, the app still builds and runs.
+
+### M5-02.R5: Building starts from a ready app, or from a prototype by informed choice
+- **Type:** Requirement
+- **Kind:** Functional
+- **Principle:** Adaptive
+- **Source:** INFORMED_CHOICE.md, LIFECYCLE.md
+
+**Acceptance criteria**
+- [ ] Plan-and-build starts for an app that is ready to build (M4-08).
+- [ ] For an app that isn't ready, whoever the profile names can choose to build a prototype anyway, as an informed choice. What is missing is listed, the choice is recorded, and the result is marked as a prototype until the app is ready.
+- [ ] The user can skip reviewing requirements and go straight to a prototype this way.
+
 ### M5-02.T1: Implement plan-and-build orchestration through the workflow engine
 - **Type:** Task
 - **Owning role:** application-developer
 - **Responsibility:** build-app
 - **Area:** core
-- **Implements:** M5-02.R1, M5-02.R2, M5-02.R3
+- **Implements:** M5-02.R1, M5-02.R2, M5-02.R3, M5-02.R4, M5-02.R5
 
 ### M5-02.V1: Prototype of each sample domain on profile A
 - **Type:** Test
@@ -2636,9 +2936,26 @@ A lint finds no sample-domain term and no adapter id in the orchestration code.
 
 After a build, the app memory holds the decisions made; a second build reads it and makes the same decisions.
 
+### M5-02.V4: A generated app builds from its pins and without Quorfee
+- **Type:** Test
+- **Verifies:** M5-02.R4
+- **Test level:** End-to-end
+- **Sample domains:** Both
+- **Technology profiles:** A (.NET)
+
+Generate each sample app, then copy the app repository to a machine with neither Quorfee nor the suite present. It builds and starts. Every library it uses matches a pin, and none comes from the bundle.
+
+### M5-02.V5: An unready app builds only as a recorded prototype
+- **Type:** Test
+- **Verifies:** M5-02.R5
+- **Test level:** Integration
+- **Sample domains:** Both
+
+For each sample domain, ask to build an app that isn't ready: the build doesn't start, and what is missing is listed. Choose a prototype: the choice is recorded as an informed choice, and the result is marked as a prototype. Once the app is ready, a build is no longer marked as a prototype.
+
 ## M5-03: Security review gate
 - **Type:** Feature
-- **Milestone:** Iteration 5 – First end-to-end vertical slice
+- **Milestone:** Iteration 6 – First end-to-end vertical slice
 - **Labels:** security
 - **Owning role:** security-officer
 - **Layer:** Core
@@ -2674,7 +2991,7 @@ A sample app with a known-vulnerable dependency and a missing authorisation chec
 
 ## M5-04: Test generation and verification
 - **Type:** Feature
-- **Milestone:** Iteration 5 – First end-to-end vertical slice
+- **Milestone:** Iteration 6 – First end-to-end vertical slice
 - **Labels:** testing
 - **Owning role:** tester
 - **Layer:** Core
@@ -2739,7 +3056,7 @@ Make a requirement change and also move a button; the comparison classifies the 
 
 ## M5-05: End-to-end demo and report
 - **Type:** Feature
-- **Milestone:** Iteration 5 – First end-to-end vertical slice
+- **Milestone:** Iteration 6 – First end-to-end vertical slice
 - **Labels:** testing, docs
 - **Owning role:** tester
 - **Layer:** Quorfee project
@@ -2772,7 +3089,7 @@ Chat → requirements → gates → build → security review → tests → priv
 
 ## M5-06: Deploy generated apps to owner-chosen hosting, with a generated pipeline
 - **Type:** Feature
-- **Milestone:** Iteration 5 – First end-to-end vertical slice
+- **Milestone:** Iteration 6 – First end-to-end vertical slice
 - **Labels:** deploy
 - **Owning role:** release-engineer
 - **Layer:** Adapters
@@ -2837,7 +3154,7 @@ Every provisioned resource is in the infrastructure code in the owner's repo and
 
 ## M5-07: Browser-based way in for non-developers
 - **Type:** Feature
-- **Milestone:** Iteration 5 – First end-to-end vertical slice
+- **Milestone:** Iteration 6 – First end-to-end vertical slice
 - **Labels:** ux
 - **Owning role:** ux-designer
 - **Layer:** Core
@@ -2896,7 +3213,7 @@ A preview can't reach production data or resources; the front end starts locally
 
 ## M5-08: Individual path check
 - **Type:** Feature
-- **Milestone:** Iteration 5 – First end-to-end vertical slice
+- **Milestone:** Iteration 6 – First end-to-end vertical slice
 - **Labels:** testing, individual
 - **Owning role:** tester
 - **Layer:** Quorfee project
@@ -2952,7 +3269,7 @@ Every business-shaped piece found is in the gap list and has a proposed issue aw
 
 ## M5-09: Technology swap proof
 - **Type:** Feature
-- **Milestone:** Iteration 5 – First end-to-end vertical slice
+- **Milestone:** Iteration 6 – First end-to-end vertical slice
 - **Labels:** testing, architecture
 - **Owning role:** tester
 - **Layer:** Quorfee project
@@ -2998,7 +3315,7 @@ In CI with the mock AI provider, for each domain: generate and verify on A, make
 
 ## M5-10: Product acceptance gate
 - **Type:** Feature
-- **Milestone:** Iteration 5 – First end-to-end vertical slice
+- **Milestone:** Iteration 6 – First end-to-end vertical slice
 - **Labels:** governance
 - **Owning role:** product-owner
 - **Layer:** Core
@@ -3077,7 +3394,7 @@ With an individual profile, acceptance is a single quick confirmation by the own
 
 ## M5-11: Privacy and compliance review gate
 - **Type:** Feature
-- **Milestone:** Iteration 5 – First end-to-end vertical slice
+- **Milestone:** Iteration 6 – First end-to-end vertical slice
 - **Labels:** privacy, security
 - **Owning role:** privacy-compliance-officer
 - **Layer:** Core
@@ -3160,7 +3477,7 @@ Release is blocked until the holder of `approve-data-processing` passes it; a li
 
 ## M6-01: Form-factor abstraction
 - **Type:** Feature
-- **Milestone:** Iteration 6 – Any platform
+- **Milestone:** Iteration 7 – Any platform
 - **Labels:** platform
 - **Owning role:** architect
 - **Layer:** Suite level
@@ -3194,7 +3511,7 @@ Two profiles with different targets produce different target sets; a lint finds 
 
 ## M6-02: Cross-framework UI generation
 - **Type:** Feature
-- **Milestone:** Iteration 6 – Any platform
+- **Milestone:** Iteration 7 – Any platform
 - **Labels:** ui
 - **Owning role:** ux-designer
 - **Layer:** Adapters
@@ -3238,7 +3555,7 @@ Render each sample app with every UI adapter; visual regression shows theme pari
 
 ## M6-03: Windows and Linux desktop packaging
 - **Type:** Feature
-- **Milestone:** Iteration 6 – Any platform
+- **Milestone:** Iteration 7 – Any platform
 - **Labels:** native
 - **Owning role:** release-engineer
 - **Layer:** Adapters
@@ -3269,7 +3586,7 @@ Render each sample app with every UI adapter; visual regression shows theme pari
 
 ## M6-04: Android packaging
 - **Type:** Feature
-- **Milestone:** Iteration 6 – Any platform
+- **Milestone:** Iteration 7 – Any platform
 - **Labels:** native
 - **Owning role:** release-engineer
 - **Layer:** Adapters
@@ -3300,7 +3617,7 @@ Render each sample app with every UI adapter; visual regression shows theme pari
 
 ## M6-05: Progressive web app output
 - **Type:** Feature
-- **Milestone:** Iteration 6 – Any platform
+- **Milestone:** Iteration 7 – Any platform
 - **Labels:** web
 - **Owning role:** release-engineer
 - **Layer:** Adapters
@@ -3333,7 +3650,7 @@ An automated PWA audit (for example Lighthouse's PWA checks) passes for each sam
 
 ## M6-06: iOS and macOS packaging
 - **Type:** Feature
-- **Milestone:** Iteration 6 – Any platform
+- **Milestone:** Iteration 7 – Any platform
 - **Labels:** native
 - **Owning role:** release-engineer
 - **Layer:** Adapters
@@ -3369,14 +3686,14 @@ The app passes the smoke test on an iOS simulator and on macOS. CI builds both w
 
 ## M7-01: Change record and approval model
 - **Type:** Feature
-- **Milestone:** Iteration 7 – Governance and change
+- **Milestone:** Iteration 8 – Governance and change
 - **Labels:** governance
 - **Owning role:** change-controller
 - **Layer:** Core
-- **Depends on:** M2-06, M3-03, M4-04
+- **Depends on:** M2-06, M3-03, M3-10, M4-04
 - **Context:** EXAMPLES.md (Examples 4, 5), MANAGERIAL.md
 
-Extend the M2-06 Change entity to apps: link it to issues, requirements, PRs, releases and approvals.
+Extend the M2-06 Change entity to apps, on the proposal and gate mechanism of M3-10: link it to issues, requirements, PRs, releases and approvals.
 
 ### M7-01.R1: App-level and suite-level changes each have their own gate
 - **Type:** Requirement
@@ -3429,7 +3746,7 @@ An author approving their own change is refused; with the profile's informed cho
 
 ## M7-02: Issue-driven change pipeline
 - **Type:** Feature
-- **Milestone:** Iteration 7 – Governance and change
+- **Milestone:** Iteration 8 – Governance and change
 - **Labels:** orchestration
 - **Owning role:** change-controller
 - **Layer:** Core
@@ -3490,7 +3807,7 @@ Swap one adapter in a suite holding both sample apps; both regenerate and pass, 
 
 ## M7-03: Zero-code draft editing
 - **Type:** Feature
-- **Milestone:** Iteration 7 – Governance and change
+- **Milestone:** Iteration 8 – Governance and change
 - **Labels:** ux
 - **Owning role:** ux-designer
 - **Layer:** Core
@@ -3526,11 +3843,11 @@ Draft a change by instruction and preview it; production is unchanged. Discard i
 
 ## M7-04: Code-assisted editing and PR review
 - **Type:** Feature
-- **Milestone:** Iteration 7 – Governance and change
+- **Milestone:** Iteration 8 – Governance and change
 - **Labels:** devx
 - **Owning role:** architect
 - **Layer:** Core
-- **Depends on:** M7-01, M2-04
+- **Depends on:** M7-01, M2-04, M3-10
 - **Context:** EXAMPLES.md (Examples 6, 7)
 
 AI reviews pull requests against rules, offers to update the technology-free requirements (translating any technology in the change into requirement terms or an adapter change), and lets the human hand a module back to the AI developer role.
@@ -3582,7 +3899,7 @@ A pull request that hard-codes a storage call gets a rule finding and an offered
 
 ## M7-05: Security challenge of changes and breach recording
 - **Type:** Feature
-- **Milestone:** Iteration 7 – Governance and change
+- **Milestone:** Iteration 8 – Governance and change
 - **Labels:** security
 - **Owning role:** security-officer
 - **Layer:** Core
@@ -3623,7 +3940,7 @@ A release with one challenged change and one recorded breach shows both, with th
 
 ## M8-01: Portal shell and shared master data
 - **Type:** Feature
-- **Milestone:** Iteration 8 – Suites, native and marketplace
+- **Milestone:** Iteration 9 – Suites, native and marketplace
 - **Labels:** suite
 - **Owning role:** architect
 - **Layer:** Suite level
@@ -3659,7 +3976,7 @@ Sign in once and use both sample apps; a user added in one appears in the other;
 
 ## M8-02: Standalone app from a suite app
 - **Type:** Feature
-- **Milestone:** Iteration 8 – Suites, native and marketplace
+- **Milestone:** Iteration 9 – Suites, native and marketplace
 - **Labels:** suite, native
 - **Owning role:** architect
 - **Layer:** Generated apps
@@ -3691,7 +4008,7 @@ Sign in once and use both sample apps; a user added in one appears in the other;
 
 ## M8-03: Marketplace publication
 - **Type:** Feature
-- **Milestone:** Iteration 8 – Suites, native and marketplace
+- **Milestone:** Iteration 9 – Suites, native and marketplace
 - **Labels:** publish
 - **Owning role:** release-engineer
 - **Layer:** Adapters
@@ -3727,7 +4044,7 @@ Without a permit or approved change, publication is blocked. With both, it proce
 
 ## M8-04: Data exploitation and reporting
 - **Type:** Feature
-- **Milestone:** Iteration 8 – Suites, native and marketplace
+- **Milestone:** Iteration 9 – Suites, native and marketplace
 - **Labels:** data
 - **Owning role:** data-analyst
 - **Layer:** Generated apps
@@ -3802,7 +4119,7 @@ Define one measure per sample domain (for example average score per fixture, req
 
 ## M9-01: In-app change request capture
 - **Type:** Feature
-- **Milestone:** Iteration 9 – Run, support and improve
+- **Milestone:** Iteration 10 – Run, support and improve
 - **Labels:** ux
 - **Owning role:** support-technician
 - **Layer:** Generated apps
@@ -3846,7 +4163,7 @@ A permitted user raises a request on a screen with a sensitive field: an issue i
 
 ## M9-02: Usage telemetry (opt-in)
 - **Type:** Feature
-- **Milestone:** Iteration 9 – Run, support and improve
+- **Milestone:** Iteration 10 – Run, support and improve
 - **Labels:** telemetry
 - **Owning role:** privacy-compliance-officer
 - **Layer:** Generated apps
@@ -3882,7 +4199,7 @@ A fresh app sends nothing. Switched on, it sends only what the data list names, 
 
 ## M9-03: Exception and performance monitoring (opt-in)
 - **Type:** Feature
-- **Milestone:** Iteration 9 – Run, support and improve
+- **Milestone:** Iteration 10 – Run, support and improve
 - **Labels:** telemetry
 - **Owning role:** support-technician
 - **Layer:** Generated apps
@@ -3917,7 +4234,7 @@ An exception carrying an email address and a name is stored without them; monito
 
 ## M9-04: Recommendation engine to change issues
 - **Type:** Feature
-- **Milestone:** Iteration 9 – Run, support and improve
+- **Milestone:** Iteration 10 – Run, support and improve
 - **Labels:** ai
 - **Owning role:** support-technician
 - **Layer:** Core
@@ -3953,7 +4270,7 @@ Given telemetry with one repeated problem, one issue is raised, citing the data,
 
 ## M9-05: Application support workflow
 - **Type:** Feature
-- **Milestone:** Iteration 9 – Run, support and improve
+- **Milestone:** Iteration 10 – Run, support and improve
 - **Labels:** support
 - **Owning role:** support-technician
 - **Layer:** Roles
@@ -3997,7 +4314,7 @@ A question is answered from the requirements and logged. An incident needing a f
 
 ## M9-06: Ongoing vulnerability management for deployed apps
 - **Type:** Feature
-- **Milestone:** Iteration 9 – Run, support and improve
+- **Milestone:** Iteration 10 – Run, support and improve
 - **Labels:** security
 - **Owning role:** security-officer
 - **Layer:** Generated apps
@@ -4043,14 +4360,14 @@ A known-vulnerable dependency in a deployed sample app produces a change and a p
 
 ## M9-07: Upgrade deployed apps when the framework changes
 - **Type:** Feature
-- **Milestone:** Iteration 9 – Run, support and improve
+- **Milestone:** Iteration 10 – Run, support and improve
 - **Labels:** lifecycle
 - **Owning role:** release-engineer
 - **Layer:** Generated apps
 - **Depends on:** M4-02, M5-06, M1-01
 - **Context:** DATA_MANAGEMENT.md, LIFECYCLE.md (Upgrade)
 
-When a new Quorfee bundle, library or adapter version is released, assess each deployed app, raise an upgrade change, apply library and data migrations, and redeploy through the normal gates. How this works depends on the embedding model chosen in M0-04.
+When a new Quorfee bundle, library or adapter version is released, assess each deployed app and raise an upgrade change. A library or adapter upgrade first changes the suite's pins (M2-08), which then reach each app through its own gate (M2-07.R4). Apply library and data migrations, and redeploy through the normal gates. How Quorfee runtime code, if any, is upgraded depends on the embedding model chosen in M0-04.
 
 ### M9-07.R1: Deployed apps can be upgraded with their data preserved
 - **Type:** Requirement
@@ -4088,7 +4405,7 @@ A sample app on version N is upgraded to N+1 with data preserved. A pinned app i
 
 ## M9-08: Retirement and data retention
 - **Type:** Feature
-- **Milestone:** Iteration 9 – Run, support and improve
+- **Milestone:** Iteration 10 – Run, support and improve
 - **Labels:** lifecycle
 - **Owning role:** release-engineer
 - **Layer:** Generated apps
@@ -4125,7 +4442,7 @@ Retire a deployed sample app through an approved change: no hosted resources rem
 
 ## M9-09: Live data operations
 - **Type:** Feature
-- **Milestone:** Iteration 9 – Run, support and improve
+- **Milestone:** Iteration 10 – Run, support and improve
 - **Labels:** data, lifecycle
 - **Owning role:** database-administrator
 - **Layer:** Adapters
@@ -4200,7 +4517,7 @@ Grow a sample app's data on the file-based adapter towards its declared size lim
 
 ## M10-01: Security assessment of Quorfee itself
 - **Type:** Feature
-- **Milestone:** Iteration 10 – Harden and open up
+- **Milestone:** Iteration 11 – Harden and open up
 - **Labels:** security
 - **Owning role:** security-officer
 - **Layer:** Quorfee project
@@ -4237,7 +4554,7 @@ Every finding has a severity and is either resolved (with its fix linked) or acc
 
 ## M10-02: Documentation and examples library
 - **Type:** Feature
-- **Milestone:** Iteration 10 – Harden and open up
+- **Milestone:** Iteration 11 – Harden and open up
 - **Labels:** docs
 - **Owning role:** architect
 - **Layer:** Quorfee project
@@ -4273,7 +4590,7 @@ Follow the individual worked example from start to "here's your app" with no BPM
 
 ## M10-03: Release and versioning process
 - **Type:** Feature
-- **Milestone:** Iteration 10 – Harden and open up
+- **Milestone:** Iteration 11 – Harden and open up
 - **Labels:** infra
 - **Owning role:** release-engineer
 - **Layer:** Quorfee project
