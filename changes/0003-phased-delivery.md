@@ -1,13 +1,13 @@
 # Change 0003: Phased delivery: set up a suite, define an app, then build
 
-- **Status:** Proposed. Pending owner approval. No edits applied.
+- **Status:** Approved by the owner on 13 December 2026, with both informers decided as recommended. Edits applied.
 - **Kind:** Suite-level change to Quorfee's own suite (backlog only). No Vision document or idea document changes.
 - **Requested by:** owner, in conversation, 13 December 2026
 - **Drafted by:** an AI agent session, acting for the project-manager role (planning) and the architect role (dependencies)
 - **Gate:** owner (Quorfee's own profile: backlog changes need owner approval)
 - **Builds on:** [Change 0001](0001-suite-repository.md) (the suite repository) and [Change 0002](0002-starting-points.md) (starting points)
 
-> This record's format is provisional. The Change format is settled by M2-06. Until then, this file holds the change record. Nothing in sections 1 to 12 has been applied. They are applied exactly as written once the owner approves. Sections 1 to 11 are written for the recommended option of each informer. Where the owner chooses otherwise, the affected edits are listed with the informer.
+> This record's format is provisional. The Change format is settled by M2-06. Until then, this file holds the change record. The owner approved the change on 13 December 2026, choosing the recommended option of each informer, and the edits in sections 1 to 12 have been applied to `ISSUES.md` exactly as written below.
 
 ## What
 
@@ -437,7 +437,7 @@ No change. The existing rules ("do not start a Feature, or any of its Tasks, whi
 
 **If the owner chooses option 1:** keep M0-04 in M4-01's "Depends on" (section 7). Section 4 then reads "**This decision gates Iterations 4 and 5** (M4-01, M4-04, M4-06).", and both "before Iteration 5" edits read "before Iteration 4".
 
-**Decided by:** owner. Open.
+**Decided by:** owner, 13 December 2026: option 2. The licence decision gates the build phase (Iteration 5). Defining apps does not wait for it, and it must still be settled before the repository goes public.
 
 ## Informer 2: renumbering iterations, or folding them together
 
@@ -452,10 +452,10 @@ No change. The existing rules ("do not start a Feature, or any of its Tasks, whi
 
 **If the owner chooses option 2:** in section 2, M4-02 to M4-06 and M5-02 to M5-11 all take `Iteration 5 – Technology-neutral core, adapters and first end-to-end slice`, and M6 to M10 keep their milestones. In section 1, the build phase lists Iterations 5 to 10. Section 4 is unchanged.
 
-**Decided by:** owner. Open.
+**Decided by:** owner, 13 December 2026: option 1. Iterations 4 to 10 became 5 to 11, with "Define an app" as Iteration 4.
 
 ## Approval
 
-- [ ] Owner approves the backlog edits in sections 1 to 12.
-- [ ] Informer 1, the licence decision and defining apps: owner decides (recommended: option 2).
-- [ ] Informer 2, renumbering iterations: owner decides (recommended: option 1).
+- [x] Owner approves the backlog edits in sections 1 to 12 (13 December 2026). Applied.
+- [x] Informer 1, the licence decision and defining apps: option 2, as recommended.
+- [x] Informer 2, renumbering iterations: option 1, as recommended.
