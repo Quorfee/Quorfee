@@ -13,7 +13,7 @@ Backlog for Quorfee. It is structured as **Features**, **Requirements**, **Tasks
 - **Minimalistic: wrap, don't reinvent.** Adapters sit on existing ORMs, databases, UI frameworks, hosts and engines. Do not build a Quorfee ORM or storage engine. Keep Quorfee's own layers thin, and don't reduce every technology to what all of them can do.
 - **No leaking between layers** (`LAYERS.md`). Each layer (suite, requirements, adapters, core, roles, samples, generated apps) and each role owns its own concerns. Layers meet only through declared, change-controlled contracts. A leak that seems necessary is raised as a challenge or an informer, never made quietly.
 - Quorfee's own core and CLI are written in **.NET** (owner decision, recorded in ADR `M0-02`). This is unrelated to the technology of the apps Quorfee helps build. .NET must never leak out of the core: contracts are language-neutral schemas, never .NET types, and adapters can be written in any language. Until the ADRs are accepted, do not write implementation code other than for M0 issues.
-- **Gates bind to responsibilities, never to role names**. Where an issue says a role approves or blocks something, it means the responsibility that role holds by default in the role catalogue (for example `approve-security`), and the profile decides who holds it.
+- **Gates bind to responsibilities, never to role names**. Where an issue says a role approves or blocks something, it means the responsibility that role holds by default (for example `approve-security`), and the profile decides who holds it. The default roles and responsibilities are written in M3-01; until then, the role and responsibility ids used in this file are the working set.
 - Prefer enabling skills and known frameworks over long prohibition lists (`AI_SKILL_BASED.md`).
 - Every Feature's pull requests must include tests, doc updates, and no secrets. Security-relevant changes need a note for the Security Officer role.
 - Keep changes small; do not start a Feature, or any of its Tasks, while anything in its "Depends on" is open.
@@ -47,7 +47,7 @@ Feature (M2-04)
 - **Implements / Verifies.** A Task lists the Requirements it delivers. A Test lists every Requirement it verifies. The loader rewrites these to issue links.
 - **Depends on.** Set on Features and turned into GitHub "blocked by" relationships. A Feature's Tasks inherit it.
 - **Milestone and labels.** Set on the Feature and inherited by its children. Milestones are the iterations. Labels are topics only (for example `data`, `security`); the type and the owning role are no longer labels.
-- **Separation of duties.** Tests are owned by the Tester role (`derive-tests`, `verify-app`), which the role catalogue makes incompatible with the building responsibilities. Whoever works a Task doesn't also verify it, unless the profile records that as an informed choice. Requirements are owned by the Business Analyst (`capture-requirements`) and accepted by the Product Owner.
+- **Separation of duties.** Tests are owned by the Tester role (`derive-tests`, `verify-app`), which are incompatible with the building responsibilities (a separation of duties M3-01 enforces). Whoever works a Task doesn't also verify it, unless the profile records that as an informed choice. Requirements are owned by the Business Analyst (`capture-requirements`) and accepted by the Product Owner.
 
 ### Custom issue fields
 
@@ -55,13 +55,13 @@ Create these as organisation issue fields in GitHub and pin each to the types sh
 
 | Field | GitHub field type | Used on | Values | Default |
 |---|---|---|---|---|
-| **Owning role** | Single select | All four | The role ids in the role catalogue: `product-owner`, `project-manager`, `architect`, `change-controller`, `business-analyst`, `security-officer`, `privacy-compliance-officer`, `tester`, `support-technician`, `ux-designer`, `database-developer`, `orm-developer`, `application-developer`, `database-administrator`, `data-analyst`, `release-engineer`, plus `owner` | Requirement: `business-analyst`. Test: `tester`. Feature and Task: must be given |
-| **Responsibility** | Single select | Task, Test | The responsibility ids in the role catalogue (for example `build-app`, `guard-contracts`, `verify-app`) | Test: `verify-app` |
-| **Layer** | Single select | Feature, Requirement | The layers in [LAYERS.md](LAYERS.md), plus Contracts from the approved layout, plus Quorfee project for Quorfee's own governance: `Suite level`, `Requirements`, `Adapters`, `Core`, `Contracts`, `Roles`, `Samples`, `Generated apps`, `Quorfee project` | Requirement: its Feature's layer |
+| **Owning role** | Single select | All four | The default role ids (written in M3-01; until then, this list): `product-owner`, `project-manager`, `architect`, `change-controller`, `business-analyst`, `security-officer`, `privacy-compliance-officer`, `tester`, `support-technician`, `ux-designer`, `database-developer`, `orm-developer`, `application-developer`, `database-administrator`, `data-analyst`, `release-engineer`, plus `owner` | Requirement: `business-analyst`. Test: `tester`. Feature and Task: must be given |
+| **Responsibility** | Single select | Task, Test | The responsibility ids used in this file (for example `build-app`, `guard-contracts`, `verify-app`), until M3-01 writes the default catalogue | Test: `verify-app` |
+| **Layer** | Single select | Feature, Requirement | The layers in [LAYERS.md](LAYERS.md), plus Contracts from the repository layout (M0-02), plus Quorfee project for Quorfee's own governance: `Suite level`, `Requirements`, `Adapters`, `Core`, `Contracts`, `Roles`, `Samples`, `Generated apps`, `Quorfee project` | Requirement: its Feature's layer |
 | **Requirement kind** | Single select | Requirement | `Functional`, `Non-functional`, `Constraint`, `Compliance` | `Functional` |
 | **Principle** | Single select | Requirement | The seven principles: `Minimalistic`, `Adaptive`, `Open`, `Governed`, `Goal focused`, `Role based`, `Layered` (the one it mainly upholds) | none |
 | **Source** | Text | Requirement | The documents the Requirement comes from (for example `CONSISTENCY.md`) | its Feature's Context |
-| **Area** | Single select | Task | Where the work lands, from the approved layout: `contracts`, `core`, `adapters`, `roles`, `skills`, `samples`, `docs`, `changes`, `scripts`, `spikes`, `.github`, `root` | none |
+| **Area** | Single select | Task | Where the work lands, from the repository layout (M0-02): `contracts`, `core`, `adapters`, `roles`, `skills`, `samples`, `docs`, `changes`, `scripts`, `spikes`, `.github`, `root` | none |
 | **Needs owner approval** | Single select | Task | `Yes`, `No`. `Yes` means the output is raised for the owner and not merged until approved | `No` |
 | **Test level** | Single select | Test | `Unit`, `Contract`, `Integration`, `End-to-end`, `Demonstration`, `Inspection` | `Integration` |
 | **Sample domains** | Single select | Test | `Both`, `Golf society`, `Business analysis`, `Not applicable`. A Test that uses a sample domain uses both | `Not applicable` |
@@ -102,7 +102,7 @@ Every term used in the existing `.md` files is defined, or linked to the documen
 **Acceptance criteria**
 - [ ] Defines Profile, Rule, Role, Skill, Workflow, Gate, Change, Suite, Portal, Master data and Form factor.
 - [ ] Defines the terms that draw the line: Suite level, App level, Requirement (technology-free), Adapter (maps requirements onto one technology choice), Technology profile (the set of adapters in a profile), Informer, Informed choice and Sample domain.
-- [ ] Defines Capability, Responsibility and Contract, from the approved repository layout and contracts.
+- [ ] Defines Capability, Responsibility and Contract, consistent with the repository layout and contracts proposed in M0-02.
 - [ ] Defines the terms added since: separation of duties (incompatible pairs), app memory, and intended, consequential and incidental differences ([CONSISTENCY.md](CONSISTENCY.md)).
 
 ### M0-01.R2: The architecture shows technology can't flow back into requirements
@@ -205,8 +205,8 @@ The big choices written down as decision records (status: proposed), each with o
 - **Principle:** Layered
 
 **Acceptance criteria**
-- [ ] The layout ADR starts from the approved proposal: `contracts/`, `core/`, `adapters/`, `roles/`, `skills/` and `samples/`, with its dependency rule, capability binding for adapters and responsibility binding for roles.
-- [ ] The roles format ADR confirms the role manifest and responsibility catalogue formats so the role catalogue can be written as manifests without reinterpretation, and fixes the id naming rules.
+- [ ] The layout ADR proposes at least `contracts/`, `core/`, `adapters/`, `roles/`, `skills/` and `samples/`, with a dependency rule between them, capability binding for adapters and responsibility binding for roles.
+- [ ] The roles format ADR confirms the role manifest and responsibility catalogue formats so the default roles and responsibilities (M3-01) can be written as manifests, and fixes the id naming rules.
 
 ### M0-02.T1: ADR – Quorfee's own core and CLI implementation language
 - **Type:** Task
@@ -236,7 +236,7 @@ The technology-free requirements and model language; the adapter mechanism (how 
 - **Needs owner approval:** Yes
 - **Implements:** M0-02.R1, M0-02.R4
 
-Format of profiles, roles, responsibilities, skills and workflows (YAML/JSON plus schema); rules expression (policy-as-code); AI provider abstraction; monorepo layout from the approved proposal.
+Format of profiles, roles, responsibilities, skills and workflows (YAML/JSON plus schema); rules expression (policy-as-code); AI provider abstraction; monorepo layout (M0-02.R4).
 
 ### M0-02.T4: ADR – the two reference technology profiles
 - **Type:** Task
@@ -255,7 +255,7 @@ A: .NET and B: TypeScript/React, with their exact frameworks, data access and st
 - **Responsibility:** keep-change-record
 - **Test level:** Inspection
 
-Checklist per ADR: at least two options, trade-offs, a recommendation, status proposed until accepted by pull request. The requirements example contains no technology term. The adapter example shows two adapters, one not written in .NET, running out of process. The layout matches the approved proposal.
+Checklist per ADR: at least two options, trade-offs, a recommendation, status proposed until accepted by pull request. The requirements example contains no technology term. The adapter example shows two adapters, one not written in .NET, running out of process. The layout meets M0-02.R4.
 
 ## M0-03: Repository scaffolding, CI and contribution rules
 - **Type:** Feature
@@ -303,7 +303,7 @@ The empty repository layout, as confirmed by M0-02, with CI that keeps it honest
 - **Area:** scripts
 - **Implements:** M0-03.R1
 
-Add the empty layout from the approved proposal as confirmed by M0-02, and a CI script that checks paths and references against the dependency table.
+Add the empty layout confirmed by M0-02, and a CI script that checks paths and references against the dependency table.
 
 ### M0-03.T2: Add CI workflows and lint, format and test tooling
 - **Type:** Task
@@ -1225,15 +1225,15 @@ The format is plain text, lives in the app repository, holds nothing already in 
 - **Depends on:** M1-01
 - **Context:** AI_ROLE_BASED.md, MANAGERIAL.md, SUPPORTIVE.md, OPERATIONAL.md
 
-Roles as data: name, responsibilities, permitted actions, inputs/outputs, who may challenge it. Ship the defaults from the role catalogue, grouped as Managerial, Supportive and Operational: Product Owner, Project Manager, Architect, Change Controller; Business Analyst, Security Officer, Privacy and Compliance Officer, Tester, Support Technician; UX Designer, Database Developer, ORM Developer, Application Developer, Database Administrator, Data Analyst, Release Engineer.
+Roles as data: name, responsibilities, permitted actions, inputs/outputs, who may challenge it. Ship a default set, grouped as Managerial, Supportive and Operational: Product Owner, Project Manager, Architect, Change Controller; Business Analyst, Security Officer, Privacy and Compliance Officer, Tester, Support Technician; UX Designer, Database Developer, ORM Developer, Application Developer, Database Administrator, Data Analyst, Release Engineer.
 
-### M3-01.R1: The default roles and responsibilities ship as data, from the catalogue
+### M3-01.R1: The default roles and responsibilities ship as data
 - **Type:** Requirement
 - **Kind:** Functional
 - **Principle:** Role based
 
 **Acceptance criteria**
-- [ ] The responsibility catalogue, including its incompatible pairs, is shipped in `contracts/responsibilities/` from the role catalogue.
+- [ ] A default responsibility catalogue, including its incompatible pairs, is shipped in `contracts/responsibilities/`. It covers every responsibility id used in this backlog.
 - [ ] Every default role is a manifest grouping those responsibilities and referencing process skills by id.
 - [ ] Custom roles can be added, and roles can be split, merged or renamed by editing manifests, with no change to the core or any workflow.
 
@@ -1276,14 +1276,14 @@ Roles as data: name, responsibilities, permitted actions, inputs/outputs, who ma
 
 Formats as confirmed in the M0-02 roles ADR.
 
-### M3-01.T2: Write the default role manifests from the catalogue
+### M3-01.T2: Write the default responsibility catalogue and role manifests
 - **Type:** Task
 - **Owning role:** architect
 - **Responsibility:** guard-contracts
 - **Area:** roles
 - **Implements:** M3-01.R1
 
-One `roles/<role-id>/role.yaml` per role in the catalogue, without reinterpretation.
+The default responsibility catalogue in `contracts/responsibilities/`, covering every responsibility id used in this backlog and its incompatible pairs (at least testing against building). Then one `roles/<role-id>/role.yaml` per default role listed in the Feature, holding the responsibilities this backlog gives it.
 
 ### M3-01.T3: Implement the role registry, profile mapping, separation-of-duties checks and authorisation
 - **Type:** Task
@@ -1297,7 +1297,7 @@ One `roles/<role-id>/role.yaml` per role in the catalogue, without reinterpretat
 - **Verifies:** M3-01.R1
 - **Test level:** Contract
 
-Every responsibility and incompatible pair in the role catalogue is in `contracts/responsibilities/`; every default role manifest validates and holds exactly the catalogue's responsibilities. Add, split, merge and rename a role and confirm no core or workflow file changes.
+Every responsibility id used in this backlog is in `contracts/responsibilities/`, with its incompatible pairs; every default role manifest validates and holds only catalogued responsibilities. Add, split, merge and rename a role and confirm no core or workflow file changes.
 
 ### M3-01.V2: Separation-of-duties and orphan checks
 - **Type:** Test
