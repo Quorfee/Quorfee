@@ -20,6 +20,7 @@ Backlog for Quorfee. It is structured as **Features**, **Requirements**, **Tasks
 - `ETHOS.md` and the other Vision documents it lists change only through an owner-approved Change. The ideas documents (`README.md`, `IDEAS.md`, `EXAMPLES.md` and each idea file) express the owner's intent. Agents may propose changes to them but must mark them for owner approval and never treat them as acceptance criteria to fill in on their own.
 - **Initial scope is individual and business apps**. Don't build game-specific features, owner types or adapters until the games stream starts; raise anything that seems to need them as an informer. Deferred game work is listed under "Deferred: games stream" at the end of this file and is not loaded as issues.
 - **Consistency and memory** ([CONSISTENCY.md](CONSISTENCY.md)). Change what the issue or change asks for, and keep everything else as it was. Don't re-decide layout, wording, structure or defaults that nobody asked to change. Record the decisions you make beyond the requirements, and read the existing ones before you start. A change you think is an improvement but nobody asked for is raised as an informer, never slipped in.
+- **Suite repository** ([SUITE_REPOSITORY.md](SUITE_REPOSITORY.md)). A suite and its apps live in repositories: the suite level in a suite repository, and each app either in it or in an app repository that inherits a pinned, versioned copy of the suite's files. The repository is a capability chosen through an adapter. Never assume a particular version control system or hosting service in the core, a contract or a requirement. Secrets and the owner's live data never go in a repository.
 - Who satisfies a gate (AI role, human or both) comes from the owner's profile. Do not hard-code "a human must confirm"; ship it as a profile default instead.
 
 ## Issue structure
@@ -208,6 +209,17 @@ The big choices written down as decision records (status: proposed), each with o
 - [ ] The layout ADR proposes at least `contracts/`, `core/`, `adapters/`, `roles/`, `skills/` and `samples/`, with a dependency rule between them, capability binding for adapters and responsibility binding for roles.
 - [ ] The roles format ADR confirms the role manifest and responsibility catalogue formats so the default roles and responsibilities (M3-01) can be written as manifests, and fixes the id naming rules.
 
+### M0-02.R5: The suite and app repository layouts, and how apps inherit, are decided
+- **Type:** Requirement
+- **Kind:** Constraint
+- **Principle:** Layered
+- **Source:** SUITE_REPOSITORY.md
+
+**Acceptance criteria**
+- [ ] The layout ADR proposes the layout of a suite repository and of an app repository (inside the suite or standalone), separate from Quorfee's own monorepo layout.
+- [ ] It defines how an app repository inherits from its suite: a pinned copy carrying the suite version and an integrity hash, one-way, with additions allowed and overrides raised as informers.
+- [ ] It defines the repository capability contract (history with attribution, shared access controlled by the owner, proposed changes held apart until gated, full export with history), independent of any version control system.
+
 ### M0-02.T1: ADR – Quorfee's own core and CLI implementation language
 - **Type:** Task
 - **Owning role:** architect
@@ -234,9 +246,9 @@ The technology-free requirements and model language; the adapter mechanism (how 
 - **Responsibility:** guard-contracts
 - **Area:** docs
 - **Needs owner approval:** Yes
-- **Implements:** M0-02.R1, M0-02.R4
+- **Implements:** M0-02.R1, M0-02.R4, M0-02.R5
 
-Format of profiles, roles, responsibilities, skills and workflows (YAML/JSON plus schema); rules expression (policy-as-code); AI provider abstraction; monorepo layout (M0-02.R4).
+Format of profiles, roles, responsibilities, skills, workflows, change records and issues: Markdown for documents people read and write, with a declared structure (for example front matter or field lines) and a schema for every part a machine checks; YAML/JSON plus schema where only machines read. Rules expression (policy-as-code); AI provider abstraction; Quorfee's monorepo layout (M0-02.R4); suite and app repository layouts, inheritance and the repository capability contract (M0-02.R5).
 
 ### M0-02.T4: ADR – the two reference technology profiles
 - **Type:** Task
@@ -255,7 +267,7 @@ A: .NET and B: TypeScript/React, with their exact frameworks, data access and st
 - **Responsibility:** keep-change-record
 - **Test level:** Inspection
 
-Checklist per ADR: at least two options, trade-offs, a recommendation, status proposed until accepted by pull request. The requirements example contains no technology term. The adapter example shows two adapters, one not written in .NET, running out of process. The layout meets M0-02.R4.
+Checklist per ADR: at least two options, trade-offs, a recommendation, status proposed until accepted by pull request. The requirements example contains no technology term. The adapter example shows two adapters, one not written in .NET, running out of process. The layout meets M0-02.R4. The repository ADR names no version control system outside its examples, and the inheritance mechanism needs no live link to the suite.
 
 ## M0-03: Repository scaffolding, CI and contribution rules
 - **Type:** Feature
@@ -655,7 +667,7 @@ The command line way in: `quorfee init`, `quorfee status`, `quorfee upgrade`, an
 **Acceptance criteria**
 - [ ] `init`, `status`, `upgrade` and a `chat` stub work on Linux, macOS and Windows.
 - [ ] Nobody needs Quorfee's implementation language installed to use the tool.
-- [ ] `init` installs the bundle and provides a hook for the profile interview; until M2-01 lands the hook writes a placeholder profile.
+- [ ] `init` provisions a suite repository through the profile's repository adapter (proposing a free, local option if the owner has no preference), or initialises an app repository from an existing suite; either way it installs the bundle and provides a hook for the profile interview. Until M2-01 lands the hook writes a placeholder profile. Until M2-07 lands, `init` works in an existing repository.
 
 ### M1-02.R2: Every command can be automated
 - **Type:** Requirement
@@ -680,12 +692,12 @@ The command line way in: `quorfee init`, `quorfee status`, `quorfee upgrade`, an
 - **Area:** .github
 - **Implements:** M1-02.R1
 
-### M1-02.V1: Empty repo to valid `.quorfee/` on all three OSs
+### M1-02.V1: Empty folder to a valid suite repository on all three OSs
 - **Type:** Test
 - **Verifies:** M1-02.R1, M1-02.R2
 - **Test level:** Integration
 
-On Linux, macOS and Windows runners without the core's language installed: empty repo → `quorfee init` with non-interactive flags → valid `.quorfee/`; then `status` and `upgrade` succeed and `--help` lists every flag.
+On Linux, macOS and Windows runners without the core's language installed: empty folder → `quorfee init` with non-interactive flags → a suite repository with a valid `.quorfee/`; then `status` and `upgrade` succeed and `--help` lists every flag.
 
 ## M1-03: AI-platform adapters (instruction packs)
 - **Type:** Feature
@@ -908,7 +920,7 @@ Answer "individual" and assert no corporate-only question is asked.
 - **Depends on:** M2-01, M2-06
 - **Context:** ORGANISATIONS.md, HI_PROCESS_BASED.md, LIFECYCLE.md
 
-The versioned Profile (organisation, personal), stored in the repo. This is the suite-level record. Locked-in choices carry to future apps.
+The versioned Profile (organisation, personal), stored in the suite repository. This is the suite-level record. Locked-in choices carry to future apps.
 
 ### M2-02.R1: The profile records the owner's suite-level choices, versioned
 - **Type:** Requirement
@@ -917,7 +929,7 @@ The versioned Profile (organisation, personal), stored in the repo. This is the 
 - **Source:** ORGANISATIONS.md, HI_PROCESS_BASED.md
 
 **Acceptance criteria**
-- [ ] Records the owner's **technology profile** (the adapters for app framework, hosting, storage, identity and target platforms) and who holds each gate's responsibility.
+- [ ] Records the owner's **technology profile** (the adapters for repository, app framework, hosting, storage, identity and target platforms) and who holds each gate's responsibility.
 - [ ] Schema, validator, and migration between profile versions.
 - [ ] Profile diff shown in plain English.
 
@@ -1146,7 +1158,7 @@ A branding description produces tokens that validate and render on the preview p
 - **Depends on:** M1-01, M1-04
 - **Context:** HI_PROCESS_BASED.md, ORGANISATIONS.md, MANAGERIAL.md, LIFECYCLE.md, CONSISTENCY.md
 
-The Change entity (what, why, who requested, who approved, status) and an append-only, tamper-evident decision log in the repo. Used from now on for profiles, rules, processes, roles and skills; later used by role challenges (M3-05), the app audit log (M4-04) and full change control (M7-01).
+The Change entity (what, why, who requested, who approved, status) and an append-only, tamper-evident decision log, kept as plain text in the suite or app repository it governs. Used from now on for profiles, rules, processes, roles and skills; later used by role challenges (M3-05), the app audit log (M4-04) and full change control (M7-01).
 
 ### M2-06.R1: Every change to a profile or rule is recorded
 - **Type:** Requirement
@@ -1213,6 +1225,123 @@ Edit one entry and delete another; verification reports both.
 - **Test level:** Inspection
 
 The format is plain text, lives in the app repository, holds nothing already in requirements, theme or adapters, and is not part of the decision log.
+
+## M2-07: Suite repository and app inheritance
+- **Type:** Feature
+- **Milestone:** Iteration 2 – Profiles, adapters, rules and change records
+- **Labels:** platform, suite
+- **Owning role:** architect
+- **Layer:** Suite level
+- **Depends on:** M1-02, M2-02, M2-06
+- **Context:** SUITE_REPOSITORY.md, LAYERS.md, CONSISTENCY.md, ADAPTERS.md
+
+A suite lives in a suite repository, and each app lives in it or in an app repository that inherits the suite's files. The repository is a capability met by an adapter.
+
+### M2-07.R1: The repository is a capability chosen through an adapter
+- **Type:** Requirement
+- **Kind:** Constraint
+- **Principle:** Minimalistic
+- **Source:** SUITE_REPOSITORY.md, ADAPTERS.md
+
+**Acceptance criteria**
+- [ ] The repository capability contract (M0-02.R5) is written as a language-neutral schema under `contracts/capabilities/`.
+- [ ] The core binds to the capability, never to a version control system or hosting service.
+- [ ] Hosting-service features (issue tracking, review, protected branches, permissions) are separate, optional capabilities. A suite works with none of them.
+- [ ] Where a repository adapter can't meet a gate or need, it raises an informer instead of weakening it.
+
+### M2-07.R2: A suite repository can be provisioned with nothing to buy
+- **Type:** Requirement
+- **Kind:** Functional
+- **Principle:** Open
+- **Source:** SUITE_REPOSITORY.md, INFORMED_CHOICE.md
+
+**Acceptance criteria**
+- [ ] `quorfee init` provisions a suite repository holding the profile, rules, roles, skills and decision log.
+- [ ] With no owner preference, the proposed repository adapter is free and runs on the owner's own machine. Hosted or paid options are offered as informed choices.
+- [ ] The owner can export the whole repository, history included, at any time.
+
+### M2-07.R3: An app repository inherits a pinned copy and stands alone
+- **Type:** Requirement
+- **Kind:** Constraint
+- **Principle:** Layered
+- **Source:** SUITE_REPOSITORY.md, LAYERS.md
+
+**Acceptance criteria**
+- [ ] An app can be created inside the suite repository or as a standalone app repository, and can be moved out later with its history.
+- [ ] A standalone app repository holds a pinned copy of what it inherits, with the suite version and an integrity hash, and validates with the suite unreachable.
+- [ ] Inheritance is one-way. An app may add rules, roles or skills. An app file that contradicts an inherited one fails `quorfee check` and raises an informer.
+
+### M2-07.R4: Suite changes reach apps through each app's own gate
+- **Type:** Requirement
+- **Kind:** Functional
+- **Principle:** Governed
+- **Source:** SUITE_REPOSITORY.md, LIFECYCLE.md
+
+**Acceptance criteria**
+- [ ] A new suite version is offered to each app repository as a Change, through the app's gate.
+- [ ] `quorfee status` shows the suite version each app is on, and what an update would change, in plain English.
+
+### M2-07.R5: Secrets and live data never enter a repository
+- **Type:** Requirement
+- **Kind:** Constraint
+- **Principle:** Governed
+- **Source:** SUITE_REPOSITORY.md, SECURITY_MANAGEMENT.md, DATA_STORAGE.md
+
+**Acceptance criteria**
+- [ ] `quorfee check` fails when a suite or app repository contains a secret or the owner's live data.
+- [ ] Secrets are referenced only through the owner's secret store.
+
+### M2-07.T1: Write the repository capability and inheritance schemas
+- **Type:** Task
+- **Owning role:** architect
+- **Responsibility:** guard-contracts
+- **Area:** contracts
+- **Implements:** M2-07.R1, M2-07.R3
+
+### M2-07.T2: Implement provisioning, inheritance, update offers and checks in the core
+- **Type:** Task
+- **Owning role:** application-developer
+- **Responsibility:** build-app
+- **Area:** core
+- **Implements:** M2-07.R2, M2-07.R3, M2-07.R4, M2-07.R5
+
+### M2-07.T3: Write the reference repository adapter, wrapping a distributed version control system
+- **Type:** Task
+- **Owning role:** application-developer
+- **Responsibility:** build-app
+- **Area:** adapters
+- **Implements:** M2-07.R1, M2-07.R2
+
+Wraps existing tooling (proposed: git). It is a proof, not a default. It runs out of process, like every adapter.
+
+### M2-07.V1: Swap the repository adapter with no other change
+- **Type:** Test
+- **Verifies:** M2-07.R1
+- **Test level:** Contract
+
+The capability contract tests pass on the reference adapter and on a test-only second adapter (for example a plain folder with an append-only change log). Moving a suite from one to the other keeps its history and changes no profile entry other than the adapter.
+
+### M2-07.V2: Empty folder to suite repository, then export
+- **Type:** Test
+- **Verifies:** M2-07.R2
+- **Test level:** Integration
+
+With no preference given, `quorfee init` proposes a free, local adapter and provisions a suite repository. Export it and confirm that the full history is present.
+
+### M2-07.V3: A standalone app inherits, stands alone and takes updates through its gate
+- **Type:** Test
+- **Verifies:** M2-07.R3, M2-07.R4
+- **Test level:** Integration
+- **Sample domains:** Both
+
+Create one sample app inside the suite and one standalone. Make the suite unreachable and confirm that the standalone app validates. Add an app-level rule (accepted) and a contradicting override (fails check, informer raised). Publish a new suite version and confirm that it waits for each app's gate, and that `status` shows both apps' versions.
+
+### M2-07.V4: Secrets and live data are refused
+- **Type:** Test
+- **Verifies:** M2-07.R5
+- **Test level:** Integration
+
+Add a credential and a sample data export to a suite repository and to an app repository. `quorfee check` fails on each and names the file.
 
 ---
 
