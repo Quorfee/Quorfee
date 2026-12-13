@@ -1276,14 +1276,23 @@ Roles as data: name, responsibilities, permitted actions, inputs/outputs, who ma
 
 Formats as confirmed in the M0-02 roles ADR.
 
-### M3-01.T2: Write the default responsibility catalogue and role manifests
+### M3-01.T2: Write the default responsibility catalogue
+- **Type:** Task
+- **Owning role:** architect
+- **Responsibility:** guard-contracts
+- **Area:** contracts
+- **Implements:** M3-01.R1
+
+The default responsibility catalogue in `contracts/responsibilities/`, covering every responsibility id used in this backlog and its incompatible pairs (at least testing against building).
+
+### M3-01.T4: Write the default role manifests
 - **Type:** Task
 - **Owning role:** architect
 - **Responsibility:** guard-contracts
 - **Area:** roles
 - **Implements:** M3-01.R1
 
-The default responsibility catalogue in `contracts/responsibilities/`, covering every responsibility id used in this backlog and its incompatible pairs (at least testing against building). Then one `roles/<role-id>/role.yaml` per default role listed in the Feature, holding the responsibilities this backlog gives it.
+One `roles/<role-id>/role.yaml` per default role listed in the Feature, holding the responsibilities this backlog gives it, all taken from the catalogue written in M3-01.T2.
 
 ### M3-01.T3: Implement the role registry, profile mapping, separation-of-duties checks and authorisation
 - **Type:** Task
