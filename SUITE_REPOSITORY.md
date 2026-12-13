@@ -1,7 +1,7 @@
 # Quorfee
 ## Idea: The Suite Repository
 
-> Draft, pending owner approval. Proposed in [Change 0001](changes/0001-suite-repository.md). This is an idea document: it expresses the owner's intent and is not part of the Vision.
+> Approved by the owner on 13 December 2026 as an idea document, through [Change 0001](changes/0001-suite-repository.md). It expresses the owner's intent and is not part of the Vision.
 
 *One place for everything a suite knows.*
 

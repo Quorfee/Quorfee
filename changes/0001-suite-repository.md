@@ -1,13 +1,13 @@
 # Change 0001: The suite repository
 
-- **Status:** Proposed. Awaiting owner approval.
+- **Status:** Approved by the owner on 13 December 2026. Backlog edits applied.
 - **Kind:** Suite-level change to Quorfee's own suite (ideas and backlog). No Vision document changes.
 - **Requested by:** owner, in conversation, 13 December 2026
 - **Drafted by:** an AI agent session, acting for the architect role
 - **Gate:** owner (Quorfee's own profile: ideas and backlog changes need owner approval)
 - **Route:** adapter. The owner chose this on 13 December 2026, rather than adding a new exception to [SELF_APPLIED.md](../SELF_APPLIED.md).
 
-> This record's format is provisional. The Change format is settled by M2-06. Until then, this file holds the proposal, and approving the pull request approves the change. **Nothing in `ISSUES.md` or `IDEAS.md` has been edited.** The backlog edits below are applied only once this change is approved.
+> This record's format is provisional. The Change format is settled by M2-06. Until then, this file holds the change record. The owner approved the change on 13 December 2026, and the edits in sections 2 to 8 have been applied to `IDEAS.md` and `ISSUES.md` exactly as written below.
 
 ## What
 
@@ -248,10 +248,10 @@ Add a credential and a sample data export to a suite repository and to an app re
 
 **Recommendation:** option 2, decided when the M7-02 issue pipeline is designed. No edit to the "Issue structure" section is proposed in this change. It is raised here so the choice is made deliberately.
 
-**Decided by:** owner.
+**Decided by:** owner. Open: deferred to M7-02, as recommended, when the owner approved this change.
 
 ## Approval
 
-- [ ] Owner approves the idea document as a draft idea.
-- [ ] Owner approves the backlog edits in sections 2 to 8.
-- [ ] Owner decides the informer on where issues live (or defers it to M7-02).
+- [x] Owner approves the idea document as a draft idea (13 December 2026).
+- [x] Owner approves the backlog edits in sections 2 to 8 (13 December 2026). Applied.
+- [x] Informer on where issues live: deferred to M7-02, as recommended.

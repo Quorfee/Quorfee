@@ -60,6 +60,8 @@ The vision and its seven principles (minimalistic, adaptive, open, governed, goa
 
 - [Consistency and Memory](CONSISTENCY.md)
 
+- [The Suite Repository](SUITE_REPOSITORY.md)
+
 ### Targets
 
 - [Data Storage](DATA_STORAGE.md)
