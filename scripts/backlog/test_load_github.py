@@ -104,6 +104,9 @@ class FakeGitHub:
         url = urlparse(req.full_url)
         path, query = url.path, parse_qs(url.query)
         body = json.loads(req.data) if req.data else None
+        if req.data is not None and req.get_header("Content-type") != "application/json":
+            raise urllib.error.HTTPError(req.full_url, 415, "Unsupported Media Type", {},  # as GitHub does
+                                         io.BytesIO(b'{"message":"Request bodies must declare Content-Type: application/json"}'))
         kind = self.fault(method, path)
         if kind == "interrupt":
             raise KeyboardInterrupt
