@@ -109,6 +109,14 @@ Generated once by `scripts/backlog/split_issues.py`. Add a row by hand when a Fe
    If issues from the earlier load still exist, the loader reuses Features and Tasks by their ID and
    re-parents the Tasks. Add `--close-superseded` to close the old Requirement and Test issues, each
    with a comment pointing to its spec file.
+
+   The loader stays inside GitHub's limits on its own: writes at least a second apart, at most 60 a
+   minute and 400 an hour (GitHub allows 80 and 500), and it waits as long as GitHub asks when told
+   to slow down. If it stops for any reason (Ctrl-C, a network failure, GitHub refusing for too
+   long), nothing needs rolling back: **run the same command again** and it carries on, reusing
+   every issue and link already made. Progress is kept in `backlog/.load-state.json` (not
+   committed). If it reports an ID with more than one issue, close the extra copies by hand.
+   To test the loader: `python -m unittest scripts/backlog/test_load_github.py`.
 4. **Delete `backlog/TASKS.md`** once every Task is loaded, so GitHub is the only copy.
 
 ## Views (set up once in the Project)

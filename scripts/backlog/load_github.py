@@ -4,13 +4,23 @@ Creates one issue per Feature and one per Task, makes each Task a sub-issue of
 its Feature, and puts both in the Feature's milestone (the iteration).
 Requirements and Tests are NOT issues: they stay in backlog/features/*.md.
 
-Built to be gentle with GitHub's limits:
+Built to be gentle with GitHub's limits, and safe to stop and run again:
   * Dry run by default. Nothing is written without --apply.
-  * One list call per 100 existing issues, so items already in GitHub (from
-    this load or the old one) are reused, not duplicated.
-  * Writes are paced (default 1.5 s apart) and retried after GitHub's own
-    Retry-After / rate-limit reset when it says to slow down.
-  * Progress is saved to backlog/.load-state.json, so a stopped run resumes.
+  * Writes stay inside a budget below GitHub's secondary limits (at least 1 s
+    apart, at most 60 a minute and 400 an hour; GitHub allows 80 and 500).
+    When the hour's budget is used, it pauses; you can stop and re-run later.
+  * When GitHub says to slow down (403/429), it waits as long as GitHub asks
+    (Retry-After, or the rate-limit reset), else a minute, backing off.
+    It also stops short of the primary limit by waiting for the reset.
+  * Idempotent: one list call per 100 existing issues, so items already in
+    GitHub (from this load or an earlier one) are reused by ID, never
+    duplicated. If a create times out or gets a 5xx, it looks for the issue
+    before trying again. IDs with more than one issue are reported.
+  * Resumable: progress (issue numbers, sub-issue links, closes, and the last
+    hour's write times) is saved to backlog/.load-state.json after every
+    write, and checked against GitHub at the start of each run. Ctrl-C or a
+    failure leaves nothing to roll back: run the same command again.
+  * A lock file stops two loads running at once.
   * No Project API calls. Turn on the Project's "Auto-add to project"
     workflow (filter: is:issue label:feature,task) before running, and GitHub
     adds the issues itself. --project-number is there only as a fallback.
@@ -31,6 +41,7 @@ Standard library only.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import posixpath
@@ -183,57 +194,150 @@ def topo_order(features: dict[str, Feature]) -> list[Feature]:
 
 # --------------------------------------------------------------------------- GitHub
 
+MAX_ATTEMPTS = 8
+
+
+class GiveUp(Exception):
+    """GitHub kept refusing or failing. Progress is saved; re-run later to resume."""
+
+
+class ApiError(Exception):
+    """GitHub rejected a request for a reason that retrying will not fix."""
+
+
+class WriteBudget:
+    """Paces content-creating requests (anything but GET) under GitHub's secondary limits.
+
+    GitHub allows at most 80 content-creating requests a minute and 500 an hour, and
+    asks for at least a second between them. The defaults stay below that to leave
+    room for anything else using the same token. Write times are kept in the state
+    file, so a run resumed after a stop still counts the writes of the last hour.
+    """
+
+    def __init__(self, history: list[float], pace: float, per_minute: int, per_hour: int):
+        self.history, self.pace, self.per_minute, self.per_hour = history, pace, per_minute, per_hour
+
+    def wait(self) -> None:
+        while True:
+            now = time.time()
+            self.history[:] = [t for t in self.history if now - t < 3600]
+            waits = [0.0]
+            if self.history:
+                waits.append(self.pace - (now - self.history[-1]))
+            minute = [t for t in self.history if now - t < 60]
+            if len(minute) >= self.per_minute:
+                waits.append(60 - (now - minute[-self.per_minute]) + 0.5)
+            if len(self.history) >= self.per_hour:
+                waits.append(3600 - (now - self.history[-self.per_hour]) + 0.5)
+            wait = max(waits)
+            if wait <= 0:
+                return
+            if wait > 30:
+                until = time.strftime("%H:%M", time.localtime(now + wait))
+                print(f"  write budget used ({self.per_hour}/hour, {self.per_minute}/minute); pausing until about {until}."
+                      " You can stop now and re-run later instead.")
+            time.sleep(wait)
+
+    def record(self) -> None:
+        self.history.append(time.time())
+
+
+def is_rate_limited(code: int, text: str, headers: dict[str, str]) -> bool:
+    if code == 429:
+        return True
+    lowered = text.lower()
+    return code == 403 and ("rate limit" in lowered or "abuse" in lowered or headers.get("x-ratelimit-remaining") == "0")
+
+
+def backoff(headers: dict[str, str], attempt: int) -> float:
+    """How long GitHub wants us to wait (headers are lower-cased)."""
+    if headers.get("retry-after"):
+        return float(headers["retry-after"]) + 1
+    if headers.get("x-ratelimit-remaining") == "0" and headers.get("x-ratelimit-reset"):
+        return max(5.0, float(headers["x-ratelimit-reset"]) - time.time() + 2)
+    return 60.0 * 2 ** min(attempt, 4)  # GitHub: at least a minute, then back off
+
 
 class GitHub:
-    def __init__(self, repo: str, token: str | None, pace: float, apply: bool):
-        self.repo, self.token, self.pace, self.apply = repo, token, pace, apply
-        self.last_write = 0.0
+    def __init__(self, repo: str, token: str | None, budget: WriteBudget, low_water: int = 50):
+        self.repo, self.token, self.budget, self.low_water = repo, token, budget, low_water
         self.writes = 0
 
-    def call(self, method: str, path: str, body: dict | None = None, ok: tuple[int, ...] = ()) -> tuple[int, object, dict]:
+    def _send(self, method: str, url: str, body: dict | None) -> tuple[int, object, dict[str, str]]:
+        req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body is not None else None)
+        req.add_header("Accept", "application/vnd.github+json")
+        req.add_header("X-GitHub-Api-Version", "2022-11-28")
+        req.add_header("User-Agent", "quorfee-backlog-loader")
+        if body is not None:
+            req.add_header("Content-Type", "application/json")
+        if self.token:
+            req.add_header("Authorization", f"Bearer {self.token}")
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            data = resp.read()
+            # Header names differ in case between GitHub and proxies: compare lower-cased.
+            return resp.status, json.loads(data) if data else None, {k.lower(): v for k, v in resp.headers.items()}
+
+    def _mind_primary_limit(self, headers: dict[str, str]) -> None:
+        """Stop short of the hourly primary limit instead of running into it."""
+        remaining, reset = headers.get("x-ratelimit-remaining"), headers.get("x-ratelimit-reset")
+        if remaining and reset and remaining.isdigit() and int(remaining) < self.low_water:
+            wait = float(reset) - time.time() + 2
+            if wait > 0:
+                print(f"  only {remaining} API calls left this hour; waiting {wait:.0f}s for the limit to reset")
+                time.sleep(wait)
+
+    def call(self, method: str, path: str, body: dict | None = None, ok: tuple[int, ...] = (),
+             recover=None) -> tuple[int, object, dict[str, str]]:
+        """Make one API call, waiting and retrying as GitHub asks.
+
+        `ok` lists status codes the caller handles itself. `recover` is for writes that
+        are not safe to repeat (creating an issue or a comment): when a write's outcome
+        is unknown (timeout, dropped connection, 5xx), it is called to look for the
+        result before trying again, and whatever it finds is returned instead.
+        """
         url = path if path.startswith("http") else f"{API}{path}"
         write = method != "GET"
-        if write:
-            wait = self.pace - (time.monotonic() - self.last_write)
-            if wait > 0:
-                time.sleep(wait)
-        for attempt in range(8):
-            req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body is not None else None)
-            req.add_header("Accept", "application/vnd.github+json")
-            req.add_header("X-GitHub-Api-Version", "2022-11-28")
-            req.add_header("User-Agent", "quorfee-backlog-loader")
-            if self.token:
-                req.add_header("Authorization", f"Bearer {self.token}")
+        for attempt in range(MAX_ATTEMPTS):
+            if write:
+                self.budget.wait()
+                self.budget.record()
             try:
-                with urllib.request.urlopen(req, timeout=60) as resp:
-                    data = resp.read()
-                    if write:
-                        self.last_write = time.monotonic()
-                        self.writes += 1
-                    return resp.status, json.loads(data) if data else None, dict(resp.headers)
+                status, data, headers = self._send(method, url, body)
+                if write:
+                    self.writes += 1
+                if isinstance(data, dict) and data.get("errors") and "graphql" in url:
+                    if any(e.get("type") == "RATE_LIMITED" for e in data["errors"]):
+                        delay = backoff(headers, attempt)
+                        print(f"  GraphQL rate limited; waiting {delay:.0f}s (attempt {attempt + 1}/{MAX_ATTEMPTS})")
+                        time.sleep(delay)
+                        continue
+                    raise ApiError(f"GraphQL errors: {data['errors']}")
+                self._mind_primary_limit(headers)
+                return status, data, headers
             except urllib.error.HTTPError as e:
                 text = e.read().decode(errors="replace")
+                headers = {k.lower(): v for k, v in (e.headers or {}).items()}
                 if e.code in ok:
-                    return e.code, text, dict(e.headers)
-                limited = e.code == 429 or (e.code == 403 and "rate limit" in text.lower())
-                if not limited:
-                    raise SystemExit(f"{method} {path} failed: HTTP {e.code}\n{text}")
-                delay = self._backoff(e.headers, attempt)
-                print(f"  GitHub asked us to slow down; waiting {delay:.0f}s (attempt {attempt + 1}/8)")
-                time.sleep(delay)
-            except urllib.error.URLError as e:
-                delay = 5 * 2 ** attempt
-                print(f"  network error ({e.reason}); retrying in {delay}s")
-                time.sleep(delay)
-        raise SystemExit(f"{method} {path}: gave up after repeated rate limiting. Re-run later; progress is saved.")
-
-    @staticmethod
-    def _backoff(headers, attempt: int) -> float:
-        if headers.get("Retry-After"):
-            return float(headers["Retry-After"]) + 1
-        if headers.get("X-RateLimit-Remaining") == "0" and headers.get("X-RateLimit-Reset"):
-            return max(5.0, float(headers["X-RateLimit-Reset"]) - time.time() + 2)
-        return 60.0 * 2 ** min(attempt, 3)
+                    return e.code, text, headers
+                if is_rate_limited(e.code, text, headers):
+                    delay = backoff(headers, attempt)
+                    print(f"  GitHub asked us to slow down; waiting {delay:.0f}s (attempt {attempt + 1}/{MAX_ATTEMPTS})")
+                    time.sleep(delay)
+                    continue  # a refused request was not carried out: safe to repeat
+                if e.code < 500:
+                    raise ApiError(f"{method} {path} failed: HTTP {e.code}\n{text}")
+                problem = f"HTTP {e.code}"
+            except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException) as e:
+                problem = str(getattr(e, "reason", e)) or type(e).__name__
+            delay = min(5 * 2 ** attempt, 120)
+            print(f"  {method} {path}: {problem}; retrying in {delay}s (attempt {attempt + 1}/{MAX_ATTEMPTS})")
+            time.sleep(delay)
+            if write and recover is not None:
+                found = recover()
+                if found is not None:
+                    print("  the earlier attempt had gone through; not repeating it")
+                    return 200, found, {}
+        raise GiveUp(f"{method} {path}: gave up after {MAX_ATTEMPTS} attempts.")
 
     def paged(self, path: str) -> list[dict]:
         items: list[dict] = []
@@ -241,7 +345,7 @@ class GitHub:
         while url:
             _, data, headers = self.call("GET", url)
             items += data  # type: ignore[operator]
-            m = re.search(r'<([^>]+)>;\s*rel="next"', headers.get("Link", ""))
+            m = re.search(r'<([^>]+)>;\s*rel="next"', headers.get("link", ""))
             url = m.group(1) if m else None
         return items
 
@@ -343,98 +447,184 @@ def get_token() -> str | None:
         return None
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--repo", default=default_repo(), help="owner/name (default: this clone's origin)")
-    ap.add_argument("--apply", action="store_true", help="write to GitHub (default: dry run)")
-    ap.add_argument("--iterations", help="load Tasks only for these iterations, e.g. 0-2 or 0,1 (Features are always loaded)")
-    ap.add_argument("--update", action="store_true", help="also rewrite title, body, labels and milestone of issues that already exist")
-    ap.add_argument("--close-superseded", action="store_true", help="close old Requirement/Test issues as not planned, pointing to the spec file")
-    ap.add_argument("--dependencies", action="store_true", help="also record Feature 'Depends on' as GitHub blocked-by links (one call each)")
-    ap.add_argument("--project-number", type=int, help="fallback: add each issue to this Project (prefer the auto-add workflow)")
-    ap.add_argument("--pace", type=float, default=1.5, help="seconds between writes (default 1.5)")
-    args = ap.parse_args()
-    if not args.repo:
-        raise SystemExit("Give --repo owner/name")
+def estimate_minutes(writes: int, args: argparse.Namespace, history: list[float]) -> float:
+    """Simulate the write budget to say how long the writes will take."""
+    clock = time.time()
+    sim = [t for t in history if clock - t < 3600]
+    start = clock
+    for _ in range(writes):
+        while True:
+            sim[:] = [t for t in sim if clock - t < 3600]
+            waits = [0.0] + ([args.pace - (clock - sim[-1])] if sim else [])
+            minute = [t for t in sim if clock - t < 60]
+            if len(minute) >= args.per_minute:
+                waits.append(60 - (clock - minute[-args.per_minute]) + 0.5)
+            if len(sim) >= args.per_hour:
+                waits.append(3600 - (clock - sim[-args.per_hour]) + 0.5)
+            if max(waits) <= 0:
+                break
+            clock += max(waits)
+        sim.append(clock)
+        clock += 0.5  # time for the request itself
+    return (clock - start) / 60
 
+
+def load_state(path: Path, repo: str) -> dict:
+    state = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"repo": repo}
+    if state.get("repo") != repo:
+        raise SystemExit(f"{path} is for {state.get('repo')}; delete it to load into {repo}")
+    for key, empty in (("issues", {}), ("writes", []), ("dependencies", []), ("commented", []), ("closed", [])):
+        state.setdefault(key, empty)
+    return state
+
+
+def norm(text: str | None) -> str:
+    return (text or "").replace("\r\n", "\n").strip()
+
+
+def run(args: argparse.Namespace) -> int:
     features = read_features()
     read_tasks(features)
     wanted = parse_iterations(args.iterations)
     order = topo_order(features)
     tasks = [t for f in order for t in f.tasks if wanted is None or f.iteration in wanted]
+    task_ids = {t.id for t in tasks}
+    repo = args.repo
 
     token = get_token()
     if args.apply and not token:
         raise SystemExit("No token: set GITHUB_TOKEN, or install the GitHub CLI and run `gh auth login`.")
-    gh = GitHub(args.repo, token, args.pace, args.apply)
-    owner, name = args.repo.split("/")
-    blob = f"https://github.com/{args.repo}/blob/main/"
-    mode = "APPLY" if args.apply else "DRY RUN"
-    print(f"{mode}: {args.repo}: {len(order)} Features, {len(tasks)} Tasks"
-          + (f" (iterations {sorted(wanted)})" if wanted else ""))
-
-    state = json.loads(STATE_FILE.read_text()) if STATE_FILE.exists() else {"repo": args.repo, "issues": {}}
-    if state.get("repo") != args.repo:
-        raise SystemExit(f"{STATE_FILE} is for {state.get('repo')}; delete it to load into {args.repo}")
-
-    # 1. What is already there (a few read calls).
-    existing: dict[str, dict] = {}
-    if token:
-        for issue in gh.paged(f"/repos/{args.repo}/issues?state=all"):
-            if "pull_request" in issue:
-                continue
-            m = ID_TITLE_RE.match(issue["title"])
-            if m:
-                existing.setdefault(m.group(1), issue)
-        for id_, issue in existing.items():
-            state["issues"].setdefault(id_, {"number": issue["number"], "id": issue["id"]})
-        print(f"Found {len(existing)} existing backlog issues")
-    else:
-        print("No token: assuming the repository has no backlog issues yet")
+    state_path = Path(args.state)
+    state = load_state(state_path, repo)
 
     def save() -> None:
         if args.apply:
-            STATE_FILE.write_text(json.dumps(state, indent=1))
+            tmp = state_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(state, indent=1), encoding="utf-8")
+            os.replace(tmp, state_path)  # never leave a half-written state file
+
+    budget = WriteBudget(state["writes"], args.pace, args.per_minute, args.per_hour)
+    record = budget.record
+    budget.record = lambda: (record(), save())  # type: ignore[method-assign]
+    gh = GitHub(repo, token, budget)
+    blob = f"https://github.com/{repo}/blob/main/"
+    print(f"{'APPLY' if args.apply else 'DRY RUN'}: {repo}: {len(order)} Features, {len(tasks)} Tasks"
+          + (f" (iterations {sorted(wanted)})" if wanted else ""))
+
+    # 1. What is already there (read calls only), and make the saved progress agree with it.
+    existing: dict[str, dict] = {}
+    duplicates: dict[str, list[int]] = {}
+    if token:
+        by_id: dict[str, list[dict]] = {}
+        for issue in gh.paged(f"/repos/{repo}/issues?state=all"):
+            m = None if "pull_request" in issue else ID_TITLE_RE.match(issue["title"])
+            if m:
+                by_id.setdefault(m.group(1), []).append(issue)
+        for id_, found in by_id.items():
+            saved = state["issues"].get(id_, {}).get("number")
+            # Prefer the issue we already track, then an open one, then the oldest.
+            found.sort(key=lambda i: (i["number"] != saved, i["state"] != "open", i["number"]))
+            existing[id_] = found[0]
+            if len(found) > 1:
+                duplicates[id_] = [i["number"] for i in found]
+        for id_, entry in list(state["issues"].items()):
+            if id_ in existing and existing[id_]["number"] == entry["number"]:
+                continue
+            if id_ not in existing:
+                # Not in the list yet (it can lag just after a create): ask for the issue itself.
+                code, issue, _ = gh.call("GET", f"/repos/{repo}/issues/{entry['number']}", ok=(404, 410))
+                if code == 200 and isinstance(issue, dict) and ID_TITLE_RE.match(issue["title"] or "") \
+                        and ID_TITLE_RE.match(issue["title"]).group(1) == id_:
+                    existing[id_] = issue
+                    continue
+            print(f"  {id_}: saved progress points to #{entry['number']}, which is no longer there; forgetting it")
+            del state["issues"][id_]
+        for id_, issue in existing.items():
+            entry = state["issues"].setdefault(id_, {"number": issue["number"], "id": issue["id"]})
+            entry.update(number=issue["number"], id=issue["id"])
+        print(f"Found {len(existing)} existing backlog issues")
+        if duplicates:
+            print(f"Warning: {len(duplicates)} IDs have more than one issue. The first is used; close the others by hand:")
+            for id_, numbers in sorted(duplicates.items()):
+                print(f"  {id_}: " + ", ".join(f"#{n}" for n in numbers))
+    else:
+        print("No token: assuming the repository has no backlog issues yet")
+
+    # Which Tasks are already sub-issues of their Feature (one read per Feature).
+    if token:
+        for f in order:
+            pending = [t for t in f.tasks if t.id in task_ids and t.id in state["issues"]
+                       and state["issues"][t.id].get("parent") != f.id]
+            if pending and f.id in state["issues"]:
+                children = {c["id"] for c in gh.paged(f"/repos/{repo}/issues/{state['issues'][f.id]['number']}/sub_issues")}
+                for t in pending:
+                    if state["issues"][t.id]["id"] in children:
+                        state["issues"][t.id]["parent"] = f.id
+    save()
 
     plan = {"labels": 0, "milestones": 0, "create": 0, "update": 0, "link": 0, "close": 0, "depend": 0, "project": 0}
 
     # 2. Labels and milestones.
     want_labels = {l for f in order for l in feature_labels(f)} | {l for t in tasks for l in task_labels(t)}
-    have_labels = {l["name"].lower() for l in gh.paged(f"/repos/{args.repo}/labels")} if token else set()
+    have_labels = {l["name"].lower() for l in gh.paged(f"/repos/{repo}/labels")} if token else set()
     for label in sorted(want_labels):
         if label.lower() in have_labels:
             continue
         plan["labels"] += 1
         colour, desc = TYPE_LABELS.get(label, (ROLE_COLOUR if label.startswith("role:") else TOPIC_COLOUR, ""))
         if args.apply:
-            gh.call("POST", f"/repos/{args.repo}/labels", {"name": label, "color": colour, "description": desc}, ok=(422,))
+            gh.call("POST", f"/repos/{repo}/labels", {"name": label, "color": colour, "description": desc}, ok=(422,))
 
-    milestones = {m["title"]: m["number"] for m in gh.paged(f"/repos/{args.repo}/milestones?state=all")} if token else {}
+    def list_milestones() -> dict[str, int]:
+        return {m["title"]: m["number"] for m in gh.paged(f"/repos/{repo}/milestones?state=all")} if token else {}
+
+    def recover_milestone(title: str):
+        number = list_milestones().get(title)
+        return {"number": number} if number else None
+
+    milestones = list_milestones()
     for title in sorted({f.fields["Milestone"] for f in order if f.fields.get("Milestone")}, key=lambda s: int(re.search(r"\d+", s).group())):
         if title in milestones:
             continue
         plan["milestones"] += 1
         if args.apply:
-            _, data, _ = gh.call("POST", f"/repos/{args.repo}/milestones", {"title": title})
-            milestones[title] = data["number"]  # type: ignore[index]
+            code, data, _ = gh.call("POST", f"/repos/{repo}/milestones", {"title": title}, ok=(422,),
+                                    recover=lambda title=title: recover_milestone(title))
+            if code == 422:  # already exists (an earlier attempt went through)
+                milestones = list_milestones()
+                if title not in milestones:
+                    raise ApiError(f"Could not create milestone {title!r}: {data}")
+            else:
+                milestones[title] = data["number"]  # type: ignore[index]
 
     # 3. Issues.
+    def find_created(title: str):
+        for issue in gh.call("GET", f"/repos/{repo}/issues?state=all&sort=created&direction=desc&per_page=100")[1]:  # type: ignore[union-attr]
+            if issue["title"] == title and "pull_request" not in issue:
+                return issue
+        return None
+
     def upsert(id_: str, title: str, body_fn, labels: list[str], milestone: str | None) -> bool:
-        """Create the issue if missing (or update with --update). Returns True if newly created."""
-        payload = {"title": f"{id_}: {title}", "labels": labels}
+        """Create the issue if missing (or bring it up to date with --update). Returns True if newly created."""
+        payload: dict = {"title": f"{id_}: {title}", "labels": labels}
         if milestone and milestone in milestones:
             payload["milestone"] = milestones[milestone]
         if id_ in state["issues"]:
             if args.update:
+                payload["body"] = body_fn()
+                have = existing.get(id_)
+                if have and (norm(have.get("title")) == payload["title"] and norm(have.get("body")) == norm(payload["body"])
+                             and {l["name"] for l in have.get("labels", [])} == set(labels)
+                             and (have.get("milestone") or {}).get("number") == payload.get("milestone")):
+                    return False  # already up to date: nothing to write
                 plan["update"] += 1
                 if args.apply:
-                    payload["body"] = body_fn()
-                    gh.call("PATCH", f"/repos/{args.repo}/issues/{state['issues'][id_]['number']}", payload)
+                    gh.call("PATCH", f"/repos/{repo}/issues/{state['issues'][id_]['number']}", payload)
             return False
         plan["create"] += 1
         if args.apply:
             payload["body"] = body_fn()
-            _, data, _ = gh.call("POST", f"/repos/{args.repo}/issues", payload)
+            _, data, _ = gh.call("POST", f"/repos/{repo}/issues", payload, recover=lambda: find_created(payload["title"]))
             state["issues"][id_] = {"number": data["number"], "id": data["id"]}  # type: ignore[index]
             save()
             print(f"  created #{data['number']} {id_}")  # type: ignore[index]
@@ -444,27 +634,30 @@ def main() -> None:
         upsert(f.id, f.title, lambda f=f: feature_body(f, state, blob), feature_labels(f), f.fields.get("Milestone"))
 
     for t in tasks:
-        created = upsert(t.id, t.title, lambda t=t: task_body(t, state, blob), task_labels(t), t.feature.fields.get("Milestone"))
-        linked = state["issues"].get(t.id, {}).get("parent") == t.feature.id
-        if created or args.update or not linked:
-            plan["link"] += 1
-            if args.apply:
-                parent = state["issues"][t.feature.id]["number"]
-                child = state["issues"][t.id]["id"]
-                gh.call("POST", f"/repos/{args.repo}/issues/{parent}/sub_issues",
-                        {"sub_issue_id": child, "replace_parent": True}, ok=(422,))
-                state["issues"][t.id]["parent"] = t.feature.id
-                save()
+        upsert(t.id, t.title, lambda t=t: task_body(t, state, blob), task_labels(t), t.feature.fields.get("Milestone"))
+        if state["issues"].get(t.id, {}).get("parent") == t.feature.id:
+            continue
+        plan["link"] += 1
+        if args.apply:
+            parent = state["issues"][t.feature.id]["number"]
+            child = state["issues"][t.id]["id"]
+            code, text, _ = gh.call("POST", f"/repos/{repo}/issues/{parent}/sub_issues",
+                                    {"sub_issue_id": child, "replace_parent": True}, ok=(422,))
+            if code == 422:  # fine if it is already linked; check rather than assume
+                if child not in {c["id"] for c in gh.paged(f"/repos/{repo}/issues/{parent}/sub_issues")}:
+                    raise ApiError(f"Could not make {t.id} a sub-issue of #{parent}: {text}")
+            state["issues"][t.id]["parent"] = t.feature.id
+            save()
 
     if args.dependencies:
         for f in order:
             for d in ids(f.fields.get("Depends on", "")):
                 key = f"{f.id}<{d}"
-                if d not in features or key in state.setdefault("dependencies", []):
+                if d not in features or key in state["dependencies"]:
                     continue
                 plan["depend"] += 1
                 if args.apply:
-                    gh.call("POST", f"/repos/{args.repo}/issues/{state['issues'][f.id]['number']}/dependencies/blocked_by",
+                    gh.call("POST", f"/repos/{repo}/issues/{state['issues'][f.id]['number']}/dependencies/blocked_by",
                             {"issue_id": state["issues"][d]["id"]}, ok=(422,))
                     state["dependencies"].append(key)
                     save()
@@ -472,45 +665,108 @@ def main() -> None:
     # 4. Old Requirement and Test issues: their content now lives in the spec files.
     if args.close_superseded:
         for id_, issue in sorted(existing.items()):
-            if not re.search(r"\.[RV]\d+$", id_) or issue["state"] == "closed":
+            if not re.search(r"\.[RV]\d+$", id_) or issue["state"] == "closed" or id_ in state["closed"]:
                 continue
             plan["close"] += 1
             if args.apply:
+                number = issue["number"]
                 spec = f"{blob}backlog/features/{id_.split('.')[0]}.md"
-                gh.call("POST", f"/repos/{args.repo}/issues/{issue['number']}/comments",
-                        {"body": f"Requirements and tests now live in the Feature's spec file: {spec} "
-                                 f"([Change 0004]({blob}changes/0004-lightweight-backlog.md)). Closing this issue."})
-                gh.call("PATCH", f"/repos/{args.repo}/issues/{issue['number']}",
-                        {"state": "closed", "state_reason": "not_planned"})
+                comment = (f"Requirements and tests now live in the Feature's spec file: {spec} "
+                           f"([Change 0004]({blob}changes/0004-lightweight-backlog.md)). Closing this issue.")
+                if id_ not in state["commented"]:
+                    gh.call("POST", f"/repos/{repo}/issues/{number}/comments", {"body": comment},
+                            recover=lambda number=number, comment=comment: next(
+                                (c for c in gh.paged(f"/repos/{repo}/issues/{number}/comments") if norm(c["body"]) == norm(comment)), None))
+                    state["commented"].append(id_)
+                    save()
+                gh.call("PATCH", f"/repos/{repo}/issues/{number}", {"state": "closed", "state_reason": "not_planned"})
+                state["closed"].append(id_)
+                save()
 
     # 5. Fallback only: add to a Project by number.
     if args.project_number:
-        query = "query($o:String!,$n:Int!){ user(login:$o){projectV2(number:$n){id}} organization(login:$o){projectV2(number:$n){id}} }"
+        owner = repo.split("/")[0]
         project_id = None
         if token:
-            _, data, _ = gh.call("POST", f"{API}/graphql", {"query": query, "variables": {"o": owner, "n": args.project_number}})
-            d = data.get("data") or {}  # type: ignore[union-attr]
-            project_id = ((d.get("user") or {}).get("projectV2") or {}).get("id") or ((d.get("organization") or {}).get("projectV2") or {}).get("id")
+            for kind in ("user", "organization"):
+                query = f"query($o:String!,$n:Int!){{ {kind}(login:$o){{projectV2(number:$n){{id}}}} }}"
+                try:  # GraphQL answers with an error when the owner is not of this kind
+                    _, data, _ = gh.call("POST", f"{API}/graphql", {"query": query, "variables": {"o": owner, "n": args.project_number}})
+                except ApiError:
+                    continue
+                project_id = gh_project_id(data, kind)
+                if project_id:
+                    break
+            if not project_id:
+                raise ApiError(f"No Project number {args.project_number} found for {owner}")
         for id_ in [f.id for f in order] + [t.id for t in tasks]:
             entry = state["issues"].get(id_)
             if entry and entry.get("project") == args.project_number:
                 continue
             plan["project"] += 1
             if args.apply and project_id and entry:
-                node = gh.call("GET", f"/repos/{args.repo}/issues/{entry['number']}")[1]["node_id"]  # type: ignore[index]
+                node = gh.call("GET", f"/repos/{repo}/issues/{entry['number']}")[1]["node_id"]  # type: ignore[index]
                 gh.call("POST", f"{API}/graphql", {"query": "mutation($p:ID!,$c:ID!){addProjectV2ItemById(input:{projectId:$p,contentId:$c}){item{id}}}",
                                                    "variables": {"p": project_id, "c": node}})
                 entry["project"] = args.project_number
                 save()
 
     save()
-    total = sum(v for k, v in plan.items() if k != "update") + plan["update"]
-    print("Plan:" if not args.apply else "Done:", ", ".join(f"{k} {v}" for k, v in plan.items() if v) or "nothing to do")
-    if not args.apply:
-        est = total * (args.pace + 0.5) / 60
-        print(f"{total} writes, about {est:.0f} minutes at --pace {args.pace}. Re-run with --apply to do it.")
-    else:
+    total = sum(plan.values())
+    print(("Done:" if args.apply else "Plan:"), ", ".join(f"{k} {v}" for k, v in plan.items() if v) or "nothing to do")
+    if args.apply:
         print(f"{gh.writes} writes made.")
+    else:
+        print(f"{total} writes, about {estimate_minutes(total, args, state['writes']):.0f} minutes at "
+              f"--pace {args.pace}, at most {args.per_minute}/minute and {args.per_hour}/hour. Re-run with --apply to do it.")
+    return 0
+
+
+def gh_project_id(data, kind: str) -> str | None:
+    node = ((data or {}).get("data") or {}).get(kind) or {}
+    return (node.get("projectV2") or {}).get("id")
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--repo", default=default_repo(), help="owner/name (default: this clone's origin)")
+    ap.add_argument("--apply", action="store_true", help="write to GitHub (default: dry run)")
+    ap.add_argument("--iterations", help="load Tasks only for these iterations, e.g. 0-2 or 0,1 (Features are always loaded)")
+    ap.add_argument("--update", action="store_true", help="also bring title, body, labels and milestone of existing issues up to date (only those that differ)")
+    ap.add_argument("--close-superseded", action="store_true", help="close old Requirement/Test issues as not planned, pointing to the spec file")
+    ap.add_argument("--dependencies", action="store_true", help="also record Feature 'Depends on' as GitHub blocked-by links (one call each)")
+    ap.add_argument("--project-number", type=int, help="fallback: add each issue to this Project (prefer the auto-add workflow)")
+    ap.add_argument("--pace", type=float, default=1.0, help="minimum seconds between writes (default 1.0; GitHub asks for at least 1)")
+    ap.add_argument("--per-minute", type=int, default=60, help="most writes in any minute (default 60; GitHub's limit is 80)")
+    ap.add_argument("--per-hour", type=int, default=400, help="most writes in any hour (default 400; GitHub's limit is 500)")
+    ap.add_argument("--state", default=str(STATE_FILE), help=f"progress file (default {STATE_FILE.relative_to(ROOT)})")
+    args = ap.parse_args(argv)
+    if not args.repo:
+        raise SystemExit("Give --repo owner/name")
+
+    lock = Path(args.state).with_suffix(".lock")
+    if args.apply:
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, str(os.getpid()).encode())
+            os.close(fd)
+        except FileExistsError:
+            raise SystemExit(f"Another load seems to be running ({lock} exists). If none is, delete that file and re-run.")
+    resume = "Progress is saved: run the same command again to carry on from here."
+    try:
+        return run(args)
+    except GiveUp as e:
+        print(f"\nStopped: {e}\n{resume}")
+        return 2
+    except ApiError as e:
+        print(f"\nStopped: {e}\n{resume}")
+        return 1
+    except KeyboardInterrupt:
+        print(f"\nInterrupted. {resume}")
+        return 130
+    finally:
+        if args.apply:
+            lock.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
