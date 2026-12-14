@@ -1,6 +1,6 @@
 # ADR 0003: The adapter mechanism
 
-- **Status:** Proposed. Accepted when the owner approves the pull request that adds it.
+- **Status:** Accepted by the owner on 14 December 2026. The pull request that added it (Quorfee/Quorfee#215) was merged, and the owner confirmed acceptance.
 - **Feature / Task:** M0-02 / M0-02.T2 (Quorfee/Quorfee#86)
 - **Implements:** [M0-02.R1](../backlog/features/M0-02.md#m0-02r1-every-core-choice-is-an-owner-accepted-decision-with-options), [M0-02.R2](../backlog/features/M0-02.md#m0-02r2-a-requirement-can-be-written-with-no-technology-and-consumed-by-two-different-adapters), [M0-02.R3](../backlog/features/M0-02.md#m0-02r3-quorfees-implementation-language-stays-inside-its-core)
 - **Drafted by:** an AI agent session, acting for the architect role (`guard-contracts`)

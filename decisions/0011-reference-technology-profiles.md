@@ -1,6 +1,6 @@
 # ADR 0011: The two reference technology profiles
 
-- **Status:** Proposed. Accepted when the owner approves the pull request that adds it.
+- **Status:** Accepted by the owner on 14 December 2026. The pull request that added it (Quorfee/Quorfee#215) was merged, and the owner confirmed acceptance.
 - **Feature / Task:** M0-02 / M0-02.T4 (Quorfee/Quorfee#88)
 - **Implements:** [M0-02.R1](../backlog/features/M0-02.md#m0-02r1-every-core-choice-is-an-owner-accepted-decision-with-options)
 - **Drafted by:** an AI agent session, acting for the architect role (`recommend-adapters`)
