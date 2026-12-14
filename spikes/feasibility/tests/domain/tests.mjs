@@ -156,10 +156,28 @@ export const tests = [
     async run(app) {
       const ana = app.person('Ana');
       refused(await ana.createRequirement({ title: '', statement: 'Something' }), 'no title', { kind: 'invalid', mentions: 'title' });
-      refused(await ana.createRequirement({ title: x(121), statement: 'Something' }), 'a 121 character title', { kind: 'invalid', mentions: 'title' });
+      refused(await ana.createRequirement({ title: x(101), statement: 'Something' }), 'a 101 character title', { kind: 'invalid', mentions: 'title' });
       refused(await ana.createRequirement({ title: 'A title', statement: '' }), 'no statement', { kind: 'invalid', mentions: 'statement' });
       assert.deepEqual(await ana.requirements({}), []);
       assert.equal((await req(ana, 'First')).reference, 'REQ-1');
+    },
+  },
+  {
+    id: 'AT-23', title: 'A requirement can give its rationale',
+    async run(app) {
+      const ana = app.person('Ana');
+      const r = await req(ana, 'One');
+      assert.ok(!r.rationale, 'no rationale at first');
+      ok(await ana.save(await ana.open('REQ-1'), { rationale: 'Auditors asked for it' }), 'setting the rationale');
+      assert.equal((await ana.open('REQ-1')).rationale, 'Auditors asked for it');
+      const h = await ana.history('REQ-1');
+      assert.equal(h.length, 2);
+      assert.equal(h[0].by, 'Ana');
+      const [before, after] = changesOf(h[0]).rationale ?? [];
+      assert.ok(!before, 'rationale before is none');
+      assert.equal(after, 'Auditors asked for it');
+      assert.deepEqual(Object.keys(changesOf(h[0])), ['rationale']);
+      refused(await ana.save(await ana.open('REQ-1'), { rationale: x(1001) }), 'a 1001 character rationale', { kind: 'invalid', mentions: 'rationale' });
     },
   },
   {
@@ -354,7 +372,7 @@ export async function snapshot(p) {
   for (const r of list) {
     const o = await p.open(r.reference);
     reqs.push({
-      requirement: strip(Object.fromEntries(['reference', 'title', 'statement', 'priority', 'status', 'process'].map((k) => [k, o[k]]))),
+      requirement: strip(Object.fromEntries(['reference', 'title', 'statement', 'rationale', 'priority', 'status', 'process'].map((k) => [k, o[k]]))),
       discussion: await p.discussion(r.reference),
       history: await p.history(r.reference),
     });

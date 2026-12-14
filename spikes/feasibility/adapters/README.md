@@ -31,7 +31,7 @@ A **person** offers the domain actions. Every action that can be refused returns
 | `changeProcess(name, { name, description, actors })` | the process |
 | `removeProcess(name)` | |
 | `processes()` | `[{ name, description, actors }]` (not a result) |
-| `createRequirement({ title, statement, priority, status, process })` | the requirement |
+| `createRequirement({ title, statement, rationale, priority, status, process })` | the requirement |
 | `open(reference)` | the requirement as shown, with whatever the app needs to detect a conflict (not a result) |
 | `save(opened, changes)` | the requirement |
 | `requirements({ search, status })` | `[{ reference, title, priority, status, process }]` (not a result) |
@@ -42,6 +42,6 @@ A **person** offers the domain actions. Every action that can be refused returns
 | `tryDeleteRequirement(reference)` | should be refused |
 | `tryEditComment(reference, index, text)`, `tryDeleteComment(reference, index)` | should be refused |
 
-A requirement is `{ reference, title, statement, priority, status, process }`, with `process` as the process's name or `null`. Priorities and statuses use the words in the requirements: `Must`, `Should`, `Could`, `Won't`, `Draft`, `Proposed`, `Accepted`, `Rejected`. In a change, `detail` is one of `title`, `statement`, `priority`, `status`, `process`, and a process before or after is its name or `null`.
+A requirement is `{ reference, title, statement, rationale, priority, status, process }`, with `process` as the process's name or `null`. Priorities and statuses use the words in the requirements: `Must`, `Should`, `Could`, `Won't`, `Draft`, `Proposed`, `Accepted`, `Rejected`. In a change, `detail` is one of `title`, `statement`, `rationale`, `priority`, `status`, `process`, and a process before or after is its name or `null`.
 
 The `try…` actions check that the app offers no way to do something. Through an API that means: the obvious request is refused or has no effect. The adapter says which of those it saw.

@@ -59,7 +59,7 @@ function result({ status, json }, map = (x) => x) {
 }
 
 const toRequirement = (r) => ({
-  reference: r.reference, title: r.title, statement: r.statement, priority: r.priority,
+  reference: r.reference, title: r.title, statement: r.statement, rationale: r.rationale ?? null, priority: r.priority,
   status: r.status, process: r.processName ?? null, version: r.version,
 });
 
@@ -104,7 +104,7 @@ function person(name) {
     open: async (ref) => toRequirement(await get(`/api/requirements/${ref}`)),
     async save(opened, changes) {
       const body = { version: opened.version };
-      for (const k of ['title', 'statement', 'priority', 'status']) body[k] = k in changes ? changes[k] : opened[k];
+      for (const k of ['title', 'statement', 'rationale', 'priority', 'status']) body[k] = k in changes ? changes[k] : opened[k];
       const proc = 'process' in changes ? changes.process : opened.process;
       body.processId = proc ? await processId(proc) : null;
       return result(await call(name, 'PUT', `/api/requirements/${opened.reference}`, body), toRequirement);
