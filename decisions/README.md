@@ -16,3 +16,4 @@ Quorfee's own architecture decisions (ADRs), written for Feature [M0-02](../back
 | [0008](0008-quorfee-repository-layout.md) | Quorfee's own repository layout and dependency rule | M0-02.T3 | Proposed |
 | [0009](0009-suite-and-app-repository-layouts.md) | Suite and app repository layouts, and how apps inherit | M0-02.T3 | Proposed |
 | [0010](0010-repository-capability.md) | The repository capability contract | M0-02.T3 | Proposed |
+| [0011](0011-reference-technology-profiles.md) | The two reference technology profiles | M0-02.T4 | Proposed |
