@@ -1,3 +1,6 @@
 apps/a-dotnet/bin/
 apps/a-dotnet/obj/
 apps/a-dotnet/data/
+drift/*/bin/
+drift/*/obj/
+drift/*/data/

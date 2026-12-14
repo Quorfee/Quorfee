@@ -1,0 +1,12 @@
+@if (Errors != null && Errors.TryGetValue(Key, out var list))
+{
+    @foreach (var m in list)
+    {
+        <div class="error" data-field="@Key">@m</div>
+    }
+}
+
+@code {
+    [Parameter] public Dictionary<string, List<string>>? Errors { get; set; }
+    [Parameter, EditorRequired] public string Key { get; set; } = "";
+}

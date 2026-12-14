@@ -1,0 +1,40 @@
+@page "/processes"
+@inject Workbook Wb
+@inject NavigationManager Nav
+
+<PageTitle>Processes</PageTitle>
+
+<div class="title-row">
+    <h1>Processes</h1>
+    <a class="button primary" href="processes/new">New process</a>
+</div>
+
+@if (rows == null)
+{
+    <p class="muted">Loading…</p>
+}
+else if (rows.Count == 0)
+{
+    <p class="muted">There are no processes yet.</p>
+}
+else
+{
+    <table class="list">
+        <thead><tr><th>Name</th><th>Actors involved</th></tr></thead>
+        <tbody>
+            @foreach (var p in rows)
+            {
+                <tr class="clickable" @onclick="() => Nav.NavigateTo(Href(p))">
+                    <td><a href="@Href(p)">@p.Name</a></td>
+                    <td>@string.Join(", ", p.Actors.Select(a => a.Name))</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<ProcessView>? rows;
+    protected override async Task OnInitializedAsync() => rows = await Wb.ListProcessesAsync();
+    private static string Href(ProcessView p) => $"processes/{p.Id}";
+}

@@ -4,6 +4,7 @@
 //   node tests/run.mjs --stack a-dotnet [--only AT-07,AT-12] [--label before]
 //   node tests/run.mjs --stack a-dotnet --seed <dataDir>       AT-22 step 1: seed data with the current app, save what a person sees
 //   node tests/run.mjs --stack a-dotnet --upgrade <dataDir>    AT-22 step 2: start the upgraded app on a copy of that data, compare
+//   --tests <file>    use another version of the domain tests
 //   --app-dir <dir>   run against another generation of the same stack (the drift check, M0-05.V3)
 //
 // Results are printed and written to results/<stack>-<label>.json.
@@ -13,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { tests, seed, snapshot } from './domain/tests.mjs';
+
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => {
@@ -21,6 +22,8 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) =>
   return acc;
 }, []));
 
+// --tests <file>: another version of the domain tests (the drift check runs v1 tests against a v1 generation).
+const { tests, seed, snapshot } = await import(args.tests ? resolve(String(args.tests)) : './domain/tests.mjs');
 const stack = args.stack;
 if (!stack) { console.error('--stack is required'); process.exit(2); }
 const { create } = await import(resolve(here, '../adapters', `${stack}.mjs`));

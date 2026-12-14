@@ -1,0 +1,9 @@
+@if (Errors is not null && Errors.TryGetValue(Key, out var message))
+{
+    <div class="error" role="alert">@message</div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Key { get; set; } = "";
+    [Parameter] public Dictionary<string, string>? Errors { get; set; }
+}

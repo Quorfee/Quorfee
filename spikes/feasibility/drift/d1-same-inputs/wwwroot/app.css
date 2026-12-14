@@ -1,0 +1,58 @@
+:root { --ink: #1d2433; --muted: #667085; --line: #d0d5dd; --accent: #2557a7; --bad: #b42318; --warn: #93370d; --ok: #067647; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #f8f9fb; }
+h1:focus { outline: none; }
+h1 { font-size: 1.5rem; margin: 0 0 1rem; }
+h2 { font-size: 1.15rem; margin: 1.5rem 0 .5rem; }
+a { color: var(--accent); }
+header.top { display: flex; gap: 2rem; align-items: center; padding: .75rem 1.5rem; background: #fff; border-bottom: 1px solid var(--line); }
+header.top .brand { font-weight: 600; }
+header.top nav { display: flex; gap: 1rem; }
+header.top nav a { text-decoration: none; padding: .25rem .5rem; border-radius: 4px; }
+header.top nav a.active { background: #e8eefb; font-weight: 600; }
+header.top .who { margin-left: auto; color: var(--muted); }
+main { max-width: 960px; margin: 1.5rem auto; padding: 0 1.5rem; }
+.title-row { display: flex; justify-content: space-between; align-items: center; }
+.filters { display: flex; gap: 1rem; margin: 0 0 1rem; }
+.filters label { display: flex; flex-direction: column; font-size: .9rem; color: var(--muted); gap: .25rem; }
+input, textarea, select { font: inherit; padding: .4rem .5rem; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+textarea { resize: vertical; }
+form.edit { display: flex; flex-direction: column; gap: .3rem; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 1rem; }
+form.edit label { font-weight: 600; margin-top: .5rem; }
+form.edit label.check { font-weight: normal; margin: 0; }
+form.edit .row { display: flex; gap: 1rem; }
+form.edit .row > div { display: flex; flex-direction: column; gap: .3rem; flex: 1; }
+fieldset { border: 1px solid var(--line); border-radius: 4px; margin-top: .5rem; display: flex; flex-direction: column; gap: .25rem; }
+.readonly { padding: .4rem 0; font-family: ui-monospace, monospace; }
+.buttons { display: flex; gap: .5rem; margin-top: .75rem; align-items: center; flex-wrap: wrap; }
+button, a.button { font: inherit; padding: .4rem .9rem; border-radius: 4px; border: 1px solid var(--line); background: #fff; cursor: pointer; text-decoration: none; color: var(--ink); }
+button.primary, a.button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.danger { border-color: var(--bad); color: var(--bad); }
+button.link { border: none; background: none; color: var(--accent); padding: 0 .25rem; text-decoration: underline; }
+.confirm { display: inline-flex; gap: .5rem; align-items: center; }
+.error { color: var(--bad); font-size: .9rem; }
+.notice { padding: .6rem .8rem; border-radius: 4px; margin-bottom: 1rem; border: 1px solid; }
+.notice.ok { color: var(--ok); background: #ecfdf3; }
+.notice.warn { color: var(--warn); background: #fffaeb; }
+.notice.error { color: var(--bad); background: #fef3f2; }
+.current { background: #fffaeb; border: 1px solid #fedf89; border-radius: 6px; padding: .5rem 1rem 1rem; margin-bottom: 1rem; }
+.current h2 { margin-top: .5rem; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; }
+dt { font-weight: 600; }
+dd { margin: 0; }
+.pre { white-space: pre-wrap; }
+.muted { color: var(--muted); }
+table.list { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); }
+table.list th, table.list td { text-align: left; padding: .5rem .75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover { background: #f2f5fc; }
+ol.comments, ol.changes { list-style: none; padding: 0; margin: 0 0 1rem; display: flex; flex-direction: column; gap: .5rem; }
+ol.comments li, ol.changes li { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: .6rem .8rem; }
+.meta { color: var(--muted); font-size: .9rem; margin-bottom: .25rem; }
+table.diff { border-collapse: collapse; width: 100%; font-size: .95rem; }
+table.diff th, table.diff td { text-align: left; padding: .25rem .5rem; border-top: 1px solid #eaecf0; vertical-align: top; }
+.name-gate form { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+#blazor-error-ui { background: lightyellow; bottom: 0; box-shadow: 0 -1px 2px rgba(0,0,0,.2); display: none; left: 0; padding: .6rem 1.25rem .7rem; position: fixed; width: 100%; z-index: 1000; }
+#blazor-error-ui .dismiss { cursor: pointer; position: absolute; right: .75rem; top: .5rem; }
+.blazor-error-boundary { background: #b32121; padding: 1rem; color: white; }
+.blazor-error-boundary::after { content: "An error has occurred." }

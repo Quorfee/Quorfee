@@ -1,0 +1,253 @@
+@page "/requirements/new"
+@page "/requirements/{Ref}"
+@inject WorkbookService S
+@inject CurrentPerson Person
+@inject NavigationManager Nav
+
+<p><a href="requirements">← Requirements</a></p>
+
+@if (notFound is not null)
+{
+    <h1>Requirement</h1>
+    <p class="error">@notFound</p>
+}
+else if (processes is null) { <p>Loading…</p> }
+else
+{
+    <h1>@(IsNew ? "New requirement" : $"{reference}: {savedTitle}")</h1>
+
+    @if (topNote is not null) { <div class="notice error-box">@topNote</div> }
+    @if (stale is not null)
+    {
+        <div class="notice warning-box">
+            <p>@stale</p>
+            @if (yours.Count > 0)
+            {
+                <p>What you had entered:</p>
+                <dl class="yours">
+                    @foreach (var (k, v) in yours) { <dt>@k</dt><dd>@Show.OrNone(v)</dd> }
+                </dl>
+            }
+        </div>
+    }
+    @if (saved) { <div class="notice ok-box">Saved.</div> }
+
+    <form class="details" @onsubmit="Save">
+        <div class="field">
+            <label>Reference</label>
+            <div class="readonly">@(IsNew ? "Given when the requirement is first saved" : reference)</div>
+        </div>
+        <div class="field">
+            <label for="title">Title</label>
+            <input id="title" @bind="title" @bind:event="oninput" />
+            <div class="hint">Required. At most 100 characters.</div>
+            <Err Errors="errors" Field="title" />
+        </div>
+        <div class="field">
+            <label for="statement">Statement</label>
+            <textarea id="statement" rows="6" @bind="statement" @bind:event="oninput"></textarea>
+            <div class="hint">Required. At most 4000 characters.</div>
+            <Err Errors="errors" Field="statement" />
+        </div>
+        <div class="field">
+            <label for="rationale">Rationale</label>
+            <textarea id="rationale" rows="3" @bind="rationale" @bind:event="oninput"></textarea>
+            <div class="hint">Optional: why the business needs it. At most 1000 characters.</div>
+            <Err Errors="errors" Field="rationale" />
+        </div>
+        <div class="field">
+            <label for="priority">Priority</label>
+            <select id="priority" @bind="priority">
+                @foreach (var p in Priorities.Display) { <option value="@p">@p</option> }
+            </select>
+            <Err Errors="errors" Field="priority" />
+        </div>
+        <div class="field">
+            <label for="status">Status</label>
+            @if (IsNew)
+            {
+                <div class="readonly">Draft</div>
+                <div class="hint">A new requirement is Draft. Its status can be changed once it has been created.</div>
+            }
+            else
+            {
+                <select id="status" @bind="status">
+                    @foreach (var s in Statuses.All) { <option value="@s">@s</option> }
+                </select>
+            }
+            <Err Errors="errors" Field="status" />
+        </div>
+        <div class="field">
+            <label for="process">Process</label>
+            <select id="process" @bind="processId">
+                <option value="">(none)</option>
+                @foreach (var p in processes) { <option value="@p.Id">@p.Name</option> }
+            </select>
+            <Err Errors="errors" Field="processId" />
+        </div>
+        <Err Errors="errors" Field="version" />
+        <div class="buttons">
+            <button type="submit" class="primary" disabled="@busy">Save</button>
+            <button type="button" @onclick='() => Nav.NavigateTo("requirements")'>Cancel</button>
+        </div>
+    </form>
+
+    @if (!IsNew)
+    {
+        <section class="discussion">
+            <h2>Discussion</h2>
+            @if (comments is null || comments.Count == 0) { <p class="empty">No comments yet.</p> }
+            else
+            {
+                <ol class="comments">
+                    @foreach (var c in comments)
+                    {
+                        <li><div class="meta"><strong>@c.Author</strong> · @Show.Time(c.WrittenAt)</div><div class="text">@c.Text</div></li>
+                    }
+                </ol>
+            }
+            <form @onsubmit="AddComment">
+                <label for="comment">Add a comment</label>
+                <textarea id="comment" rows="3" @bind="commentText" @bind:event="oninput"></textarea>
+                <div class="hint">Required. At most 2000 characters. Comments can't be changed or removed once added.</div>
+                <Err Errors="commentErrors" Field="text" />
+                @if (commentNote is not null) { <div class="error">@commentNote</div> }
+                <div class="buttons"><button type="submit">Add comment</button></div>
+            </form>
+        </section>
+
+        <section class="history">
+            <h2>Change history</h2>
+            @if (history is null || history.Count == 0) { <p class="empty">No changes recorded.</p> }
+            else
+            {
+                @foreach (var h in history)
+                {
+                    <div class="change">
+                        <div class="meta"><strong>@h.ChangedBy</strong> · @Show.Time(h.ChangedAt)</div>
+                        @if (h.Created) { <p>Created the requirement.</p> }
+                        else
+                        {
+                            <table class="diff">
+                                <thead><tr><th>Detail</th><th>Before</th><th>After</th></tr></thead>
+                                <tbody>
+                                    @foreach (var d in h.Changes)
+                                    {
+                                        <tr><td>@d.Detail</td><td class="text">@Show.OrNone(d.Before)</td><td class="text">@Show.OrNone(d.After)</td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                        }
+                    </div>
+                }
+            }
+        </section>
+    }
+}
+
+@code {
+    [Parameter] public string? Ref { get; set; }
+    private bool IsNew => Ref is null;
+
+    private List<ProcessView>? processes;
+    private string? notFound, topNote, stale, commentNote;
+    private bool saved, busy;
+    private Dictionary<string, string> errors = new(), commentErrors = new();
+    private List<(string, string?)> yours = new();
+
+    private int number, version;
+    private string? reference, savedTitle;
+    private string? title, statement, rationale, priority = "Should", status = "Draft", processId = "";
+
+    private List<CommentView>? comments;
+    private List<ChangeView>? history;
+    private string? commentText;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        notFound = topNote = stale = commentNote = null;
+        saved = false;
+        errors = new(); commentErrors = new(); yours = new();
+        processes = await S.ListProcessesAsync();
+        if (IsNew)
+        {
+            title = statement = rationale = null; priority = "Should"; status = "Draft"; processId = "";
+            return;
+        }
+        if (References.Parse(Ref) is not int n || await S.GetRequirementAsync(n) is not { } r)
+        {
+            notFound = $"There is no requirement {Ref}.";
+            return;
+        }
+        Fill(r);
+        await LoadDiscussion();
+    }
+
+    private void Fill(RequirementView r)
+    {
+        number = r.Number; reference = r.Reference; version = r.Version; savedTitle = r.Title;
+        title = r.Title; statement = r.Statement; rationale = r.Rationale;
+        priority = r.Priority; status = r.Status; processId = r.ProcessId?.ToString() ?? "";
+    }
+
+    private async Task LoadDiscussion()
+    {
+        comments = await S.ListCommentsAsync(number);
+        history = await S.ListHistoryAsync(number);
+    }
+
+    private int? ChosenProcess => int.TryParse(processId, out var id) ? id : null;
+
+    private async Task Save()
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            topNote = stale = null; saved = false; errors = new();
+            var input = new RequirementInput(title, statement, rationale, priority, IsNew ? null : status, ChosenProcess, IsNew ? null : version);
+            var o = IsNew ? await S.CreateRequirementAsync(input, Person.Name!) : await S.UpdateRequirementAsync(number, input, Person.Name!);
+            switch (o.Kind)
+            {
+                case OutcomeKind.Ok when IsNew:
+                    Nav.NavigateTo($"requirements/{o.Value!.Reference}");
+                    break;
+                case OutcomeKind.Ok:
+                    Fill(o.Value!);
+                    yours = new();
+                    saved = true;
+                    processes = await S.ListProcessesAsync();
+                    await LoadDiscussion();
+                    break;
+                case OutcomeKind.Invalid:
+                    errors = o.Errors;
+                    topNote = "Nothing was saved. Please correct the details marked below.";
+                    break;
+                case OutcomeKind.Stale:
+                    yours = new()
+                    {
+                        ("Title", title), ("Statement", statement), ("Rationale", rationale), ("Priority", priority), ("Status", status),
+                        ("Process", processes!.FirstOrDefault(p => p.Id == ChosenProcess)?.Name),
+                    };
+                    stale = o.Message;
+                    processes = await S.ListProcessesAsync();
+                    Fill(o.Current!);
+                    await LoadDiscussion();
+                    break;
+                default:
+                    topNote = "Nothing was saved. " + o.Message;
+                    break;
+            }
+        }
+        finally { busy = false; }
+    }
+
+    private async Task AddComment()
+    {
+        commentErrors = new(); commentNote = null;
+        var o = await S.AddCommentAsync(number, new CommentInput(commentText), Person.Name!);
+        if (o.IsOk) { commentText = null; comments = await S.ListCommentsAsync(number); }
+        else if (o.Kind == OutcomeKind.Invalid) commentErrors = o.Errors;
+        else commentNote = o.Message;
+    }
+}

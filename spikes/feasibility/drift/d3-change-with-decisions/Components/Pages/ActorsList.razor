@@ -1,0 +1,29 @@
+@page "/actors"
+@inject WorkbookService S
+@inject NavigationManager Nav
+
+<h1>Actors</h1>
+<div class="toolbar"><button class="primary" @onclick='() => Nav.NavigateTo("actors/new")'>Add actor</button></div>
+
+@if (rows is null) { <p>Loading…</p> }
+else if (rows.Count == 0) { <p class="empty">There are no actors yet.</p> }
+else
+{
+    <table class="list">
+        <thead><tr><th>Name</th><th>Processes involving it</th></tr></thead>
+        <tbody>
+            @foreach (var a in rows)
+            {
+                <tr class="clickable" @onclick='() => Nav.NavigateTo($"actors/{a.Id}")'>
+                    <td><a href="actors/@a.Id">@a.Name</a></td>
+                    <td>@a.ProcessCount</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<ActorView>? rows;
+    protected override async Task OnInitializedAsync() => rows = await S.ListActorsAsync();
+}

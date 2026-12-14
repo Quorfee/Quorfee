@@ -1,0 +1,88 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
+@inject CurrentPerson Person
+@inject ProtectedLocalStorage Store
+
+<header class="topbar">
+    <span class="appname">Business Analysis Workbook</span>
+    @if (Person.Name is not null && !changing)
+    {
+        <nav>
+            <NavLink href="requirements" Match="NavLinkMatch.Prefix">Requirements</NavLink>
+            <NavLink href="processes" Match="NavLinkMatch.Prefix">Processes</NavLink>
+            <NavLink href="actors" Match="NavLinkMatch.Prefix">Actors</NavLink>
+        </nav>
+        <span class="who">You are <em>@Person.Name</em> <button class="small" @onclick="StartChange">Change name</button></span>
+    }
+</header>
+
+<main>
+    @if (!loaded)
+    {
+        <p>Loading…</p>
+    }
+    else if (Person.Name is null || changing)
+    {
+        <section class="nameprompt">
+            <h1>Your name</h1>
+            <p>Your name is shown as the author of your comments and changes.</p>
+            <form @onsubmit="SaveName">
+                <label for="person-name">Your name</label>
+                <input id="person-name" @bind="nameInput" @bind:event="oninput" maxlength="200" autofocus />
+                <div class="hint">Required, on one line, at most 80 characters.</div>
+                @if (nameError is not null) { <div class="error">@nameError</div> }
+                <div class="buttons">
+                    <button type="submit" class="primary">Continue</button>
+                    @if (changing) { <button type="button" @onclick="() => changing = false">Cancel</button> }
+                </div>
+            </form>
+        </section>
+    }
+    else
+    {
+        @Body
+    }
+</main>
+
+@code {
+    private const string Key = "qf_name";
+    private bool loaded;
+    private bool changing;
+    private string? nameInput;
+    private string? nameError;
+
+    protected override void OnInitialized() => Person.Changed += Refresh;
+    public void Dispose() => Person.Changed -= Refresh;
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            var stored = await Store.GetAsync<string>(Key);
+            if (stored.Success) Person.Set(Text.CheckPersonName(stored.Value, out _));
+        }
+        catch { /* unreadable storage: ask again */ }
+        loaded = true;
+        StateHasChanged();
+    }
+
+    private void StartChange()
+    {
+        nameInput = Person.Name;
+        nameError = null;
+        changing = true;
+    }
+
+    private async Task SaveName()
+    {
+        var name = Text.CheckPersonName(nameInput, out var error);
+        if (name is null) { nameError = error; return; }
+        await Store.SetAsync(Key, name);
+        changing = false;
+        nameError = null;
+        Person.Set(name);
+    }
+}

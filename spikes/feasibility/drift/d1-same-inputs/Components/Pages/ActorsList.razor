@@ -1,0 +1,40 @@
+@page "/actors"
+@inject Workbook Wb
+@inject NavigationManager Nav
+
+<PageTitle>Actors</PageTitle>
+
+<div class="title-row">
+    <h1>Actors</h1>
+    <a class="button primary" href="actors/new">New actor</a>
+</div>
+
+@if (rows == null)
+{
+    <p class="muted">Loading…</p>
+}
+else if (rows.Count == 0)
+{
+    <p class="muted">There are no actors yet.</p>
+}
+else
+{
+    <table class="list">
+        <thead><tr><th>Name</th><th>Processes involving them</th></tr></thead>
+        <tbody>
+            @foreach (var a in rows)
+            {
+                <tr class="clickable" @onclick="() => Nav.NavigateTo(Href(a))">
+                    <td><a href="@Href(a)">@a.Name</a></td>
+                    <td>@a.ProcessCount</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<ActorView>? rows;
+    protected override async Task OnInitializedAsync() => rows = await Wb.ListActorsAsync();
+    private static string Href(ActorView a) => $"actors/{a.Id}";
+}

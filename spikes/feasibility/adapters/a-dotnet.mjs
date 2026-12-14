@@ -23,6 +23,7 @@ export function create({ dataDir, appDir = defaultAppDir }) {
   const app = {
     async start() {
       build(appDir);
+      sessions.clear();
       proc = startApp({ command: 'dotnet', args: ['run', '--no-build'], cwd: appDir, dataDir, url: `${base}/api/actors`, log: `${dataDir}.log` });
       await proc.ready;
     },
@@ -33,10 +34,28 @@ export function create({ dataDir, appDir = defaultAppDir }) {
   return app;
 }
 
+// How the person's name reaches the app differs between generations of app A (drift
+// check, M0-05.V3): the original and D3 read `X-User-Name`, D1 `X-Person-Name`, and D2
+// needs a session id from `POST /api/session`. All three are sent; each app ignores the rest.
+const sessions = new Map();
+async function sessionId(name) {
+  if (!sessions.has(name)) {
+    let id = '';
+    try {
+      const r = await fetch(`${base}/api/session`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-user-name': encodeURIComponent(name) }, body: JSON.stringify({ name }) });
+      id = (await r.json().catch(() => null))?.sessionId ?? '';
+    } catch { /* not offered */ }
+    sessions.set(name, id);
+  }
+  return sessions.get(name);
+}
+
 async function call(name, method, path, body) {
+  const headers = { 'content-type': 'application/json', 'x-user-name': encodeURIComponent(name), 'x-person-name': encodeURIComponent(name) };
+  if (method !== 'GET') { const id = await sessionId(name); if (id) headers['x-session-id'] = id; }
   const r = await fetch(base + path, {
     method,
-    headers: { 'content-type': 'application/json', 'x-user-name': encodeURIComponent(name) },
+    headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await r.text();
@@ -47,13 +66,14 @@ async function call(name, method, path, body) {
 
 function result({ status, json }, map = (x) => x) {
   if (status < 300) return { ok: true, value: map(json) };
-  const kind = json?.error === 'invalid' ? 'invalid'
-    : json?.error === 'inUse' ? 'in-use'
-    : json?.error === 'stale' ? 'conflict'
+  const code = json?.error ?? json?.code; // `code` in D1 and D2
+  const kind = code === 'invalid' ? 'invalid'
+    : ['inUse', 'blocked', 'in-use', 'in_use'].includes(code) ? 'in-use' // all but the first: later generations (drift check)
+    : ['stale', 'conflict', 'changed_by_someone_else'].includes(code) ? 'conflict'
     : status === 404 ? 'not-found'
     : status === 405 ? 'not-allowed'
     : `other (${status} ${json?.error})`;
-  const fields = json?.errors ? Object.entries(json.errors).map(([k, v]) => `${k}: ${v}`) : [];
+  const fields = json?.errors ? Object.entries(json.errors).map(([k, v]) => `${k}: ${[].concat(v).join(' ')}`) : [];
   return { ok: false, kind, message: [json?.message, ...fields].filter(Boolean).join(' | '), current: json?.current ? toRequirement(json.current) : undefined };
 }
 
@@ -117,7 +137,7 @@ function person(name) {
     addComment: async (ref, text) => result(await call(name, 'POST', `/api/requirements/${ref}/comments`, { text })),
     discussion: async (ref) => (await commentsRaw(ref)).map((c) => ({ author: c.author, text: c.text, writtenAt: c.writtenAt })),
     history: async (ref) => (await get(`/api/requirements/${ref}/history`)).map((h) => ({
-      by: h.changedBy, at: h.changedAt, created: !!h.created, changes: (h.changes ?? []).map(({ detail, before, after }) => ({ detail: detail.toLowerCase(), before, after })),
+      by: h.changedBy, at: h.changedAt, created: !!h.created || h.kind === 'Created', changes: (h.changes ?? []).map(({ detail, before, after }) => ({ detail: detail.toLowerCase(), before, after })),
     })),
 
     // "No way to do it": refused, or the request has no effect.

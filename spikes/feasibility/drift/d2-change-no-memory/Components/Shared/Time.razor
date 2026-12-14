@@ -1,0 +1,5 @@
+<time datetime="@Value.ToString("o")">@Value.ToString("yyyy-MM-dd HH:mm") UTC</time>
+
+@code {
+    [Parameter] public DateTime Value { get; set; }
+}

@@ -1,0 +1,253 @@
+@page "/requirements/new"
+@page "/requirements/{Number:int}"
+@inject WorkbookService Service
+@inject UserState User
+@inject NavigationManager Nav
+
+<PageTitle>@(existing is null ? "New requirement" : existing.Reference)</PageTitle>
+
+<p><a href="requirements">← All requirements</a></p>
+
+@if (notFound)
+{
+    <Banner Message="@($"There is no requirement REQ-{Number}.")" />
+}
+else if (loading)
+{
+    <p>Loading…</p>
+}
+else
+{
+    <h1>@(existing is null ? "New requirement" : $"{existing.Reference}: {existing.Title}")</h1>
+
+    <Banner Message="@message" Kind="@messageKind" />
+
+    @if (conflict is not null)
+    {
+        <section class="card conflict">
+            <h2>How it is now</h2>
+            <p>Saved by someone else. Your typing is still in the form below.</p>
+            <dl>
+                <dt>Title</dt><dd>@conflict.Title</dd>
+                <dt>Statement</dt><dd class="pre">@conflict.Statement</dd>
+                <dt>Rationale</dt><dd class="pre">@conflict.Rationale</dd>
+                <dt>Priority</dt><dd>@conflict.Priority</dd>
+                <dt>Status</dt><dd>@conflict.Status</dd>
+                <dt>Process</dt><dd>@conflict.ProcessName</dd>
+            </dl>
+            <button class="primary" @onclick="StartAgain">Start again from how it is now</button>
+        </section>
+    }
+
+    <form class="card form" @onsubmit="Save">
+        @if (existing is not null)
+        {
+            <div class="field"><span class="label">Reference</span><span class="value">@existing.Reference</span></div>
+        }
+        <div class="field">
+            <label for="title">Title</label>
+            <input id="title" @bind="title" />
+            <FieldError Key="title" Errors="errors" />
+        </div>
+        <div class="field">
+            <label for="statement">Statement</label>
+            <textarea id="statement" rows="5" @bind="statement"></textarea>
+            <FieldError Key="statement" Errors="errors" />
+        </div>
+        <div class="field">
+            <label for="rationale">Rationale <span class="hint">(optional)</span></label>
+            <textarea id="rationale" rows="3" @bind="rationale"></textarea>
+            <FieldError Key="rationale" Errors="errors" />
+        </div>
+        <div class="field">
+            <label for="priority">Priority</label>
+            <select id="priority" @bind="priority">
+                @foreach (var p in Labels.Priorities) { <option value="@p">@p</option> }
+            </select>
+            <FieldError Key="priority" Errors="errors" />
+        </div>
+        <div class="field">
+            <label for="status">Status</label>
+            @if (existing is null)
+            {
+                <span class="value" id="status">Draft <span class="hint">(every new requirement starts as Draft)</span></span>
+            }
+            else
+            {
+                <select id="status" @bind="status">
+                    @foreach (var s in Labels.Statuses) { <option value="@s">@s</option> }
+                </select>
+            }
+            <FieldError Key="status" Errors="errors" />
+        </div>
+        <div class="field">
+            <label for="process">Process <span class="hint">(optional)</span></label>
+            <select id="process" @bind="processId">
+                <option value="">(none)</option>
+                @foreach (var p in processes) { <option value="@p.Id">@p.Name</option> }
+            </select>
+            <FieldError Key="processId" Errors="errors" />
+        </div>
+        <FieldError Key="version" Errors="errors" />
+        <div class="actions">
+            <button type="submit" class="primary" disabled="@saving">Save</button>
+            <button type="button" @onclick="Cancel">Cancel</button>
+        </div>
+    </form>
+
+    @if (existing is not null)
+    {
+        <section class="card">
+            <h2>Discussion</h2>
+            @if (existing.Comments.Count == 0) { <p class="empty">No comments yet.</p> }
+            <ol class="comments">
+                @foreach (var c in existing.Comments)
+                {
+                    <li><div class="meta"><strong>@c.Author</strong> · <Time Value="c.WrittenAt" /></div><div class="pre">@c.Text</div></li>
+                }
+            </ol>
+            <form @onsubmit="AddComment">
+                <label for="comment">Add a comment</label>
+                <textarea id="comment" rows="3" @bind="commentText"></textarea>
+                <FieldError Key="text" Errors="commentErrors" />
+                <div class="actions"><button type="submit" class="primary">Add comment</button></div>
+            </form>
+        </section>
+
+        <section class="card">
+            <h2>Change history</h2>
+            <ol class="history">
+                @foreach (var h in existing.History)
+                {
+                    <li>
+                        <div class="meta"><strong>@h.ChangedBy</strong> · <Time Value="h.ChangedAt" /></div>
+                        @if (h.Created) { <div>Created the requirement.</div> }
+                        else
+                        {
+                            <table class="changes">
+                                <thead><tr><th>Detail</th><th>Before</th><th>After</th></tr></thead>
+                                <tbody>
+                                    @foreach (var d in h.Changes)
+                                    {
+                                        <tr><td>@d.Detail</td><td class="pre">@Show(d.Before)</td><td class="pre">@Show(d.After)</td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                        }
+                    </li>
+                }
+            </ol>
+        </section>
+    }
+}
+
+@code {
+    [Parameter] public int? Number { get; set; }
+
+    private RequirementView? existing;
+    private RequirementView? conflict;
+    private List<ProcessView> processes = [];
+    private bool loading = true, notFound, saving;
+    private string? title, statement, rationale, commentText, message;
+    private string messageKind = "error";
+    private string priority = "Should", status = "Draft", processId = "";
+    private Dictionary<string, string> errors = new(), commentErrors = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loading = true;
+        notFound = false;
+        conflict = null;
+        message = null;
+        errors = new();
+        commentErrors = new();
+        processes = await Service.ListProcessesAsync();
+        existing = null;
+        if (Number is int n)
+        {
+            existing = await Service.GetRequirementAsync(n);
+            if (existing is null) notFound = true;
+        }
+        FillForm(existing);
+        loading = false;
+    }
+
+    private void FillForm(RequirementView? r)
+    {
+        title = r?.Title;
+        statement = r?.Statement;
+        rationale = r?.Rationale;
+        priority = r?.Priority ?? "Should";
+        status = r?.Status ?? "Draft";
+        processId = r?.ProcessId?.ToString() ?? "";
+    }
+
+    private RequirementInput Input() => new(title, statement, rationale, priority,
+        existing is null ? null : status,
+        int.TryParse(processId, out var p) ? p : null,
+        existing?.Version);
+
+    private async Task Save()
+    {
+        saving = true;
+        try
+        {
+            var result = existing is null
+                ? await Service.CreateRequirementAsync(Input(), User.Name ?? "")
+                : await Service.UpdateRequirementAsync(existing.Number, Input(), User.Name ?? "");
+            errors = result.Errors;
+            switch (result.Outcome)
+            {
+                case Outcome.Ok:
+                    var wasNew = existing is null;
+                    var unchanged = !wasNew && result.Value!.Version == existing!.Version;
+                    existing = result.Value;
+                    conflict = null;
+                    FillForm(existing);
+                    messageKind = "ok";
+                    message = wasNew ? $"Created {existing!.Reference}." : unchanged ? "Nothing had changed, so there was nothing to save." : "Saved.";
+                    if (wasNew) Nav.NavigateTo($"requirements/{existing!.Number}", replace: true);
+                    break;
+                case Outcome.Stale:
+                    conflict = (RequirementView)result.Current!;
+                    messageKind = "error";
+                    message = result.Message;
+                    break;
+                default:
+                    messageKind = "error";
+                    message = result.Outcome == Outcome.Invalid ? "Nothing was saved. Please correct the details marked below." : result.Message;
+                    break;
+            }
+            if (existing is not null) processes = await Service.ListProcessesAsync();
+        }
+        finally { saving = false; }
+    }
+
+    private void StartAgain()
+    {
+        existing = conflict;
+        conflict = null;
+        message = null;
+        errors = new();
+        FillForm(existing);
+    }
+
+    // Cancel discards the typing and goes back to the list; nothing is saved.
+    private void Cancel() => Nav.NavigateTo("requirements");
+
+    private async Task AddComment()
+    {
+        var result = await Service.AddCommentAsync(existing!.Number, new CommentInput(commentText), User.Name ?? "");
+        commentErrors = result.Errors;
+        if (result.Ok)
+        {
+            commentText = null;
+            var fresh = await Service.GetRequirementAsync(existing.Number);
+            // Refresh only the discussion and history, so unsaved typing in the form above is kept.
+            if (fresh is not null) existing = existing with { Comments = fresh.Comments, History = fresh.History };
+        }
+        else if (result.Outcome != Outcome.Invalid) { messageKind = "error"; message = result.Message; }
+    }
+
+    private static string Show(string? v) => string.IsNullOrEmpty(v) ? "(blank)" : v;
+}
