@@ -272,6 +272,10 @@ class GitHub:
         self.writes = 0
 
     def _send(self, method: str, url: str, body: dict | None) -> tuple[int, object, dict[str, str]]:
+        # Only ever call GitHub's API: a pagination link from a response must not
+        # send the token anywhere else, or open a non-HTTPS URL.
+        if not url.startswith(f"{API}/"):
+            raise ValueError(f"Refusing to call a URL outside {API}: {url}")
         req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body is not None else None)
         req.add_header("Accept", "application/vnd.github+json")
         req.add_header("X-GitHub-Api-Version", "2022-11-28")
@@ -280,7 +284,8 @@ class GitHub:
             req.add_header("Content-Type", "application/json")
         if self.token:
             req.add_header("Authorization", f"Bearer {self.token}")
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        # The URL is checked above.
+        with urllib.request.urlopen(req, timeout=60) as resp:  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected
             data = resp.read()
             # Header names differ in case between GitHub and proxies: compare lower-cased.
             return resp.status, json.loads(data) if data else None, {k.lower(): v for k, v in resp.headers.items()}

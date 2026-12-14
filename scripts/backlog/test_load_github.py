@@ -384,5 +384,16 @@ class LoaderTest(unittest.TestCase):
         self.assertIn("Plan:", out.getvalue())
 
 
+
+class OnlyGitHubsApiTest(unittest.TestCase):
+    def test_refuses_a_url_outside_the_api(self) -> None:
+        gh = lg.GitHub("owner/repo", "test-token", lg.WriteBudget([], 0, 80, 500))
+        with mock.patch.object(lg.urllib.request, "urlopen") as urlopen:
+            for url in ("https://example.com/repos/x", "file:///etc/passwd", "https://api.github.com.evil/x"):
+                with self.assertRaises(ValueError):
+                    gh._send("GET", url, None)
+            urlopen.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

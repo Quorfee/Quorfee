@@ -68,9 +68,22 @@ ALLOWED_IN_CORE = {"host"}
 # adapter's own folder (an adapter may be written in .NET), and in the
 # support areas (ADR 0001 rule 3, ADR 0008).
 DOTNET_SUFFIXES = {
-    ".csproj", ".fsproj", ".vbproj", ".sln", ".slnx", ".slnf",
-    ".cs", ".fs", ".fsx", ".vb", ".razor", ".cshtml",
-    ".props", ".targets", ".nupkg", ".nuspec",
+    ".csproj",
+    ".fsproj",
+    ".vbproj",
+    ".sln",
+    ".slnx",
+    ".slnf",
+    ".cs",
+    ".fs",
+    ".fsx",
+    ".vb",
+    ".razor",
+    ".cshtml",
+    ".props",
+    ".targets",
+    ".nupkg",
+    ".nuspec",
 }
 DOTNET_NAMES = {"global.json", "nuget.config", "packages.lock.json"}
 
@@ -81,9 +94,7 @@ _AREA_ALT = "|".join(sorted(ALL_AREAS, key=len, reverse=True))
 # A path naming an area: optional ./ or ../ steps, then the area name and a
 # separator. It must start a token, so `src/core/x` is not a reference to
 # the root `core/`.
-_PATH_REF = re.compile(
-    r"(?<![\w.\-/\\])((?:\.\.?[/\\])*)(" + _AREA_ALT + r")[/\\]([\w.\-/\\]*)"
-)
+_PATH_REF = re.compile(r"(?<![\w.\-/\\])((?:\.\.?[/\\])*)(" + _AREA_ALT + r")[/\\]([\w.\-/\\]*)")
 
 # Any relative path that climbs out of its folder, used inside adapters to
 # catch `../other-adapter/...`, which names no area.
@@ -131,9 +142,7 @@ def _is_area_readme(rel: PurePosixPath) -> bool:
 
 def _files(root: Path):
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(
-            d for d in dirnames if not d.startswith(".") and d not in SKIP_DIRS
-        )
+        dirnames[:] = sorted(d for d in dirnames if not d.startswith(".") and d not in SKIP_DIRS)
         for name in sorted(filenames):
             yield Path(dirpath) / name
 
@@ -154,16 +163,11 @@ def _ids(root: Path) -> tuple[set[str], set[str], set[str]]:
     if base.is_dir():
         for cap in base.iterdir():
             if cap.is_dir() and not cap.name.startswith("."):
-                adapters |= {
-                    a.name for a in cap.iterdir()
-                    if a.is_dir() and not a.name.startswith(".")
-                }
+                adapters |= {a.name for a in cap.iterdir() if a.is_dir() and not a.name.startswith(".")}
     roles: set[str] = set()
     base = root / "roles"
     if base.is_dir():
-        roles = {
-            p.stem for p in base.rglob("*.md") if p.name.lower() != "readme.md"
-        }
+        roles = {p.stem for p in base.rglob("*.md") if p.name.lower() != "readme.md"}
     terms: set[str] = set()
     base = root / "samples"
     if base.is_dir():
@@ -176,9 +180,7 @@ def _ids(root: Path) -> tuple[set[str], set[str], set[str]]:
 
 
 def _word(term: str) -> re.Pattern[str]:
-    return re.compile(
-        r"(?<![\w-])" + re.escape(term) + r"(?![\w-])", re.IGNORECASE
-    )
+    return re.compile(r"(?<![\w-])" + re.escape(term) + r"(?![\w-])", re.IGNORECASE)
 
 
 def _target(root: Path, rel: PurePosixPath, prefix: str, area: str, rest: str):
@@ -227,34 +229,56 @@ def _check_refs(root, rel, area, text, adapter_ids, role_ids, terms):
             elif area == "adapters" and t_area == "adapters":
                 other = PurePosixPath(*target.parts[:3]) if len(target.parts) >= 3 else None
                 if other is not None and own_adapter is not None and other != own_adapter:
-                    breaches.append(Breach(
-                        str(rel), n,
-                        f"references `{ref}`; an adapter depends only on itself "
-                        f"and `contracts/`, never on another adapter ({ADR})",
-                    ))
+                    breaches.append(
+                        Breach(
+                            str(rel),
+                            n,
+                            f"references `{ref}`; an adapter depends only on itself "
+                            f"and `contracts/`, never on another adapter ({ADR})",
+                        )
+                    )
     if area == "adapters" and own_adapter is not None:
         for n, line in enumerate(lines, 1):
             for m in _REL_PATH.finditer(line):
-                joined = os.path.normpath(os.path.join(
-                    str(rel.parent), m.group(1).replace("\\", "/"), m.group(2).replace("\\", "/")))
+                joined = os.path.normpath(
+                    os.path.join(str(rel.parent), m.group(1).replace("\\", "/"), m.group(2).replace("\\", "/"))
+                )
                 target = PurePosixPath(joined.replace(os.sep, "/"))
-                if (len(target.parts) >= 3 and target.parts[0] == "adapters"
-                        and PurePosixPath(*target.parts[:3]) != own_adapter
-                        and m.group(2).split("/")[0].split("\\")[0] not in ALL_AREAS):
-                    breaches.append(Breach(
-                        str(rel), n,
-                        f"references `{m.group(0)}`; an adapter depends only on itself "
-                        f"and `contracts/`, never on another adapter ({ADR})",
-                    ))
+                if (
+                    len(target.parts) >= 3
+                    and target.parts[0] == "adapters"
+                    and PurePosixPath(*target.parts[:3]) != own_adapter
+                    and m.group(2).split("/")[0].split("\\")[0] not in ALL_AREAS
+                ):
+                    breaches.append(
+                        Breach(
+                            str(rel),
+                            n,
+                            f"references `{m.group(0)}`; an adapter depends only on itself "
+                            f"and `contracts/`, never on another adapter ({ADR})",
+                        )
+                    )
     if area == "core":
         for aid in sorted(adapter_ids):
-            breaches += _find(rel, lines, aid, f"names adapter `{aid}`; the core finds adapters only through capability bindings, never by id ({ADR})")
+            breaches += _find(
+                rel,
+                lines,
+                aid,
+                f"names adapter `{aid}`; the core finds adapters only through capability bindings, never by id ({ADR})",
+            )
     if area in {"core", "workflows"}:
         for rid in sorted(role_ids):
-            breaches += _find(rel, lines, rid, f"names role `{rid}`; `{area}/` binds to responsibilities, never to role ids ({ADR})")
+            breaches += _find(
+                rel, lines, rid, f"names role `{rid}`; `{area}/` binds to responsibilities, never to role ids ({ADR})"
+            )
     if area in NO_SAMPLE_TERMS:
         for term in sorted(terms):
-            breaches += _find(rel, lines, term, f"uses sample-domain term `{term}`; samples are test data only and never reach `{area}/` ({ADR})")
+            breaches += _find(
+                rel,
+                lines,
+                term,
+                f"uses sample-domain term `{term}`; samples are test data only and never reach `{area}/` ({ADR})",
+            )
     return breaches
 
 
@@ -280,11 +304,14 @@ def check(root: Path) -> list[Breach]:
     for path in _files(root):
         rel = _rel(root, path)
         if _is_dotnet(rel) and not _dotnet_allowed(rel):
-            breaches.append(Breach(
-                str(rel), 0,
-                ".NET file outside `core/`; .NET stays in the core, or in an "
-                "adapter written in .NET (ADR 0001, rule 3; ADR 0008)",
-            ))
+            breaches.append(
+                Breach(
+                    str(rel),
+                    0,
+                    ".NET file outside `core/`; .NET stays in the core, or in an "
+                    "adapter written in .NET (ADR 0001, rule 3; ADR 0008)",
+                )
+            )
         area = _area(rel)
         if area is None or area in SUPPORT or _is_area_readme(rel):
             continue
@@ -298,7 +325,8 @@ def check(root: Path) -> list[Breach]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
-        "--root", type=Path,
+        "--root",
+        type=Path,
         default=Path(__file__).resolve().parents[2],
         help="repository root (default: this script's repository)",
     )
