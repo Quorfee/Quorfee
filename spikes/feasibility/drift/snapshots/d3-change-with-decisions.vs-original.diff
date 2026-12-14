@@ -1,0 +1,180 @@
+
+### (start)
+@@ -2,6 +2,7 @@
+ - main:
+-  - heading "Welcome" [level=1]
+-  - paragraph: Please give your name. It is shown as the author of your comments and changes.
++  - heading "Your name" [level=1]
++  - paragraph: Your name is shown as the author of your comments and changes.
+   - text: Your name
+   - textbox "Your name"
+-  - button "Start"
++  - text: Required, on one line, at most 80 characters.
++  - button "Continue"
+
+
+### /
+@@ -10,3 +10,3 @@
+   - text: You are
+-  - strong: Ana
++  - emphasis: Ana
+   - button "Change name"
+@@ -14,5 +14,4 @@
+   - heading "Requirements" [level=1]
+-  - button "New requirement"
+-  - text: Search title and statement
+-  - searchbox "Search title and statement"
++  - text: Search
++  - searchbox "Search"
+   - text: Status
+@@ -24,2 +23,3 @@
+     - option "Rejected"
++  - button "New requirement"
+   - table:
+@@ -36,3 +36,3 @@
+           - link "REQ-1":
+-            - /url: requirements/1
++            - /url: requirements/REQ-1
+         - cell "Claims over 500 need a second approver"
+
+
+### /requirements
+@@ -10,3 +10,3 @@
+   - text: You are
+-  - strong: Ana
++  - emphasis: Ana
+   - button "Change name"
+@@ -14,5 +14,4 @@
+   - heading "Requirements" [level=1]
+-  - button "New requirement"
+-  - text: Search title and statement
+-  - searchbox "Search title and statement"
++  - text: Search
++  - searchbox "Search"
+   - text: Status
+@@ -24,2 +23,3 @@
+     - option "Rejected"
++  - button "New requirement"
+   - table:
+@@ -36,3 +36,3 @@
+           - link "REQ-1":
+-            - /url: requirements/1
++            - /url: requirements/REQ-1
+         - cell "Claims over 500 need a second approver"
+
+
+### /processes
+@@ -10,3 +10,3 @@
+   - text: You are
+-  - strong: Ana
++  - emphasis: Ana
+   - button "Change name"
+
+
+### /actors
+@@ -10,3 +10,3 @@
+   - text: You are
+-  - strong: Ana
++  - emphasis: Ana
+   - button "Change name"
+
+
+### /requirements/1: only before
+
+### /processes/1
+@@ -10,3 +10,3 @@
+   - text: You are
+-  - strong: Ana
++  - emphasis: Ana
+   - button "Change name"
+@@ -16,6 +16,6 @@
+       - /url: processes
+-  - heading "Approve an expense claim" [level=1]
++  - 'heading "Process: Approve an expense claim" [level=1]'
+   - text: Name
+   - textbox "Name": Approve an expense claim
+-  - text: Required. At most 100 characters. Must differ from every other process's name. Description
++  - text: Required. At most 100 characters. No two processes can have the same name, ignoring upper and lower case. Description
+   - textbox "Description"
+
+
+### /processes/2
+@@ -10,3 +10,3 @@
+   - text: You are
+-  - strong: Ana
++  - emphasis: Ana
+   - button "Change name"
+@@ -16,6 +16,6 @@
+       - /url: processes
+-  - heading "Pay a supplier" [level=1]
++  - 'heading "Process: Pay a supplier" [level=1]'
+   - text: Name
+   - textbox "Name": Pay a supplier
+-  - text: Required. At most 100 characters. Must differ from every other process's name. Description
++  - text: Required. At most 100 characters. No two processes can have the same name, ignoring upper and lower case. Description
+   - textbox "Description"
+
+
+### /actors/1
+@@ -10,3 +10,3 @@
+   - text: You are
+-  - strong: Ana
++  - emphasis: Ana
+   - button "Change name"
+@@ -16,8 +16,8 @@
+       - /url: actors
+-  - heading "Customer" [level=1]
++  - 'heading "Actor: Customer" [level=1]'
+   - text: Name
+   - textbox "Name": Customer
+-  - text: Required. At most 80 characters. Must differ from every other actor's name. Description
++  - text: Required. At most 80 characters. No two actors can have the same name, ignoring upper and lower case. Description
+   - textbox "Description"
+-  - text: Optional. At most 1000 characters.
++  - text: Optional. At most 1000 characters. Processes involving it None
+   - button "Save"
+
+
+### /actors/2
+@@ -10,3 +10,3 @@
+   - text: You are
+-  - strong: Ana
++  - emphasis: Ana
+   - button "Change name"
+@@ -16,8 +16,8 @@
+       - /url: actors
+-  - heading "Finance team" [level=1]
++  - 'heading "Actor: Finance team" [level=1]'
+   - text: Name
+   - textbox "Name": Finance team
+-  - text: Required. At most 80 characters. Must differ from every other actor's name. Description
++  - text: Required. At most 80 characters. No two actors can have the same name, ignoring upper and lower case. Description
+   - textbox "Description"
+-  - text: Optional. At most 1000 characters.
++  - text: Optional. At most 1000 characters. Processes involving it Approve an expense claim, Pay a supplier
+   - button "Save"
+
+
+### /actors/3
+@@ -10,3 +10,3 @@
+   - text: You are
+-  - strong: Ana
++  - emphasis: Ana
+   - button "Change name"
+@@ -16,8 +16,8 @@
+       - /url: actors
+-  - heading "Manager" [level=1]
++  - 'heading "Actor: Manager" [level=1]'
+   - text: Name
+   - textbox "Name": Manager
+-  - text: Required. At most 80 characters. Must differ from every other actor's name. Description
++  - text: Required. At most 80 characters. No two actors can have the same name, ignoring upper and lower case. Description
+   - textbox "Description"
+-  - text: Optional. At most 1000 characters.
++  - text: Optional. At most 1000 characters. Processes involving it Approve an expense claim
+   - button "Save"
+
+
+### /requirements/REQ-1: only after
+
+Summary: 12 screens; 0 the same, 10 differ (67 changed lines), 1 only before, 1 only after.

@@ -1,0 +1,190 @@
+
+### /
+@@ -14,3 +14,4 @@
+   - heading "Requirements" [level=1]
+-  - button "New requirement"
++  - link "New requirement":
++    - /url: requirements/new
+   - text: Search title and statement
+@@ -36,3 +37,3 @@
+           - link "REQ-1":
+-            - /url: requirements/1
++            - /url: requirements/REQ-1
+         - cell "Claims over 500 need a second approver"
+
+
+### /requirements
+@@ -14,3 +14,4 @@
+   - heading "Requirements" [level=1]
+-  - button "New requirement"
++  - link "New requirement":
++    - /url: requirements/new
+   - text: Search title and statement
+@@ -36,3 +37,3 @@
+           - link "REQ-1":
+-            - /url: requirements/1
++            - /url: requirements/REQ-1
+         - cell "Claims over 500 need a second approver"
+
+
+### /processes
+@@ -14,3 +14,4 @@
+   - heading "Processes" [level=1]
+-  - button "Add process"
++  - link "New process":
++    - /url: processes/new
+   - table:
+
+
+### /actors
+@@ -14,8 +14,9 @@
+   - heading "Actors" [level=1]
+-  - button "Add actor"
++  - link "New actor":
++    - /url: actors/new
+   - table:
+     - rowgroup:
+-      - row "Name Processes involving it":
++      - row "Name Processes involving them":
+         - columnheader "Name"
+-        - columnheader "Processes involving it"
++        - columnheader "Processes involving them"
+     - rowgroup:
+
+
+### /requirements/1: only before
+
+### /processes/1
+@@ -13,13 +13,9 @@
+ - main:
+-  - paragraph:
+-    - link "← Processes":
+-      - /url: processes
+-  - heading "Approve an expense claim" [level=1]
++  - 'heading "Process: Approve an expense claim" [level=1]'
+   - text: Name
+   - textbox "Name": Approve an expense claim
+-  - text: Required. At most 100 characters. Must differ from every other process's name. Description
+-  - textbox "Description"
+-  - text: Optional. At most 2000 characters.
+-  - group "Actors involved":
+-    - text: Actors involved
++  - text: Description (optional)
++  - textbox "Description (optional)"
++  - group "Actors involved (at least one)":
++    - text: Actors involved (at least one)
+     - checkbox "Customer"
+@@ -29,5 +25,5 @@
+     - checkbox "Manager" [checked]
+-    - text: Manager Choose at least one.
++    - text: Manager
+   - button "Save"
+   - button "Cancel"
+-  - button "Remove"
++  - button "Remove…"
+
+
+### /processes/2
+@@ -13,13 +13,9 @@
+ - main:
+-  - paragraph:
+-    - link "← Processes":
+-      - /url: processes
+-  - heading "Pay a supplier" [level=1]
++  - 'heading "Process: Pay a supplier" [level=1]'
+   - text: Name
+   - textbox "Name": Pay a supplier
+-  - text: Required. At most 100 characters. Must differ from every other process's name. Description
+-  - textbox "Description"
+-  - text: Optional. At most 2000 characters.
+-  - group "Actors involved":
+-    - text: Actors involved
++  - text: Description (optional)
++  - textbox "Description (optional)"
++  - group "Actors involved (at least one)":
++    - text: Actors involved (at least one)
+     - checkbox "Customer"
+@@ -29,5 +25,5 @@
+     - checkbox "Manager"
+-    - text: Manager Choose at least one.
++    - text: Manager
+   - button "Save"
+   - button "Cancel"
+-  - button "Remove"
++  - button "Remove…"
+
+
+### /actors/1
+@@ -13,13 +13,9 @@
+ - main:
+-  - paragraph:
+-    - link "← Actors":
+-      - /url: actors
+-  - heading "Customer" [level=1]
++  - 'heading "Actor: Customer" [level=1]'
+   - text: Name
+   - textbox "Name": Customer
+-  - text: Required. At most 80 characters. Must differ from every other actor's name. Description
+-  - textbox "Description"
+-  - text: Optional. At most 1000 characters.
++  - text: Description (optional)
++  - textbox "Description (optional)"
+   - button "Save"
+   - button "Cancel"
+-  - button "Remove"
++  - button "Remove…"
+
+
+### /actors/2
+@@ -13,13 +13,10 @@
+ - main:
+-  - paragraph:
+-    - link "← Actors":
+-      - /url: actors
+-  - heading "Finance team" [level=1]
++  - 'heading "Actor: Finance team" [level=1]'
+   - text: Name
+   - textbox "Name": Finance team
+-  - text: Required. At most 80 characters. Must differ from every other actor's name. Description
+-  - textbox "Description"
+-  - text: Optional. At most 1000 characters.
++  - text: Description (optional)
++  - textbox "Description (optional)"
+   - button "Save"
+   - button "Cancel"
+-  - button "Remove"
++  - button "Remove…"
++  - paragraph: "Involved in: Approve an expense claim, Pay a supplier"
+
+
+### /actors/3
+@@ -13,13 +13,10 @@
+ - main:
+-  - paragraph:
+-    - link "← Actors":
+-      - /url: actors
+-  - heading "Manager" [level=1]
++  - 'heading "Actor: Manager" [level=1]'
+   - text: Name
+   - textbox "Name": Manager
+-  - text: Required. At most 80 characters. Must differ from every other actor's name. Description
+-  - textbox "Description"
+-  - text: Optional. At most 1000 characters.
++  - text: Description (optional)
++  - textbox "Description (optional)"
+   - button "Save"
+   - button "Cancel"
+-  - button "Remove"
++  - button "Remove…"
++  - paragraph: "Involved in: Approve an expense claim"
+
+
+### /requirements/new: only after
+
+### /requirements/REQ-1: only after
+
+### /processes/new: only after
+
+### /actors/new: only after
+
+Summary: 15 screens; 1 the same, 9 differ (94 changed lines), 1 only before, 4 only after.
