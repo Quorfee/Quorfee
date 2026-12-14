@@ -19,6 +19,7 @@ Can one set of technology-free requirements be turned into working apps on two v
 | `results/` | Test results per stack and run, as JSON | T2 |
 | [`drift/`](drift/) | The drift check (M0-05.V3): three more generations of app A, the snapshot and comparison tools, and the comparisons | T3 |
 | [`REPORT.md`](REPORT.md) | The spike report, ending go / adjust / stop | T3 |
+| [`REVIEW-V4.md`](REVIEW-V4.md) | The Business Analyst's review of the slice and the report (M0-05.V4) | V4 |
 
 ## How the apps are generated (T2)
 

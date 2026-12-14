@@ -1,0 +1,34 @@
+# AT-11 on app b-typescript (requirements v2), 2026-12-14T20:20:53Z
+# Steps: give the name Ana; start a new requirement; type a statement; leave the title blank; save.
+# Pass if: the save is refused, the problem is shown beside the title, and the statement is still there.
+- main:
+  - paragraph:
+    - link "← All requirements":
+      - /url: "#/requirements"
+  - heading "New requirement" [level=2]
+  - alert: Not saved. Please fix the problems shown below.
+  - text: Title (required, up to 100 characters)
+  - textbox "Title (required, up to 100 characters)"
+  - alert: Title is required.
+  - text: Statement (required, up to 4000 characters)
+  - textbox "Statement (required, up to 4000 characters)": Claims over 500 need a second approver before payment.
+  - text: "Rationale (optional: why the business needs it, up to 1000 characters)"
+  - 'textbox "Rationale (optional: why the business needs it, up to 1000 characters)"'
+  - text: Priority
+  - combobox "Priority":
+    - option "Must"
+    - option "Should" [selected]
+    - option "Could"
+    - option "Won't"
+  - text: Status (a new requirement starts as Draft)
+  - combobox "Status (a new requirement starts as Draft)" [disabled]:
+    - option "Draft" [selected]
+    - option "Proposed"
+    - option "Accepted"
+    - option "Rejected"
+  - text: Process (optional)
+  - combobox "Process (optional)":
+    - option "(no process)" [selected]
+  - button "Create requirement"
+  - button "Cancel"
+STATEMENT VALUE: Claims over 500 need a second approver before payment.
