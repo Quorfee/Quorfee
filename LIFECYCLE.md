@@ -2,12 +2,14 @@
 ## Idea: Lifecycle
 
 > Draft, pending owner approval.
+>
+> Amended by the owner on 14 December 2026 ([Change 0006](changes/0006-role-groups-lifecycle-concerns.md)). Inception happens once per suite.
 
 Every application built with Quorfee follows one lifecycle, from first idea to retirement. The same lifecycle also applies to the things that govern applications: profiles, organisational rules, processes, roles and skills. All of them are change-controlled in the same way.
 
 The stages are:
 
-- **Inception**: the owner's profile and rules (storage, security, branding, methods) are captured or confirmed.
+- **Inception**: the owner's profile and rules (storage, security, branding, methods) are captured, once per suite. Each app in the suite confirms them rather than repeating Inception. A major re-inception is a new suite, migrated from the original.
 - **Definition**: requirements are gathered by conversation, from documents or from an example.
 - **Build**: the roles plan the work and produce the data model, data layer, screens, workflows and security.
 - **Verification**: the app is security-reviewed and tested against its requirements.

@@ -156,7 +156,7 @@ Quorfee's own engine: the CLI, checks, and the role and workflow engine. Written
 ### Concern
 One of the five technical concerns of every app: **Data Storage**, **Data Management**, **Security**, **User Interface** and **Workflow**. Each is stated as goals at app level and met by adapters. They are five of the seven Targets in [IDEAS.md](../IDEAS.md); the other two are [Form factor](#form-factor) (where an app runs) and [Data Exploitation](#data-exploitation) (built later, on top of the concerns).
 
-Some idea documents ([DATA_STORAGE.md](../DATA_STORAGE.md), [DATA_MANAGEMENT.md](../DATA_MANAGEMENT.md)) call the concerns "layers". They are not [layers](#layer) in the sense of principle 7: a concern is part of every app, while a layer is a part of Quorfee with its own lane.
+A concern is not a [layer](#layer): a concern is part of every app, while a layer is a part of Quorfee with its own lane. (Earlier wording in some idea documents called the concerns "layers"; [Change 0006](../changes/0006-role-groups-lifecycle-concerns.md) changed it.)
 
 ### Data Exploitation
 Turning an app's data into information and using it for decisions, from short-lived analysis to statutory reporting, with robust security. One of the Targets in [IDEAS.md](../IDEAS.md). See [DATA_EXPLOITATION.md](../DATA_EXPLOITATION.md); Feature M8-04.
@@ -203,7 +203,7 @@ The exact version of an adapter, and of the runtime, libraries and build tools i
 *Provisional until M0-04.* The libraries a generated app uses at run time, pinned and shipped with it: the libraries its adapters bring, and Quorfee runtime code if any ships in apps, which depends on the embedding model chosen in M0-04. Someone changing an app by hand works with them, as in Example 7 of [EXAMPLES.md](../EXAMPLES.md). They never hold a requirement.
 
 ### Setup interview
-The conversation that captures an owner's profile, once, at suite level. Also called the profile interview. Feature M2-01.
+The conversation that captures an owner's profile, once, at suite level, in the Inception stage. A major re-inception is a new suite, migrated from the original. Also called the profile interview. Feature M2-01.
 
 ## Apps and what they reach
 

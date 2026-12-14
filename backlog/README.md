@@ -50,7 +50,7 @@ Each fact has one home, so nothing is synced. Only Features and Tasks are issues
 | [M5-01: Requirements drafting (chat, document, or by example)](features/M5-01.md) | 4 | M2-03, M3-02, M3-03 | 4 | 3 | 2 |
 | [M4-02: Versioned migrations](features/M4-02.md) | 5 | M4-01, M4-03 | 2 | 3 | 2 |
 | [M4-03: Adapter interface and the two reference profiles' storage adapters](features/M4-03.md) | 5 | M4-01, M4-04, M4-07, M3-09 | 6 | 5 | 4 |
-| [M4-04: Security layer – authentication, authorisation, audit](features/M4-04.md) | 5 | M0-02, M0-04, M2-06 | 3 | 2 | 3 |
+| [M4-04: Security – authentication, authorisation, audit](features/M4-04.md) | 5 | M0-02, M0-04, M2-06 | 3 | 2 | 3 |
 | [M4-05: Standard workflow steps for applications](features/M4-05.md) | 5 | M4-01, M4-04, M4-07 | 1 | 1 | 1 |
 | [M4-06: Themed UI component set and tokens](features/M4-06.md) | 5 | M2-05, M0-04 | 3 | 3 | 2 |
 | [M5-02: Plan-and-build orchestration](features/M5-02.md) | 6 | M5-01, M4-01, M4-06, M4-07, M2-08, M4-08 | 6 | 6 | 1 |

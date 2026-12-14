@@ -261,19 +261,19 @@ flowchart LR
   OPR --> RET["Retirement"]
 ```
 
-Inception captures or confirms the profile ([LIFECYCLE.md](../LIFECYCLE.md)). In the plan's phases it is done once per suite and confirmed for each app (see suggestion 4 below). Definition to Release is where the app level does its work. See [LIFECYCLE.md](../LIFECYCLE.md) (draft).
+Inception happens once per suite, and each app confirms it rather than repeating it. A major re-inception is a new suite, migrated from the original ([LIFECYCLE.md](../LIFECYCLE.md)). Definition to Release is where the app level does its work. See [LIFECYCLE.md](../LIFECYCLE.md) (draft).
 
 ## 5. Where this sits in the plan
 
 The phases of Quorfee's own backlog follow the same line ([ISSUES.md](../ISSUES.md)): set up a suite (the suite level), define an app (requirements, with no code), then build and run (adapters produce generated apps).
 
-## Suggested changes for the owner
+## Changes decided by the owner
 
-M0-01.R3 asks for anything inconsistent in the draft [LIFECYCLE.md](../LIFECYCLE.md) and [OPERATIONAL.md](../OPERATIONAL.md) to be raised, not changed. The M0-01.V1 review found two more in other idea documents (5 and 6). These are suggestions only, for the owner to approve. None has been made.
+M0-01.R3 asked for anything inconsistent in the idea documents to be raised, not changed. The review raised six suggestions. The owner decided all six on 14 December 2026, and they are recorded and applied in [Change 0006](../changes/0006-role-groups-lifecycle-concerns.md):
 
-1. **Requirements capture is listed as operational, but its role is supportive.** OPERATIONAL.md lists "Requirements capture". The Business Analyst, who holds `capture-requirements`, is in the Supportive group in M3-01 (and SUPPORTIVE.md lists "Process analysis"). Suggestion: move "Requirements capture" to SUPPORTIVE.md, or say in OPERATIONAL.md that the Business Analyst does it from the Supportive group.
-2. **"Security implementation" has no default role.** OPERATIONAL.md lists it, but none of the default roles in AI_ROLE_BASED.md and M3-01 carries it. Suggestion: say it is done by the building roles (Application Developer, Database Developer) under the Security Officer's review, or add it to a role's responsibilities in M3-01.
-3. **OPERATIONAL.md names activities, not roles.** SUPPORTIVE.md points to "the Release Engineer (see Operational)", but OPERATIONAL.md never names that role. Suggestion: list the operational roles (as M3-01 does) beside the activities.
-4. **LIFECYCLE.md: when Inception happens.** It already says the profile is "captured or confirmed". It doesn't say when each happens. Suggestion (a clarification, not a correction): add that it is captured once per suite and confirmed (not repeated) for each app, which matches the phases in ISSUES.md.
-5. **Security approval is listed as managerial, but its role is supportive.** MANAGERIAL.md lists "Security approval or denial". The Security Officer, who holds `approve-security` by default (M3-09.R4, M4-04.V2), is in the Supportive group in M3-01, and no Managerial role carries security approval. Suggestion: move the item to SUPPORTIVE.md, or regroup the role in M3-01.
-6. **"Layer" is used for concerns.** DATA_STORAGE.md and DATA_MANAGEMENT.md speak of the data storage, data management and security "layers". Principle 7 uses "layer" for the parts of Quorfee itself. The glossary notes the two senses for now. Suggestion: say "concern" in those two documents.
+1. Requirements capture moved from OPERATIONAL.md to SUPPORTIVE.md (the Business Analyst).
+2. Security implementation is part of the Security Officer's role (SUPPORTIVE.md).
+3. OPERATIONAL.md lists its roles beside their work, as a best guess until M3-01.
+4. LIFECYCLE.md: Inception happens once per suite. A major re-inception is a new suite, migrated from the original.
+5. Security approval or denial moved from MANAGERIAL.md to the Security Officer (SUPPORTIVE.md).
+6. DATA_STORAGE.md and DATA_MANAGEMENT.md say "concern" instead of "layer".
