@@ -35,7 +35,7 @@ The two profiles are chosen to **differ as much as possible** while each is a us
 
 ## Options considered
 
-Runtime, server and data access for A (.NET, ASP.NET Core, Entity Framework Core) and the runtime and screens for B (Node.js, TypeScript, React) are not reopened here: they are what M0-02.T4 and the owner's choices of the two profiles (exception E3) set. The options below are for what was still open.
+Runtime, server and data access for A (.NET, ASP.NET Core, Entity Framework Core) and the runtime and screens for B (Node.js, TypeScript, React) follow the owner's choice of the two profiles (exception E3) and the stacks proposed for them when this Task was planned, and are not reopened here; accepting this record accepts them. The options below are for what was still open.
 
 ### Profile A
 

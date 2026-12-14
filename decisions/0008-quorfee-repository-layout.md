@@ -69,10 +69,11 @@ Two bindings keep the rule true at run time, not just in the source:
 
 Also checked: no sample-domain term appears in `core/`, `contracts/`, `roles/`, `skills/`, `workflows/` or `templates/` (illustrations in documentation are allowed: examples illustrate); and no .NET project, type or package appears outside `core/` except in an adapter that is itself written in .NET, or as a pinned version named as data in `samples/profiles/`.
 
-This matches [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) section 3: samples are test input to the areas they test, and nothing depends on them otherwise.
+This has the same intent as [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) section 3: samples are test input to the areas they test, and nothing depends on them otherwise.
 
 ## Consequences
 
 - **M0-03.T1** creates the empty areas with a short README in each, and the dependency-rule check, which fails CI and names the breach (M0-03.V1).
-- **[docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) section 3** is updated to match this record once it is accepted: it adds `workflows/`, `templates/`, `conformance/` and the support areas. That is a documentation update, not a change of direction.
+- **[docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) section 3** is updated to match this record once it is accepted: it adds `workflows/`, `templates/`, `conformance/` and the support areas, and redraws the samples arrows and table wording to match the rule above (tests may read samples; nothing references them). That is a documentation update, not a change of direction.
+- **The glossary** adds, once ADRs 0001 to 0011 are accepted: requirements model, the `host` route, facts (rules), the neutral history format and `inherited.json`, and confirms its entries marked "Provisional until M0-02".
 - **Quorfee's governance files** (its Vision, ideas, backlog, change records and decision records) stay where they are, which is where [ADR 0009](0009-suite-and-app-repository-layouts.md) puts a suite's. Nothing in this layout moves to make room for them (M0-03.V3).
