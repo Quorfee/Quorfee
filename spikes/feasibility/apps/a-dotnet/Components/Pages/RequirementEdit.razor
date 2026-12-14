@@ -1,0 +1,250 @@
+@page "/requirements/new"
+@page "/requirements/{Id:int}"
+@inject RequirementService Reqs
+@inject ProcessService Procs
+@inject CurrentPerson Person
+@inject NavigationManager Nav
+
+<PageTitle>@(Id is null ? "New requirement" : current?.Reference ?? "Requirement")</PageTitle>
+<p class="crumb"><a href="requirements">← Requirements</a></p>
+
+@if (notFound)
+{
+    <h1>Requirement not found</h1>
+    <p>There is no requirement REQ-@Id.</p>
+}
+else if (Id is not null && current is null || processes is null)
+{
+    <p>Loading…</p>
+}
+else
+{
+    <h1>@(Id is null ? "New requirement" : $"{current!.Reference}: {current.Title}")</h1>
+
+    @if (stale is not null)
+    {
+        <div class="notice warn" role="alert">
+            <p><strong>@stale</strong></p>
+            <p>The form now shows the requirement as it is now. What you had typed:</p>
+            <dl class="compact">
+                <dt>Title</dt><dd>@attempt?.Title</dd>
+                <dt>Statement</dt><dd class="pre">@attempt?.Statement</dd>
+                <dt>Rationale</dt><dd class="pre">@attempt?.Rationale</dd>
+                <dt>Priority</dt><dd>@PriorityText(attempt?.Priority)</dd>
+                <dt>Status</dt><dd>@attempt?.Status</dd>
+                <dt>Process</dt><dd>@ProcessText(attempt?.ProcessId)</dd>
+            </dl>
+        </div>
+    }
+    @if (saved) { <div class="notice ok" role="status">Saved.</div> }
+    @if (errors.Count > 0) { <div class="notice error" role="alert">Nothing was saved. Please correct the details marked below.</div> }
+
+    <form class="edit" @onsubmit="Save">
+        <div class="field">
+            <label>Reference</label>
+            <span class="readonly">@(current?.Reference ?? "Given when the requirement is first saved")</span>
+        </div>
+        <div class="field">
+            <label for="title">Title</label>
+            <input id="title" @bind="form.Title" @bind:event="oninput" @bind:after="Edited" />
+            <span class="hint">Required. At most @RequirementService.TitleMax characters.</span>
+            @if (current is not null && Text.Len(current.Title) > RequirementService.TitleMax)
+            {
+                <span class="hint">This title was saved when titles could be up to 120 characters. It is kept as it is, but it must be shortened to @RequirementService.TitleMax characters or fewer before this requirement can be saved again.</span>
+            }
+            <FieldError Errors="errors" Field="title" />
+        </div>
+        <div class="field">
+            <label for="statement">Statement</label>
+            <textarea id="statement" rows="6" @bind="form.Statement" @bind:event="oninput" @bind:after="Edited"></textarea>
+            <span class="hint">Required. At most @RequirementService.StatementMax characters.</span>
+            <FieldError Errors="errors" Field="statement" />
+        </div>
+        <div class="field">
+            <label for="rationale">Rationale</label>
+            <textarea id="rationale" rows="3" @bind="form.Rationale" @bind:event="oninput" @bind:after="Edited"></textarea>
+            <span class="hint">Optional. Why the business needs it. At most @RequirementService.RationaleMax characters.</span>
+            <FieldError Errors="errors" Field="rationale" />
+        </div>
+        <div class="field">
+            <label for="priority">Priority</label>
+            <select id="priority" @bind="form.Priority" @bind:after="Edited">
+                @foreach (var p in Labels.Priorities) { <option value="@p">@Labels.Text(p)</option> }
+            </select>
+            <FieldError Errors="errors" Field="priority" />
+        </div>
+        <div class="field">
+            <label for="status">Status</label>
+            @if (Id is null)
+            {
+                <span class="readonly">Draft</span>
+                <span class="hint">A new requirement starts as Draft.</span>
+            }
+            else
+            {
+                <select id="status" @bind="form.Status" @bind:after="Edited">
+                    @foreach (var s in Labels.Statuses) { <option value="@s">@Labels.Text(s)</option> }
+                </select>
+            }
+            <FieldError Errors="errors" Field="status" />
+        </div>
+        <div class="field">
+            <label for="process">Process</label>
+            <select id="process" @bind="processChoice" @bind:after="Edited">
+                <option value="">(none)</option>
+                @foreach (var p in processes!) { <option value="@p.Id">@p.Name</option> }
+            </select>
+            <FieldError Errors="errors" Field="process" />
+        </div>
+        <FieldError Errors="errors" Field="version" />
+        <div class="buttons">
+            <button type="submit" class="primary" disabled="@busy">Save</button>
+            <button type="button" @onclick="Cancel">Cancel</button>
+        </div>
+    </form>
+
+    @if (current is not null)
+    {
+        <section class="discussion">
+            <h2>Discussion</h2>
+            @if (current.Comments.Count == 0) { <p class="empty">No comments yet.</p> }
+            <ol class="comments">
+                @foreach (var c in current.Comments)
+                {
+                    <li><div class="meta"><strong>@c.Author</strong> · @When.Show(c.WrittenAt)</div><div class="pre">@c.Text</div></li>
+                }
+            </ol>
+            <form class="add-comment" @onsubmit="AddComment">
+                <label for="comment">Add a comment</label>
+                <textarea id="comment" rows="3" @bind="commentText" @bind:event="oninput"></textarea>
+                <span class="hint">At most 2000 characters.</span>
+                <FieldError Errors="commentErrors" Field="text" />
+                <div class="buttons"><button type="submit" disabled="@busy">Add comment</button></div>
+            </form>
+        </section>
+
+        <section class="history">
+            <h2>Change history</h2>
+            <ol class="changes">
+                @foreach (var h in current.History)
+                {
+                    <li>
+                        <div class="meta"><strong>@h.ChangedBy</strong> · @When.Show(h.ChangedAt)</div>
+                        @if (h.Created) { <div>Created the requirement.</div> }
+                        else
+                        {
+                            <table class="diff">
+                                <thead><tr><th>Detail</th><th>Before</th><th>After</th></tr></thead>
+                                <tbody>
+                                    @foreach (var d in h.Changes)
+                                    {
+                                        <tr><td>@d.Detail</td><td class="pre">@(d.Before ?? "(none)")</td><td class="pre">@(d.After ?? "(none)")</td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                        }
+                    </li>
+                }
+            </ol>
+        </section>
+    }
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    RequirementDto? current;
+    List<ProcessDto>? processes;
+    RequirementInput form = new();
+    string processChoice = "";
+    int version;
+    Dictionary<string, string> errors = new();
+    Dictionary<string, string> commentErrors = new();
+    string? commentText;
+    string? stale;
+    RequirementInput? attempt;
+    bool saved, busy, notFound;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        processes = await Procs.List();
+        errors = new(); stale = null; saved = false; notFound = false;
+        if (Id is int id)
+        {
+            current = await Reqs.Get(id);
+            if (current is null) { notFound = true; return; }
+            Fill(current);
+        }
+        else
+        {
+            current = null;
+            form = new RequirementInput { Rationale = null, Priority = Priority.Should.ToString(), Status = ReqStatus.Draft.ToString() };
+            processChoice = "";
+        }
+    }
+
+    void Fill(RequirementDto r)
+    {
+        Labels.TryParsePriority(r.Priority, out var p);
+        form = new RequirementInput { Title = r.Title, Statement = r.Statement, Rationale = r.Rationale, Priority = p.ToString(), Status = r.Status, ProcessId = r.ProcessId };
+        processChoice = r.ProcessId?.ToString() ?? "";
+        version = r.Version;
+    }
+
+    void Edited() => saved = false;
+
+    string PriorityText(string? p) => Labels.TryParsePriority(p, out var v) ? Labels.Text(v) : p ?? "";
+    string ProcessText(int? id) => id is null ? "(none)" : processes?.FirstOrDefault(p => p.Id == id)?.Name ?? "(a removed process)";
+
+    async Task Save()
+    {
+        busy = true;
+        try
+        {
+            form.ProcessId = int.TryParse(processChoice, out var pid) ? pid : null;
+            if (Id is null)
+            {
+                var r = await Reqs.Create(form, Person.Name!);
+                if (r.IsOk) { Nav.NavigateTo($"requirements/{r.Value!.Id}"); return; }
+                errors = r.Errors;
+                return;
+            }
+            form.Version = version;
+            var u = await Reqs.Update(Id.Value, form, Person.Name!);
+            switch (u.Outcome)
+            {
+                case Outcome.Ok:
+                    current = u.Value; Fill(current!); errors = new(); stale = null; saved = true; break;
+                case Outcome.Invalid:
+                    errors = u.Errors; saved = false; break;
+                case Outcome.Stale:
+                    attempt = new RequirementInput { Title = form.Title, Statement = form.Statement, Rationale = form.Rationale, Priority = form.Priority, Status = form.Status, ProcessId = form.ProcessId };
+                    stale = u.Message; errors = new(); saved = false;
+                    processes = await Procs.List();
+                    current = (RequirementDto?)u.Current ?? await Reqs.Get(Id.Value);
+                    if (current is not null) Fill(current);
+                    break;
+                default:
+                    stale = u.Message; break;
+            }
+        }
+        finally { busy = false; }
+    }
+
+    void Cancel() => Nav.NavigateTo("requirements");
+
+    async Task AddComment()
+    {
+        busy = true;
+        try
+        {
+            var r = await Reqs.AddComment(Id!.Value, new CommentInput { Text = commentText }, Person.Name!);
+            if (!r.IsOk) { commentErrors = r.Errors.Count > 0 ? r.Errors : new() { ["text"] = r.Message }; return; }
+            commentErrors = new(); commentText = null;
+            // Refresh discussion and history only; the form keeps the person's typing and the version they started from.
+            var fresh = await Reqs.Get(Id.Value);
+            if (fresh is not null) current = current! with { Comments = fresh.Comments, History = fresh.History };
+        }
+        finally { busy = false; }
+    }
+}

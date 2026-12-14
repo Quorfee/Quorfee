@@ -41,8 +41,9 @@ Something the business needs, written as a statement.
 | Detail | Rules |
 |---|---|
 | Reference | Given by the app when the requirement is created: `REQ-` followed by a number, starting at `REQ-1` and going up by one for each new requirement. A reference is never changed and never reused. Nobody can edit it. |
-| Title | Required. At most 120 characters. |
+| Title | Required. At most 100 characters. |
 | Statement | Required. At most 4000 characters. |
+| Rationale | Optional. Why the business needs it. At most 1000 characters. |
 | Priority | One of: Must, Should, Could, Won't. A new requirement is Should unless the person chooses otherwise. |
 | Status | One of: Draft, Proposed, Accepted, Rejected. A new requirement is Draft. |
 | Process | Optional. The one process this requirement belongs to, if any. |
@@ -69,7 +70,7 @@ One entry in a requirement's change history.
 |---|---|
 | Changed by | The name of the person who made the change. |
 | Changed at | The date and time of the change. |
-| What changed | For a new requirement: that it was created. Otherwise, for each detail that changed (title, statement, priority, status or process): the detail, its value before and its value after. |
+| What changed | For a new requirement: that it was created. Otherwise, for each detail that changed (title, statement, rationale, priority, status or process): the detail, its value before and its value after. |
 
 Change records are written by the app, never by a person, and can't be edited or deleted.
 
@@ -95,7 +96,7 @@ Change records are written by the app, never by a person, and can't be edited or
 ### Requirement screen
 
 - Used both for a new requirement and for an existing one.
-- Shows the reference (once there is one), and lets the person change the title, statement, priority, status and process. The process is chosen from the existing processes, or left blank.
+- Shows the reference (once there is one), and lets the person change the title, statement, rationale, priority, status and process. The process is chosen from the existing processes, or left blank.
 - The person can save or cancel. Cancel leaves the requirement as it was.
 - If a save is refused, the person's typing is kept, and each problem is shown beside the detail it concerns.
 - For an existing requirement, the screen also shows:

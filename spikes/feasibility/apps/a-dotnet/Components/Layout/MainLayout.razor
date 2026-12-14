@@ -1,0 +1,89 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject CurrentPerson Person
+@inject Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage.ProtectedLocalStorage Store
+
+<header class="top">
+    <span class="brand">Business Analysis Workbook</span>
+    @if (Person.Name is not null)
+    {
+        <nav>
+            <NavLink href="requirements" Match="NavLinkMatch.Prefix">Requirements</NavLink>
+            <NavLink href="processes" Match="NavLinkMatch.Prefix">Processes</NavLink>
+            <NavLink href="actors" Match="NavLinkMatch.Prefix">Actors</NavLink>
+        </nav>
+        <span class="who">You are <strong>@Person.Name</strong> <button class="link" @onclick="ChangeName">Change name</button></span>
+    }
+</header>
+
+<main>
+    @if (!Person.Loaded)
+    {
+        <p>Loading…</p>
+    }
+    else if (Person.Name is null)
+    {
+        <section class="welcome">
+            <h1>Welcome</h1>
+            <p>Please give your name. It is shown as the author of your comments and changes.</p>
+            <form @onsubmit="SaveName">
+                <label for="person-name">Your name</label>
+                <input id="person-name" @bind="typedName" maxlength="200" autofocus />
+                <button type="submit" class="primary">Start</button>
+                @if (nameProblem is not null) { <div class="field-error" role="alert">@nameProblem</div> }
+            </form>
+        </section>
+    }
+    else
+    {
+        @Body
+    }
+</main>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>
+
+@code {
+    const string Key = "qf-person-name";
+    string? typedName;
+    string? nameProblem;
+
+    protected override void OnInitialized() => Person.Changed += OnChanged;
+
+    void OnChanged() => InvokeAsync(StateHasChanged);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || Person.Loaded) return;
+        string? stored = null;
+        try
+        {
+            var r = await Store.GetAsync<string>(Key);
+            if (r.Success) stored = People.Check(r.Value).Name;
+        }
+        catch { /* unreadable storage: ask again */ }
+        Person.Loaded = true;
+        Person.Set(stored);
+    }
+
+    async Task SaveName()
+    {
+        var (name, problem) = People.Check(typedName);
+        nameProblem = problem;
+        if (name is null) return;
+        await Store.SetAsync(Key, name);
+        Person.Set(name);
+    }
+
+    async Task ChangeName()
+    {
+        typedName = Person.Name;
+        await Store.DeleteAsync(Key);
+        Person.Set(null);
+    }
+
+    public void Dispose() => Person.Changed -= OnChanged;
+}

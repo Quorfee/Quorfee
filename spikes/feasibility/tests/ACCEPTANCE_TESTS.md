@@ -85,11 +85,21 @@ Covers: Requirement
 Covers: Requirement, RULE-1
 - When Ana creates a requirement with no title
 - Then it is refused because the title is required
-- When she creates one with a title of 121 characters
+- When she creates one with a title of 101 characters
 - Then it is refused because the title is too long
 - When she creates one with a title but no statement
 - Then it is refused because the statement is required
 - And no requirement exists, and the next requirement created is REQ-1
+
+**AT-23: A requirement can give its rationale**
+Covers: Requirement, Change record, RULE-5
+- When Ana creates a requirement with no rationale
+- Then it is created, with no rationale
+- When she sets its rationale to "Auditors asked for it" and saves
+- Then the requirement shows that rationale
+- And its change history, newest first, starts with one entry by Ana listing rationale (none) → "Auditors asked for it"
+- When she sets a rationale of 1001 characters
+- Then it is refused because the rationale is too long
 
 **AT-10: Priority and status take only their listed values**
 Covers: Requirement, RULE-1

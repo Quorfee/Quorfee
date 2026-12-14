@@ -1,0 +1,29 @@
+{
+  "name": "qf-spike-b-typescript",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Business Analysis Workbook - feasibility spike, stack B (TypeScript)",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "npm run build:server && npm run build:client",
+    "build:server": "tsc -p tsconfig.server.json",
+    "build:client": "tsc -p tsconfig.client.json && esbuild src/client/main.tsx --bundle --minify --sourcemap --format=esm --target=es2022 --outfile=dist/client/app.js --define:process.env.NODE_ENV='\"production\"'",
+    "prestart": "npm run build",
+    "start": "node dist/server/server/main.js",
+    "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.client.json"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "esbuild": "^0.25.12",
+    "typescript": "^5.7.2"
+  }
+}
