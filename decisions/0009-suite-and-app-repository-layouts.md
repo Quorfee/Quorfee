@@ -32,7 +32,7 @@
 |---|---|---|
 | `suite.md` | The suite's id, name and current **suite version**, and what it is for | Markdown with front matter |
 | `profile.md` | The owner's profile: governance, who fills each role, who holds each gate's responsibility, and the capability bindings to adapters (the technology profile) | Markdown with front matter |
-| `pins.json` | Each pinned adapter: version, integrity hash, and the runtime, libraries and build tools it brings (M2-08) | JSON |
+| `pins.json` | The machine-read part of the profile: each pinned adapter's version and integrity hash, and the runtime, libraries and build tools it brings, with their versions and licences. Together, `profile.md` and `pins.json` are what M2-08.R3 calls "the profile" | JSON |
 | `rules/` | The suite's rules, one per file ([ADR 0006](0006-rules-expression.md)) | Markdown |
 | `roles/`, `responsibilities/` | The suite's roles and responsibilities: its own, and any that replace a bundle default ([ADR 0005](0005-roles-and-responsibilities-format.md)) | Markdown |
 | `skills/`, `workflows/` | The suite's own skills and workflow patterns | Markdown |
@@ -60,6 +60,7 @@ The same inside a suite (`apps/<app-id>/`) and at the root of a standalone app r
 | `tests/` | Tests derived from the requirements, using only the adapters' declared test interfaces |
 | `code/` | The generated app: the owner's code, laid out inside by the adapters that produce it |
 | `rules/`, `roles/`, `responsibilities/`, `skills/` | What this app **adds** to the suite's. Never a replacement |
+| `profile.md`, `pins.json` | Only if the app adds an adapter: its capability binding and pins (M2-08.R3). An inherited binding or pin is never changed here; that fails `quorfee check` and raises an informer |
 | `changes/`, `backlog/` | The app's own change records and planned work |
 | `.quorfee/inherited/` | **Standalone only:** the pinned copy of what the app inherits |
 
@@ -67,7 +68,7 @@ The same inside a suite (`apps/<app-id>/`) and at the root of a standalone app r
 
 - **What is inherited:** `profile.md`, `pins.json`, `rules/`, `roles/`, `responsibilities/`, `skills/`, `workflows/`, `theme/`, and the bundle the suite has installed. Not the suite's changes, decisions, backlog, other apps, or guidance documents.
 - **The pinned copy** (standalone apps) is those files as they were at one suite version, under `.quorfee/inherited/`, with `inherited.json`: the suite's id and version, every file's path and SHA-256 hash, and one hash over that list in canonical JSON ([ADR 0004](0004-document-formats.md)). `quorfee check` validates the app against the copy alone. Nothing needs the suite to be reachable.
-- **An app inside the suite** has no copy. Its `app.md` names the suite version it is on, and the core reads the suite's files as they were at that version, from the repository's history ([ADR 0010](0010-repository-capability.md)). So it follows the same rules, just without the copy.
+- **An app inside the suite** has no copy. Its `app.md` names the suite version it is on, and the core reads the suite's files as they were at that version, from the repository's history ([ADR 0010](0010-repository-capability.md)). A suite version is the recorded change that set that version in `suite.md`; the core finds it with `history` and reads at it with `read`. So it follows the same rules, just without the copy.
 - **One way.** The app's effective setup is what it inherits plus what it adds. An app file with the same id as an inherited one fails `quorfee check` and raises an informer: the override is either dropped or proposed as a suite-level Change (M2-07.R3).
 - **Taking a new suite version** is a Change in the app, through the app's own gate: it replaces the copy (or moves `app.md`'s suite version on), and shows in plain words what changes. Until it passes, the app stays where it is, and `quorfee status` shows each app's suite version (M2-07.R4).
 - **Getting a new copy** needs the new suite version from somewhere: the suite repository through its adapter, or an exported release of the suite. Only fetching an update needs that; using and checking the app never does.

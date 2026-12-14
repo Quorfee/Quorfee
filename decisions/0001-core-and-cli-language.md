@@ -16,7 +16,7 @@ This decision covers **only the program that is Quorfee itself**: the `quorfee` 
 
 It says **nothing** about the technology of the apps Quorfee helps build. That is chosen by each owner, through the adapters their profile selects ([ADAPTERS.md](../ADAPTERS.md)). In particular:
 
-- Reference technology profile A also uses .NET. That is a coincidence of two separate decisions: profile A is the owner's test choice (exception E3, ADR M0-02.T4), and this record is the core's language (exception E2). Neither depends on the other. Changing one must never change the other.
+- Reference technology profile A also uses .NET. That is a coincidence of two separate decisions: profile A is the owner's test choice (exception E3, [ADR 0011](0011-reference-technology-profiles.md)), and this record is the core's language (exception E2). Neither depends on the other. Changing one must never change the other.
 - Nothing in this record is a default, a recommendation or a preference for any app, suite or adapter.
 
 ## Context
@@ -46,7 +46,7 @@ It says **nothing** about the technology of the apps Quorfee helps build. That i
 
 - **Recommended:** the current long-term-support release, **.NET 10** (supported to November 2028), pinned exactly for the SDK and for every package, with a lock file.
 - Move to the next long-term-support release (expected .NET 12, November 2027) through a Change, within six months of its release and before .NET 10 support ends. Short-term-support releases are not used.
-- The pin is the core's own. It never constrains the runtime versions an adapter pins for an app (Change 0005, "Pin the toolchain with the adapters").
+- The pin is the core's own. It never constrains the runtime versions an adapter pins for an app ([Change 0005](../changes/0005-feasibility-spike-decision.md), section 7; spike report section 10, "Pin the toolchain with the adapters").
 
 ## Decision 2: how the CLI reaches people
 
@@ -75,7 +75,7 @@ These rules are what make exception E2 *contained*. Each one names how it is che
 | # | Rule | Checked by |
 |---|---|---|
 | 1 | **Contracts are language-neutral schemas, and the schema is the source of truth.** The requirements language, profile, rules, roles, responsibilities, adapter interface, test hook and tool server tools are defined as schemas under `contracts/`, as JSON Schemas ([ADR 0004](0004-document-formats.md)). Any .NET types for them are generated from, or tested against, the schemas. A schema never refers to a .NET type, namespace or convention. | M0-03's dependency-rule check; `quorfee check` (core-language types in contracts, [LAYERS.md](../LAYERS.md)); contract tests that validate fixtures against the schemas, not against .NET types |
-| 2 | **Adapters, and everything else outside the core, run out of process**, through the language-neutral protocol settled in the adapter ADR (M0-02.T2). The core never loads code from an adapter, role, skill or app into its own process, even when that code is .NET. Reference profile A's adapters therefore run as their own processes, just as profile B's do. | M0-03's dependency-rule check (nothing outside `core/` references the core's projects, and the core references nothing outside it but `contracts/`); M0-02.V1 checks the adapter example has one adapter not written in .NET |
+| 2 | **Adapters, and everything else outside the core, run out of process**, through the language-neutral protocol settled in [ADR 0003](0003-adapter-mechanism.md). The core never loads code from an adapter, role, skill or app into its own process, even when that code is .NET. Reference profile A's adapters therefore run as their own processes, just as profile B's do. | M0-03's dependency-rule check (nothing outside `core/` references the core's projects, and the core references nothing outside it but `contracts/`); M0-02.V1 checks the adapter example has one adapter not written in .NET |
 | 3 | **Nothing Quorfee installs or generates carries .NET.** The bundle (M1-01), suite and app repositories (M2-07), and generated apps contain no core binaries, .NET project files or .NET configuration from the core. A generated app needs no part of Quorfee to run or be maintained ([LAYERS.md](../LAYERS.md), generated apps). Any .NET in a generated app comes from the adapters the owner chose, and only from them. | M1-01's bundle tests; M5-09's technology swap proof |
 | 4 | **What users see is language-neutral.** Commands, flags, exit codes, machine-readable output and error messages are defined by the CLI's own contract. Users never see .NET stack traces, .NET configuration files or .NET terms; internal errors are reported in Quorfee's terms, with detail in a log. | M1-02.V1 (runs on machines without .NET); review of the CLI contract |
 | 5 | **The core stays rewritable.** The core is tested from outside as a black box: a conformance suite drives the CLI and the tool server through their contracts only. A rewrite in another language is proved by passing the same suite, untouched. If the core can no longer plausibly be rewritten in weeks, the architect raises an informer ([LAYERS.md](../LAYERS.md)). | The conformance suite, set up in M0-03 and grown with M1-02 and M1-04 |

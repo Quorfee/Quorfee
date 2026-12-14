@@ -32,7 +32,7 @@
 |---|---|---|
 | `contracts/` | Every contract: JSON Schemas and their documents ([ADR 0004](0004-document-formats.md)). `requirements/`, `profile/`, `role/`, `responsibilities/` (the default catalogue, as data: [ADR 0005](0005-roles-and-responsibilities-format.md)), `skill/`, `workflow/`, `rule/`, `change/`, `decision/`, `memory/`, `bundle/`, `adapter/` (manifest and protocol: [ADR 0003](0003-adapter-mechanism.md)), `capabilities/<capability>/`, `cli/`, `tool-server/` | Schemas and Markdown |
 | `core/` | The engine, CLI and tool server, with their unit tests | .NET ([ADR 0001](0001-core-and-cli-language.md)) |
-| `adapters/` | Reference adapters, one folder each: `adapters/<capability>/<adapter-name>/`, each with its own tests. Instruction packs for AI tools (M1-03) are adapters too, under `adapters/ai-tool/` | Any language, each adapter its own |
+| `adapters/` | Reference adapters, one folder each: `adapters/<capability>/<adapter-name>/`, each with its own tests. Instruction packs for AI tools (M1-03) are adapters too, under `adapters/ai-tool/`, and so are not in the bundle (M1-01.R3; M1-01's description no longer lists agent instruction files, to match) | Any language, each adapter its own |
 | `roles/` | Default role manifests | Markdown |
 | `skills/` | Default skill packs (process skills only; technology skills ship with their adapters) | Markdown |
 | `workflows/` | Default workflow patterns (M3-03) | Markdown |
@@ -47,27 +47,29 @@ The **bundle** (M1-01) is built from `contracts/`, `roles/`, `skills/`, `workflo
 
 ## The dependency rule
 
-"Depends on" means: names a path in, references, imports, includes or builds from. Test input is allowed only where the table says so.
+"Depends on" means: names a path in, references, imports, includes or builds from. **Test input** means a test reads files from another area as data, without referencing its code or shipping it; it is allowed only where the table says so.
 
 | Area | May depend on | Must never depend on |
 |---|---|---|
 | `contracts/` | nothing | anything else |
-| `core/` | `contracts/` | `adapters/`, `roles/`, `skills/`, `workflows/`, `templates/`, `samples/` (unit tests use their own fixtures) |
-| `adapters/` | `contracts/`; each adapter only on itself | `core/`, any other adapter, `roles/`, `skills/`, `workflows/`, `samples/` |
+| `core/` | `contracts/`; its tests may read `samples/` as test input | `adapters/`, `roles/`, `skills/`, `workflows/`, `templates/`; never ships anything from `samples/` |
+| `adapters/` | `contracts/`; each adapter only on itself; its tests may read `samples/` as test input | `core/`, any other adapter, `roles/`, `skills/`, `workflows/`; never ships anything from `samples/` |
 | `roles/` | `contracts/`, `skills/` (by id) | `core/`, `adapters/`, `samples/` |
 | `skills/` | `contracts/` | `core/`, `adapters/`, `roles/`, `samples/` |
 | `workflows/` | `contracts/`, responsibilities by id | `core/`, `adapters/`, role ids, `samples/` |
 | `templates/` | `contracts/` | `core/`, `adapters/`, `samples/` |
-| `samples/` | `contracts/` | `core/`, `adapters/` (adapters and the core may *read* samples as test input; samples never reference them) |
+| `samples/` | `contracts/`. The test profiles in `samples/profiles/` name adapter ids and their pinned versions, as data | Any code in `core/` or `adapters/`. Nothing depends on `samples/` except as test input |
 | `conformance/` | `contracts/`, `samples/` as test input, and the built CLI as a black box | `core/`'s source, `adapters/` |
 | `scripts/`, `spikes/`, `docs/` | anything, to read | nothing may depend on them |
 
 Two bindings keep the rule true at run time, not just in the source:
 
 - **Capability binding.** The core finds adapters only through the capability bindings in a profile, and talks to them only through the adapter protocol. No adapter id appears in `core/` (M4-03.V1's lint, and M0-03's check).
-- **Responsibility binding.** Gates, workflows and tool permissions name responsibility ids, never role ids. No role id appears in `workflows/` or `core/` (M3-03.V2's lint).
+- **Responsibility binding.** Gates, workflows and tool permissions name responsibility ids, never role ids. No role id appears in `workflows/` (M3-03.V2's lint) or in `core/` (M0-03's check).
 
-Also checked: no sample-domain term appears outside `samples/` (and the documents that describe the samples), and no .NET project, type or package appears outside `core/` except in an adapter that is itself written in .NET.
+Also checked: no sample-domain term appears in `core/`, `contracts/`, `roles/`, `skills/`, `workflows/` or `templates/` (illustrations in documentation are allowed: examples illustrate); and no .NET project, type or package appears outside `core/` except in an adapter that is itself written in .NET, or as a pinned version named as data in `samples/profiles/`.
+
+This matches [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) section 3: samples are test input to the areas they test, and nothing depends on them otherwise.
 
 ## Consequences
 

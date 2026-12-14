@@ -54,6 +54,8 @@ Every repository adapter declares its limits in its manifest, for example: wheth
 
 ### The neutral history format
 
+*Alternatives:* each adapter's own export only. Rejected: M2-07.V1 moves a suite between two adapters with its history, which needs one format both understand. An adapter's own export is still offered as an extra.
+
 So that the owner can always take everything and leave, and so that a suite can move between repository adapters with its history (M2-07.V1), `export` and `import` use one language-neutral format, with a schema under the capability's contract: a folder holding, for each change in order, its id, its parent changes, who made it, when and why, and the files it changed with their full content or their removal; plus the proposals and their state. Any adapter can also offer its technology's own export as an extra.
 
 ### Optional, separate capabilities
@@ -62,7 +64,7 @@ Issue tracking, review discussions, enforcement of protected states by a hosting
 
 ### Examples (not defaults)
 
-- A reference adapter that wraps a distributed version control system (for example git), running on the owner's own machine: free and offline, the proposal for owners with no preference (M2-07.R2). Proposals map to branches, acceptance to a merge recorded with the gate.
+- A reference adapter that wraps a distributed version control system (for example git), running on the owner's own machine: free and offline; for example, the free, local option proposed to owners with no preference (M2-07.R2), as a proof, never a default. Proposals map to branches, acceptance to a merge recorded with the gate.
 - A hosting service's adapter (for example GitHub's or GitLab's) adding the optional capabilities, offered as an informed choice.
 - A test-only adapter: a plain folder with an append-only change log (M2-07.V1).
 

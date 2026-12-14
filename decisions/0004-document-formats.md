@@ -35,6 +35,8 @@ Change 0001 set the direction: **Markdown for documents people read and write, w
 
 ## Decision 2: files only machines read
 
+*Alternatives:* YAML for these too, for one format everywhere. Rejected: YAML has several readings of the same text, and hashes must be identical in every language. No other alternative is worth an owner's attention.
+
 - **JSON**, with a schema, for files that only machines read and write: pins and their integrity hashes, the inherited-copy stamp, the bundle stamp, the decision log's tamper-evident index, adapter protocol messages ([ADR 0003](0003-adapter-mechanism.md)), the requirements model ([ADR 0002](0002-requirements-language.md)), and adapters' technology state.
 - **Hashes are taken over canonical JSON** (RFC 8785, the JSON Canonicalization Scheme), so every implementation in every language gets the same hash from the same content.
 - YAML is not used for machine-only files: JSON has one reading, everywhere.
@@ -51,6 +53,8 @@ Change 0001 set the direction: **Markdown for documents people read and write, w
 
 ## Decision 4: ids
 
+*Alternatives:* generated ids (for example random or numbered), which never clash but mean nothing to people reading a gate or a profile; or free-form names, which change when wording changes. Readable, fixed ids are recommended.
+
 - **Ids that are shared across files**, such as roles, responsibilities, skills, capabilities, workflows, rules, apps and suites, are lower-case kebab case: letters `a` to `z`, digits and single hyphens, starting with a letter, at most 64 characters. For example `business-analyst`, `approve-security`, `storage`.
 - **Adapter ids** carry their publisher, so independently written adapters can't collide: `<publisher>/<name>`, each part following the rule above. Quorfee's reference adapters use the publisher `quorfee`.
 - **Ids inside one document**, such as a requirement's things, details and rules, follow that document's contract (M4-01 for requirements).
@@ -58,6 +62,8 @@ Change 0001 set the direction: **Markdown for documents people read and write, w
 - **Responsibility ids name an action and its object** (`approve-security`, `derive-tests`). **Role ids name the role** (`security-officer`). [ADR 0005](0005-roles-and-responsibilities-format.md) has the detail.
 
 ## Decision 5: versions of formats
+
+*Alternatives:* one version for all of Quorfee's formats together. Rejected: a change to one kind would force every file of every kind to be re-stamped.
 
 - Each kind of document has its own format version, in its `format` field. A minor change (a new optional field) needs no change to existing files. A major change comes with a migration that `quorfee upgrade` runs, through a Change.
 - A file in a format version the core doesn't know is refused with an informer, never guessed at.

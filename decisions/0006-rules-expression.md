@@ -64,7 +64,7 @@ A check compares **facts** with what the rule allows. Facts are named values the
 | `checker` | An out-of-process checker program decides | Anything the kinds above can't express |
 
 - Each kind has a schema under `contracts/rule/`. Adding a kind is a contract change, through a Change.
-- **A checker** is a program, in any language, run through the adapter protocol ([ADR 0003](0003-adapter-mechanism.md)) with operation `check`, receiving the facts and returning pass, or a violation in plain words. It runs with the same limits as an adapter program, and is pinned the same way.
+- **A checker** is a program, in any language, run through the adapter protocol ([ADR 0003](0003-adapter-mechanism.md)) for a capability named `rule-checker` with one operation, `check`, defined under `contracts/rule/`, receiving the facts and returning pass, or a violation in plain words. It runs with the same limits as an adapter program, and is pinned the same way.
 - **An existing policy engine (Option B) can be used as a checker.** An owner who already has policies in such a language keeps them: a checker adapter wraps the engine. Quorfee doesn't make anyone learn it.
 
 ### Violations

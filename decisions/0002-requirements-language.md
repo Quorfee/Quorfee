@@ -67,7 +67,7 @@ This is enforced three ways: the model's schema has no construct for them; `quor
 
 ### 4. Versioning
 
-- The language has its own version, separate from Quorfee's release version. Every requirements file says which version it is written in.
+- The language has its own version, separate from Quorfee's release version. Every requirements file says which version it is written in, in its `format: requirements/<major>` field ([ADR 0004](0004-document-formats.md)): the format's major version *is* the language's major version. The model carries the full version (for example `"language": "1.0"`).
 - Adding an optional construct is a minor version. Anything that would change what an existing requirement means is a major version, made through a Change, with a way to read older requirements into the new model.
 - Adapters declare which versions they can consume ([ADR 0003](0003-adapter-mechanism.md)).
 

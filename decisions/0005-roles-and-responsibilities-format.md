@@ -80,6 +80,8 @@ Keeps requirements free of technology, and challenges anything that creeps in.
 
 ### Id rules
 
+*Alternatives:* none worth an owner's choice: these follow from [ADR 0004](0004-document-formats.md) and keep the ids the backlog already uses.
+
 As [ADR 0004](0004-document-formats.md), Decision 4, plus:
 
 - **Responsibility ids name an action and what it acts on**: `approve-security`, `derive-tests`, `capture-requirements`. The verb comes first.

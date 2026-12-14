@@ -17,7 +17,7 @@ They are **not defaults and not recommendations**. No suite gets them unless its
 
 ## What a profile binds
 
-A technology profile is the set of adapters a profile binds, one per capability ([ADR 0003](0003-adapter-mechanism.md)). This record decides the app technology the two reference profiles use, which M4-03, M4-06 and M5-02 build as adapters:
+A technology profile is the set of adapters a profile binds, one per capability ([ADR 0003](0003-adapter-mechanism.md)). This record decides the app technology the two reference profiles use, which later Features build as adapters (see Consequences):
 
 | Concern | Profile A: .NET | Profile B: TypeScript/React |
 |---|---|---|
@@ -27,13 +27,15 @@ A technology profile is the set of adapters a profile binds, one per capability 
 | Data access | Entity Framework Core | None: a thin data module generated for each app |
 | Storage | A relational database: SQLite, one database file | JSON files on disk (confirmed by the owner) |
 | Upgrades of stored data | Entity Framework Core migrations | A data format version, with upgrade steps run at start, keeping the previous file as a backup |
-| Test interface | An HTTP API with JSON bodies, to one declared contract shared by both (M4-03.R6) | The same |
+| Test interface | An HTTP API with JSON bodies, to one declared contract shared by both. This is the reference profiles' choice, so one test adapter serves both in the swap test; M4-03.R6 still lets any adapter declare its own | The same |
 
 Capabilities not listed here (identity, hosting and deployment, other form factors) are decided by the Features that build them (M4-04, M5-06, M6-01 to M6-06), for each profile, through the same gate.
 
 The two profiles are chosen to **differ as much as possible** while each is a usual, well-supported way to build a business app: a different language, server-rendered screens against a browser app, a relational database against plain files, a mapping library against none, and schema migrations against versioned data. A requirement that runs on both is unlikely to have leaned on either.
 
 ## Options considered
+
+Runtime, server and data access for A (.NET, ASP.NET Core, Entity Framework Core) and the runtime and screens for B (Node.js, TypeScript, React) are not reopened here: they are what M0-02.T4 and the owner's choices of the two profiles (exception E3) set. The options below are for what was still open.
 
 ### Profile A
 
@@ -63,7 +65,7 @@ Everything named above is open source under permissive licences: .NET, ASP.NET C
 
 ## Consequences
 
-- **M4-03** builds both storage adapters and the shared test interface contract. **M4-06 and M6-02** build both UI adapters. **M5-02** generates on A first, then **M5-09** swaps to B with no requirement change, for both sample domains.
+- **M4-03** builds both storage adapters and the shared test interface contract. **Both reference UI adapters must exist by M5-09** (Iteration 6), which swaps to B including its screens. Profile A's is built with the first slice (M5-02, rendering M4-06's technology-free UI definition); M6-02 (Iteration 7) generalises UI generation later. Which Feature builds profile B's UI adapter is not yet stated in the backlog: see the informer below. **M5-02** generates on A first, then **M5-09** swaps to B with no requirement change, for both sample domains.
 - **The test profiles** live under `samples/profiles/` ([ADR 0008](0008-quorfee-repository-layout.md)), as exception E3 says. They are never copied into the bundle or a starter.
 - **Changing a reference profile** is a Change to this record, approved by the owner. It changes no requirement.
 - **The spike's briefs become adapter skills.** What the briefs told a generator about each stack moves into the adapters' skills and templates, in M4-03 and M4-06, with the lessons in report section 10.
@@ -74,3 +76,10 @@ Recorded on 14 December 2026, in conversation, while this record was proposed:
 
 1. **Storage for A:** SQLite for the reference profile, with PostgreSQL added under M5-06 when a shared database server is needed. Agreed.
 2. **Server for B:** Fastify, rather than Node.js's built-in server as in the spike. Agreed.
+
+## Informer for the owner
+
+**Profile B's UI adapter has no Feature before M5-09.** M5-09 swaps a sample app to profile B, screens included, in Iteration 6, but the backlog builds UI adapters generally only in M6-02 (Iteration 7). The options:
+- **(a) Add a Task to M5-09** to build profile B's UI adapter *(recommended: smallest change, and the swap test is what needs it)*.
+- **(b) Move the reference UI adapters into M5-02**, so both exist from the first slice.
+- **(c) Move M6-02 before M5-09.**

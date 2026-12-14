@@ -26,6 +26,8 @@
 
 ## Decision 1: what an adapter is
 
+*Alternatives:* an adapter as code only (a library or program with no manifest or skills). Rejected: [LAYERS.md](../LAYERS.md) defines an adapter as data, templates and skills, plus a program only where code is needed, and the core must read limits and terms without running anything.
+
 An adapter is a versioned **package** with:
 
 | Part | Holds | Read by |
@@ -74,11 +76,15 @@ Every program can offer these common operations; each capability's contract adds
 
 ## Decision 3: changing apps in place
 
+*Alternatives:* regenerate the whole app from the requirements at every change. Rejected by the owner in [Change 0005](../changes/0005-feasibility-spike-decision.md) ("adjust"): in the spike it lost data and drifted.
+
 - A change to the requirements is built as a change to the app as it is, with its memory and technology state (M5-02.R6). `apply` receives the previous model, the new model and the technology state, never the new model alone.
 - The **technology state** is kept in the app repository, in the adapter's own area, in a format the adapter owns and versions. The core stores it and hands it back. It never reads inside it, and it never goes into the requirements.
 - **Rebuilding** from nothing (a lost app, or a new technology) is an informed choice, with a declared conversion as one option. Without one, the rebuild is refused and an informer raised.
 
 ## Decision 4: versioning, pinning and swapping
+
+*Alternatives:* date-based versions (for example `2026.12`), or floating to the latest version. Semantic versioning is recommended because it tells an owner whether an upgrade can break an app, which is what the informer needs; floating is ruled out by pinning (M2-08, Change 0005).
 
 - **Adapters use semantic versioning.** A major version means existing apps may need a conversion or a requirement may no longer be met; a minor version adds without breaking; a patch fixes.
 - **The manifest declares** which protocol, capability contract and requirements-language versions it supports. The core refuses a combination that isn't declared, and raises an informer.

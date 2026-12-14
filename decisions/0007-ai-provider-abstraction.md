@@ -39,12 +39,13 @@ AI providers are adapters for a capability named `ai-provider`, using the mechan
 
 ### The default provider: the owner's own AI tool
 
-- A built-in provider, `host`, hands the role task back to the AI tool the person is using, through the instruction pack or chat tool server, and receives the result the same way. No key, no extra provider.
+- `host` is a route in the core, not an adapter: it hands the role task back to the AI tool the person is using, through the instruction pack or chat tool server, and receives the result the same way. No key, no extra provider. Because it is not an adapter id, it is the one provider name the core may know; M0-03's check allows `host` by name and no other.
 - If no AI tool is connected (for example unattended work), a role assigned to `host` can't run. The core raises an informer: wait, or assign the role to a provider adapter.
 
 ### The profile assigns
 
 - Each role is assigned to people, or to a provider and model, in the profile ([ADR 0005](0005-roles-and-responsibilities-format.md)). Unassigned AI roles use `host`.
+- **Separation of duties still applies on `host`.** An AI actor is a role on one provider and model ([ADR 0010](0010-repository-capability.md)), so two AI roles on `host` share a model. A profile that leaves both sides of an incompatible pair on `host`, or on the same provider and model, is refused unless the owner records it as an informed choice (M3-01.R2). The informer offers to move one side to a provider adapter.
 - The core only ever calls providers the profile names. Each provider adapter's manifest declares the hosts it talks to, and nothing else is allowed (M3-04.R2).
 - **Keys** come from the owner's secret store, through its own adapter, and are handed to the provider adapter only when it runs. They are never written to a repository, a log or a Change.
 - **Terms:** each provider adapter's manifest links the provider's terms and usage policies, and declares known restrictions in a form the core can compare with the planned use (for example the kinds of data it may receive, or uses it forbids). A possible conflict raises an informer before the first call (M3-04.R3).
