@@ -2,7 +2,7 @@
 
 One picture of how Quorfee fits together, so every later decision uses the same words. Terms are defined in the [glossary](GLOSSARY.md).
 
-> Written for M0-01 (Task M0-01.T2). Owned by the Architect role (`guard-contracts`). This is an overview, not a decision: the repository layout, the dependency rule and the contract formats are proposed here only as far as the Vision and the backlog already fix them, and are settled by the decision records of M0-02. Where those differ, this document is updated to match them.
+> Written for M0-01 (Task M0-01.T2). Owned by the Architect role (`guard-contracts`). This is an overview, not a decision: the repository layout, the dependency rule and the contract formats are settled by the decision records in [decisions/](../decisions/README.md), accepted by the owner on 14 December 2026. Where those differ, this document is updated to match them.
 
 Quorfee is a framework, not an app ([ETHOS.md](../ETHOS.md)). Everything below is about keeping two lines visible and keeping each [layer](GLOSSARY.md#layer) in its own lane ([LAYERS.md](../LAYERS.md)):
 
@@ -147,45 +147,56 @@ The reviewer offers the split (M7-04). The technology in the edit never goes int
 
 ## 3. Repository areas and the dependency rule
 
-Quorfee's own code is kept in separate areas, so no layer can lean on another except through a contract. The areas named so far are below. M0-02 confirms them, and M0-03 enforces the rule in CI.
+Quorfee's own code is kept in separate areas, so no layer can lean on another except through a contract. The areas and the rule below are settled by [ADR 0008](../decisions/0008-quorfee-repository-layout.md), which wins if they ever disagree, and M0-03 enforces the rule in CI.
 
 ```mermaid
 flowchart TB
-  CONTRACTS["contracts/<br/>language-neutral schemas:<br/>requirements language, profile,<br/>role manifests, responsibilities,<br/>adapter interface, capabilities"]
-  CORE["core/<br/>the engine (.NET, kept inside)"]
+  CONTRACTS["contracts/<br/>language-neutral schemas:<br/>requirements model, profile,<br/>role manifests, responsibilities,<br/>adapter interface, capabilities"]
+  CORE["core/<br/>the engine, CLI and tool server<br/>(.NET, kept inside)"]
   ADAPTERS["adapters/<br/>any language, out of process"]
   ROLES["roles/<br/>role manifests"]
   SKILLS["skills/<br/>skill packs"]
+  WORKFLOWS["workflows/<br/>workflow patterns"]
+  TEMPLATES["templates/<br/>what the bundle installs"]
   SAMPLES["samples/<br/>golf society, business analysis,<br/>test profiles"]
+  CONFORMANCE["conformance/<br/>black-box tests of the<br/>CLI and tool server"]
 
   CORE --> CONTRACTS
   ADAPTERS --> CONTRACTS
   ROLES --> CONTRACTS
-  ROLES --> SKILLS
+  ROLES -- "skills by id" --> SKILLS
   SKILLS --> CONTRACTS
+  WORKFLOWS -- "responsibilities by id" --> CONTRACTS
+  TEMPLATES --> CONTRACTS
   SAMPLES --> CONTRACTS
-  SAMPLES -. "as test input" .-> CORE
-  SAMPLES -. "as test input" .-> ADAPTERS
-  SAMPLES -. "as test input" .-> ROLES
-  SAMPLES -. "as test input" .-> SKILLS
+  CONFORMANCE --> CONTRACTS
+  CORE -. "tests read as test input" .-> SAMPLES
+  ADAPTERS -. "tests read as test input" .-> SAMPLES
+  CONFORMANCE -. "reads as test input" .-> SAMPLES
+  CONFORMANCE -. "runs the built CLI as a black box" .-> CORE
 ```
 
-An arrow means "may depend on"; a dotted arrow means "may use as test input only". The rule:
+A solid arrow means "may depend on". A dotted arrow means a test may read the other area as data, or run what it builds, without referencing its code or shipping anything from it. **Depends on** means names a path in, references, imports, includes or builds from. The rule:
 
 | Area | May depend on | Must never depend on |
 |---|---|---|
 | `contracts/` | nothing | anything else |
-| `core/` | `contracts/` | any adapter, any role, any sample |
-| `adapters/` | `contracts/` | `core/`, roles, samples |
-| `roles/` | `contracts/`, `skills/` | `core/`, adapters, samples |
-| `skills/` | `contracts/` | `core/`, adapters, samples |
-| `samples/` | `contracts/` (and, as test input, the areas it tests) | nothing depends on `samples/` |
+| `core/` | `contracts/`; its tests may read `samples/` as test input | `adapters/`, `roles/`, `skills/`, `workflows/`, `templates/`; never ships anything from `samples/` |
+| `adapters/` | `contracts/`; each adapter only on itself; its tests may read `samples/` as test input | `core/`, any other adapter, `roles/`, `skills/`, `workflows/`; never ships anything from `samples/` |
+| `roles/` | `contracts/`, `skills/` (by id) | `core/`, `adapters/`, `samples/` |
+| `skills/` | `contracts/` | `core/`, `adapters/`, `roles/`, `samples/` |
+| `workflows/` | `contracts/`, responsibilities by id | `core/`, `adapters/`, role ids, `samples/` |
+| `templates/` | `contracts/` | `core/`, `adapters/`, `samples/` |
+| `samples/` | `contracts/`; the test profiles in `samples/profiles/` name adapter ids and their pinned versions, as data | any code in `core/` or `adapters/`. Nothing depends on `samples/` except as test input |
+| `conformance/` | `contracts/`, `samples/` as test input, and the built CLI as a black box | `core/`'s source, `adapters/` |
+| `scripts/`, `spikes/`, `docs/` (support areas) | anything, to read | nothing may depend on them |
 
-- **The core binds to capabilities, never to an adapter.** It finds adapters through the [capabilities](GLOSSARY.md#capability) they declare, and talks to them through a language-neutral protocol, out of process.
-- **Gates bind to responsibilities, never to role names.** The core finds who may pass a gate through the [responsibility](GLOSSARY.md#responsibility) it needs, and the profile says who holds it.
+- **The core binds to capabilities, never to an adapter.** It finds adapters through the [capabilities](GLOSSARY.md#capability) they declare, and talks to them through a language-neutral protocol, out of process. No adapter id appears in `core/`.
+- **Gates bind to responsibilities, never to role names.** The core finds who may pass a gate through the [responsibility](GLOSSARY.md#responsibility) it needs, and the profile says who holds it. No role id appears in `core/` or `workflows/`.
 - **No contract is a .NET type.** Anyone can write an adapter, a role or a skill in any language without knowing what the core is written in.
+- **The bundle** (M1-01) is built from `contracts/`, `roles/`, `skills/`, `workflows/` and `templates/` only, never from `core/`, `adapters/`, `samples/` or `conformance/`.
 
-A suite repository, and an app repository, have their own layouts. Those are separate from this one and are also decided in M0-02 ([SUITE_REPOSITORY.md](../SUITE_REPOSITORY.md)).
+A suite repository, and an app repository, have their own layouts, separate from this one ([ADR 0009](../decisions/0009-suite-and-app-repository-layouts.md), [SUITE_REPOSITORY.md](../SUITE_REPOSITORY.md)). Quorfee's own repository is both: its source follows this layout, and its governance files sit where ADR 0009 puts a suite's.
 
 ## 4. Roles, concerns and the Lifecycle
 

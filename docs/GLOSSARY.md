@@ -2,7 +2,7 @@
 
 One agreed definition for each term Quorfee uses. Where a term has its own document, the entry is a short summary and links to it, and that document wins if they ever disagree. The Vision documents ([ETHOS.md](../ETHOS.md) and those it lists) always win.
 
-> Written for M0-01 (Feature issue M0-01, Task M0-01.T1). Owned by the Architect role (`guard-contracts`). Terms marked *provisional* depend on decisions not yet accepted: the decision records of M0-02 and the role catalogue of M3-01. When those land, they update this file through the usual pull request.
+> Written for M0-01 (Feature issue M0-01, Task M0-01.T1). Owned by the Architect role (`guard-contracts`). Terms marked *provisional* depend on decisions not yet accepted: the licensing decision of M0-04 and the role catalogue of M3-01. When those land, they update this file through the usual pull request. The decision records of M0-02 were accepted by the owner on 14 December 2026, and this file matches them.
 
 The [architecture overview](ARCHITECTURE.md) shows how these terms fit together.
 
@@ -18,6 +18,9 @@ The fast-changing part, where the value is: an [app](#app)'s [requirements](#req
 
 ### Requirement
 A goal or need written in the users' own language. It may name open standards and compliance goals (for example OAuth 2.0, WCAG, GDPR). It never names a product, vendor, framework or implementation, and never mentions tables, column types or *how* something is done. Changing technology changes no requirement. See principle 5 in [ETHOS.md](../ETHOS.md). Quorfee's own requirements follow the same rule (see [Quorfee's own backlog](#quorfees-own-backlog)).
+
+### Requirements model
+What the core reads an app's requirements into: a language-neutral document with a published schema under `contracts/`. Requirements are written as structured Markdown for people; adapters, checks and tests use the model, never the Markdown, so a change to how requirements are written never reaches an adapter. See [ADR 0002](../decisions/0002-requirements-language.md).
 
 ### Adapter
 The piece that makes requirements work on one technology choice: a storage provider, data access, a UI framework, a host, an identity provider, a repository, an AI platform. It wraps existing technology rather than reinventing it, knows its own limits, and raises an [informer](#informer) when a need goes beyond them. Chosen at suite level and swappable without changing a requirement. An adapter meets one or more [capabilities](#capability). See [ADAPTERS.md](../ADAPTERS.md).
@@ -62,6 +65,9 @@ The owner's suite-level answers, captured once by the [setup interview](#setup-i
 
 ### Rule
 A suite-level constraint the owner's apps must keep, such as "requirements contain no technology". Rules are machine-checkable where possible (`quorfee check`) and change-controlled like everything else. Feature M2-04. See [ORGANISATIONS.md](../ORGANISATIONS.md).
+
+### Fact
+A named value the core and adapters publish about a suite, an app or a change, with a schema: for example `storage.location`, `adapters.in-use` or `change.approvals`. A [rule](#rule)'s check compares facts with what the rule allows, so rules never need to know the technology behind them. See [ADR 0006](../decisions/0006-rules-expression.md).
 
 ### Change
 The single way anything in Quorfee changes: apps, profiles, adapters, rules, processes, roles, skills and the Vision itself. A Change records what, why, who asked, who approved and its status, and passes the gate the profile sets. Quorfee's own Changes are in [changes/](../changes/). The record format is settled by M2-06.
@@ -127,6 +133,9 @@ One of three groups of roles: **Managerial** (approve and direct), **Supportive*
 ### Separation of duties
 Some pairs of responsibilities are **incompatible**: one role or one actor must not hold both, for example building an app (`build-app`) and verifying it (`verify-app`). Holding an incompatible pair is rejected unless the owner records it as an informed choice. Feature M3-01.
 
+### The `host` route
+How an AI role's work goes to the AI tool the person is already using (through its [instruction pack](#instruction-pack) or the [chat tool server](#chat-tool-server)), with no key and no extra provider. It is a route in the core, not an adapter, and the one provider name the core may know. AI roles the profile doesn't assign to a provider use it. For [separation of duties](#separation-of-duties), two AI roles on the same provider and model, `host` included, count as one [actor](#actor). See [ADR 0007](../decisions/0007-ai-provider-abstraction.md).
+
 ### Skill
 What a role uses to do its work: a method, known framework or technique (for example ITIL change management or BPMN process modelling for an AI role). Quorfee prefers enabling skills to long lists of prohibitions. For a human, skills come from training and are respected, not assigned. See [AI_SKILL_BASED.md](../AI_SKILL_BASED.md), [HI_TRAINING_BASED.md](../HI_TRAINING_BASED.md). Feature M3-02.
 
@@ -142,13 +151,13 @@ One of the parts of Quorfee that each own their own concerns: suite level, requi
 Anything that crosses a layer boundary other than through a declared contract, such as a product name in a requirement or a core-language type in a contract. A leak that seems necessary is raised as a challenge or an informer, never made quietly.
 
 ### Contract
-*Provisional until M0-02.* The declared, versioned, change-controlled agreement where two layers meet: a plain, open, language-neutral format with a schema (never a type in the core's language). Examples: the requirements language, the profile, role manifests, the responsibility catalogue, the adapter interface, each capability and an app's [test interface](#test-interface). Contracts will live in `contracts/`.
+The declared, versioned, change-controlled agreement where two layers meet: a plain, open, language-neutral format with a schema (never a type in the core's language). Examples: the [requirements model](#requirements-model), the profile, role manifests, the responsibility catalogue, the adapter interface, each capability and an app's [test interface](#test-interface). Every contract is a JSON Schema with its document, under `contracts/` ([ADR 0004](../decisions/0004-document-formats.md), [ADR 0008](../decisions/0008-quorfee-repository-layout.md)).
 
 ### Test interface
 How tests drive an app: declared by each adapter for the apps it builds, in a language-neutral format, and versioned as a [contract](#contract), so the same test adapter keeps working between builds. Feature M4-03 (M4-03.R6), from [Change 0005](../changes/0005-feasibility-spike-decision.md).
 
 ### Capability
-*Provisional until M0-02.* Something an app or suite needs from technology, stated without naming any: for example storage, hosting, identity, repository, or an AI provider. Each capability is a [contract](#contract) under `contracts/capabilities/`; an [adapter](#adapter) declares which capabilities it meets, and the core binds to capabilities, never to a particular adapter.
+Something an app or suite needs from technology, stated without naming any: for example storage, hosting, identity, repository, or an AI provider. Each capability is a [contract](#contract) under `contracts/capabilities/`; an [adapter](#adapter) declares which capabilities it meets, and the core binds to capabilities, never to a particular adapter. See [ADR 0003](../decisions/0003-adapter-mechanism.md).
 
 ### Core (Quorfee core)
 Quorfee's own engine: the CLI, checks, and the role and workflow engine. Written in .NET (an owner decision, [SELF_APPLIED.md](../SELF_APPLIED.md) E2), which must never leak out of it. Kept thin enough to be rewritten in weeks.
@@ -163,7 +172,7 @@ Turning an app's data into information and using it for decisions, from short-li
 
 ### Area
 Three meanings, always clear from context:
-- **Repository area:** one of the separate parts of Quorfee's own code (`contracts/`, `core/`, `adapters/`, `roles/`, `skills/`, `samples/`), with a dependency rule between them ([architecture](ARCHITECTURE.md), section 3).
+- **Repository area:** one of the separate parts of Quorfee's own code (`contracts/`, `core/`, `adapters/`, `roles/`, `skills/`, `workflows/`, `templates/`, `samples/`, `conformance/`, and the support areas `scripts/`, `spikes/` and `docs/`), with a dependency rule between them ([architecture](ARCHITECTURE.md), section 3; [ADR 0008](../decisions/0008-quorfee-repository-layout.md)).
 - **Areas** in [IDEAS.md](../IDEAS.md): the [owner types](#owner) (organisations, individuals, creatives).
 - **Area** of a Task in [ISSUES.md](../ISSUES.md): which part of the work a Task touches.
 
@@ -174,6 +183,9 @@ The stages every app (and every profile, rule, process, role and skill) moves th
 
 ### Repository
 To Quorfee, anything that can keep full history with attribution, be shared with access the owner controls, hold a proposed change apart until it passes its gate, and be copied in full by its owner. It is a [capability](#capability), met by a repository adapter. See [SUITE_REPOSITORY.md](../SUITE_REPOSITORY.md).
+
+### Neutral history format
+The one language-neutral format every repository adapter can export to and import from: for each change in order, its id, its parent changes, who made it, when and why, and the files it changed; plus proposals and their state. It is how an owner can always take everything and leave, and how a suite moves between repository adapters with its history. See [ADR 0010](../decisions/0010-repository-capability.md).
 
 ### Suite
 A set of apps sharing one owner, profile, rules, roles, adapters and theme, and optionally a [portal](#portal) and [master data](#master-data).
@@ -186,6 +198,9 @@ A repository for one app, holding its requirements, memory, issues, change recor
 
 ### Inheritance
 How an app takes the suite level: one way, from suite to app, as a pinned copy stamped with the suite version and an integrity check. An app may add to it but never quietly override it.
+
+### Pinned copy (`inherited.json`)
+What a standalone app holds of its suite: the suite's files as they were at one suite version, under `.quorfee/inherited/`, with `inherited.json` recording the suite's id and version, every file's path and hash, and one hash over that list. `quorfee check` validates the app against the copy alone, so nothing needs the suite to be reachable. See [ADR 0009](../decisions/0009-suite-and-app-repository-layouts.md).
 
 ### Bundle (Quorfee bundle, stack bundle)
 The installable package of Quorfee's skills, role definitions, workflows, schemas and templates. It holds no technology, adapter or profile answer. `quorfee init` installs it into a new suite repository. Feature M1-01.
