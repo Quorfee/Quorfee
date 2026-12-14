@@ -1,6 +1,6 @@
 # Change 0005: The feasibility spike decision: adjust
 
-- **Status:** Approved by the owner on 14 December 2026: **adjust**. Applied: the backlog edits below are made in the Features' spec files. The three informers at the end are still open for the owner.
+- **Status:** Approved by the owner on 14 December 2026: **adjust**. Applied: the backlog edits below are made in the Features' spec files. Of the three informers at the end, two are decided (V4 run; the spike's separation of duties accepted) and one is open (the CONSISTENCY.md wording).
 - **Kind:** Owner decision on the M0-05 feasibility spike (M0-05.R3), with the backlog edits that follow from it. No Vision document changes. One idea document is raised for the owner below, not edited.
 - **Requested by:** owner, in conversation, 14 December 2026
 - **Drafted by:** an AI agent session, acting for the architect role (`recommend-adapters`)
@@ -91,8 +91,10 @@ Each edit is to a Feature's spec file (`backlog/features/<ID>.md`). The IDs belo
 2. **M0-05.V4** *(since run: PASS WITH NOTES, see [REVIEW-V4.md](../spikes/feasibility/REVIEW-V4.md))*. When this Change was drafted, it hadn't been run. That is the Business Analyst's review of the requirements slice and the report (`keep-requirements-technology-free`). *Recommended:* run it before the owner decides, so the decision rests on a reviewed report. Alternatively, accept the report as merged and record V4 afterwards.
 3. **Separation of duties in the spike.** The same agent session built the apps and verified them as Tester. The results are recorded in the pull requests that closed M0-05.T2 ([#206](https://github.com/Quorfee/Quorfee/pull/206)) and T3 ([#207](https://github.com/Quorfee/Quorfee/pull/207)). *Recommended:* accept that for a throwaway spike, and record it here as an informed choice. Alternatively, have the V1 to V3 results re-run by a separate session acting as Tester.
 
+   **Decided by the owner on 14 December 2026: accepted.** For the M0-05 spike only, the same agent session building the apps and verifying them as Tester (M0-05.V1 to V3) is accepted as an informed choice, as [ISSUES.md](../ISSUES.md) allows ("unless the profile records that as an informed choice"). The reason: the spike's code is throwaway, and its findings were independently reviewed in M0-05.V4. This sets no precedent: separation of duties applies as usual to all other work.
+
 ## Applied
 
 Applied on 14 December 2026, after the owner chose adjust. Every edit above is in its Feature's spec file, and the requirement and test counts in [backlog/README.md](../backlog/README.md) are updated. No Feature's iteration, dependencies or Tasks changed. One difference from the draft: **M3-09.V4** uses a scripted building role rather than a real build, so that M3-09 (Iteration 3) doesn't depend on building, which comes in Iteration 6. The end-to-end case is covered by M4-01.V4 and M5-02.V6.
 
-The three informers above were not decided by applying this Change. They wait for the owner.
+The three informers above were not decided by applying this Change. Informers 2 and 3 have since been decided (see each). Informer 1 waits for the owner.
