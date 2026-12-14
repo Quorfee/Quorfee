@@ -33,14 +33,14 @@ It says **nothing** about the technology of the apps Quorfee helps build. That i
 
 | Option | For | Against |
 |---|---|---|
-| **A. .NET (C#)** *(owner's decision)* | Mature, open source (MIT) and supported on Linux, macOS and Windows. Long-term-support releases on a predictable yearly cycle. Self-contained single-file and native ahead-of-time builds, so users need no runtime. Strong standard library for files, processes, JSON and HTTP, which is most of what the core does. The owner's preference, so the owner can read, review and maintain the core. | Native builds must be made on each target OS (no full cross-compiling), so release builds need one runner per OS. Native ahead-of-time compilation restricts reflection-heavy libraries. Binaries are larger than Go's or Rust's. Shares a language with reference profile A, which risks the two being confused. |
-| **B. TypeScript on Node.js** | Very large ecosystem, familiar to many contributors, and the language of most chat tool server examples. | Needs Node.js installed, or a bundled runtime with larger binaries. Shares a language with reference profile B, the same confusion risk as A. Not the owner's preference. |
-| **C. Go** | Single static binaries, cross-compiled from one machine. Small and fast to start. | Smaller standard tooling for schema-driven code. Not the owner's preference, so review and maintenance would fall on others. |
-| **D. Rust** | Small, fast, safe binaries, cross-compiled. | Slowest to write and change, which works against keeping the core quick to rewrite. Not the owner's preference. |
+| **A. .NET (C#)** *(owner's decision)* | Mature, open source (MIT) and supported on Linux, macOS and Windows. Long-term-support releases on a predictable yearly cycle. Self-contained single-file and native ahead-of-time builds, so users need no runtime. Strong standard library for files, processes, JSON and HTTP, which is most of what the core does. The owner's choice. | Native builds must be made on each target OS (no full cross-compiling), so release builds need one runner per OS. Native ahead-of-time compilation restricts reflection-heavy libraries. Binaries are larger than Go's or Rust's. Shares a language with reference profile A, which risks the two being confused. |
+| **B. TypeScript on Node.js** | Very large ecosystem, familiar to many contributors, and the language of most chat tool server examples. | Needs Node.js installed, or a bundled runtime with larger binaries. Shares a language with reference profile B, the same confusion risk as A. Not the owner's choice. |
+| **C. Go** | Single static binaries, cross-compiled from one machine. Small and fast to start. | Smaller standard tooling for schema-driven code. Not the owner's choice. |
+| **D. Rust** | Small, fast, safe binaries, cross-compiled. | Slowest to write and change, which works against keeping the core quick to rewrite. Not the owner's choice. |
 
 ### Recommendation
 
-**Option A, .NET**, as the owner has decided. B, C and D each have real strengths, Go in particular for distribution, but none outweighs the owner being able to read, review and maintain Quorfee's own core. The containment rules below are what make the choice safe: because nothing outside the core depends on it, the choice can be revisited later through a Change ([OPEN_ADAPTATION.md](../OPEN_ADAPTATION.md)) without touching any requirement, profile, contract or adapter.
+**Option A, .NET**, as the owner has decided. B, C and D each have real strengths, Go in particular for distribution, and A meets every need the core has. The owner's reasons are their own and are not recorded here. The containment rules below are what make the choice safe: because nothing outside the core depends on it, the choice can be revisited later through a Change ([OPEN_ADAPTATION.md](../OPEN_ADAPTATION.md)) without touching any requirement, profile, contract or adapter.
 
 ### Version
 
@@ -64,7 +64,7 @@ M1-02.R1: nobody needs .NET installed to use Quorfee.
 
 - **A as the main way to get Quorfee**, for at least Windows (x64, Arm64), Linux (x64, Arm64) and macOS (Arm64, x64). If a library the core needs can't be compiled ahead of time, the release engineer raises an informer with B as the fallback, rather than switching quietly.
 - **B is the fallback**, used only as above.
-- **C is not offered at first.** It can be added later as an extra, never the main way, through a Change under M10-03 (release and versioning), if the owner wants it.
+- **C is not offered for now** (owner's decision, 14 December 2026). It is reconsidered later under M10-03 (release and versioning), and if added it is only ever an extra, never the main way.
 - The tool server for chat clients (M1-04) ships in the same binaries; the commands are M1-02's and M1-04's to define.
 - Signing, checksums, the software bill of materials and wrappers for OS package managers are M10-03's and M0-03's, and they wrap these same binaries. No channel may need .NET installed except C.
 
@@ -91,7 +91,9 @@ These rules are what make exception E2 *contained*. Each one names how it is che
 - **Release builds need a runner on each OS** (Decision 2A). This is a cost of the choice, not a leak: it stays in Quorfee's own build.
 - **Revisiting the choice** is a Change to this record and to E2. Because of rules 1 to 5, it touches no requirement, profile, contract, adapter or app.
 
-## Questions for the owner
+## Owner's decisions
 
-1. **The .NET tool package (Decision 2C).** Recommended: not at first; consider under M10-03. Do you want it from the start instead?
-2. **Your reasons.** This record gives the reason for .NET as your preference, so you can read, review and maintain the core. If there are other reasons you want recorded, they can be added before you approve.
+Recorded on 14 December 2026, in conversation, while this record was proposed:
+
+1. **The .NET tool package (Decision 2C):** left out for now, and considered later under M10-03.
+2. **The reasons for .NET:** the owner's own. This record states the choice and does not record the reasons.
