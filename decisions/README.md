@@ -1,6 +1,6 @@
 # Quorfee's decision records
 
-Quorfee's own architecture decisions (ADRs), written for Features [M0-02](../backlog/features/M0-02.md) and [M0-04](../backlog/features/M0-04.md). Each one has its options, their trade-offs and a recommendation. It is **proposed** until the owner accepts it by approving the pull request that adds it.
+Quorfee's own architecture decisions (ADRs), written for Feature [M0-02](../backlog/features/M0-02.md). Each one has its options, their trade-offs and a recommendation. It is **proposed** until the owner accepts it by approving the pull request that adds it.
 
 > They sit in `decisions/`, the suite's decision log ([ADR 0009](0009-suite-and-app-repository-layouts.md)). They use field lines until the decision log's check lands (M2-06), and then move to front matter ([ADR 0004](0004-document-formats.md)).
 
@@ -17,4 +17,3 @@ Quorfee's own architecture decisions (ADRs), written for Features [M0-02](../bac
 | [0009](0009-suite-and-app-repository-layouts.md) | Suite and app repository layouts, and how apps inherit | M0-02.T3 | Proposed |
 | [0010](0010-repository-capability.md) | The repository capability contract | M0-02.T3 | Proposed |
 | [0011](0011-reference-technology-profiles.md) | The two reference technology profiles | M0-02.T4 | Proposed |
-| [0012](0012-licensing-and-embedding.md) | Licensing and the embedding model | M0-04.T1 | Proposed |
