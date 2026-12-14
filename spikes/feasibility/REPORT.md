@@ -28,7 +28,7 @@ Can one set of technology-free requirements be turned into working apps on two v
 |---|---|---|
 | First generation, 20 automated tests | 20 pass | 20 pass |
 | After the change, 22 automated tests (adds AT-22 upgrade and AT-23 rationale) | 22 pass | 22 pass |
-| AT-11, a refused save keeps the person's typing (by browser) | pass, both times | pass, both times |
+| AT-11, a refused save keeps the person's typing (by browser; [A](results/a-dotnet-at11.txt), [B](results/b-typescript-at11.txt)) | pass, both times | pass, both times |
 | Briefs changed by the change scenario | no | no |
 
 Results are in [`results/`](results/). No test failed on either stack.
@@ -63,7 +63,7 @@ None reached them. The pressure points were:
 
 - **A way in for tests.** An HTTP API was needed to drive the apps. It was put in the briefs, not the requirements. That kept the requirements clean, but it left the API undeclared, and it drifted (section 5).
 - **Upgrades.** "Data survives an upgrade" stayed a user need. How, migrations or versioned files, stayed in the stacks. But the question in section 3 about existing data reads like a migration question. It is actually a requirement question, and the format needs a place for it.
-- **Concurrency, lengths, case.** "The second save never quietly overwrites the first", "at most 80 characters" and "ignoring upper and lower case" are what users say. Both stacks turned them into version columns, column sizes and collations on their own.
+- **Concurrency, lengths, case.** "The second save never quietly overwrites the first", "at most 80 characters" and "ignoring upper and lower case" are what users say. Each stack turned them into its own mechanisms: version numbers on each record, length checks, and case-insensitive name comparison (A through a unique upper-case copy of each name, B through a lower-case comparison).
 - **From the environment, not the requirements:** the newest database library needed a newer runtime than the brief's long-term support release, the SDK couldn't read the repository's git format, and a bundler version had an audit warning. Each was handled inside the app, and each is a choice that belongs to the adapter or the release role, not to the requirements.
 
 ## 5. Drift between generation runs (M0-05.V3)
@@ -72,7 +72,7 @@ Differences are counted once each, however many screens they repeat on. The full
 
 ### The same inputs twice (D1 against the original A)
 
-Both passed every test, and their recorded decisions agree on almost every point: navigation, ordering, trimming, name rules, conflict meaning, time zone. Even so, what a person sees differs on 9 of the 11 screens. Only the start screen is identical. **10 incidental differences**:
+Both passed every test, and their recorded decisions agree on almost every point: navigation, ordering, trimming, name rules, conflict meaning, time zone. Even so, what a person sees differs on 10 of the 11 screens: 9 at the same address, and the requirement screen, which moved to a new one. Only the start screen is identical. **10 incidental differences**:
 
 - "Remove" became "Remove…";
 - "Add actor" became "New actor", now with its own address;
@@ -97,7 +97,7 @@ Both passed every test, and their recorded decisions agree on almost every point
 
 - **Changing in place works.** In both stacks every code change sorted into intended or consequential. Neither made an incidental difference a person could see. The only incidental change was code tidying in A that no user sees.
 - **Decisions given back help, but not much.** D3 kept every recorded decision, so its navigation, ordering and conflict behaviour matched the original. But the decisions are prose. They never fixed button labels, field hints, headings, addresses or the API's names, so all of those were made again and came out differently. D3 also added four new incidental decisions of its own.
-- **Regenerating loses the data.** D2 and D3 both crashed when started on the data the original A had saved (`table "Actors" already exists`). Their fresh database setup collides with the old one. The recorded decisions are technology-free by design, so they can't carry the technology state an upgrade needs.
+- **Regenerating loses the data.** D2 and D3 both crashed when started on the data the original A had saved (`table "Actors" already exists`; logs in [`results/`](results/a-dotnet-d3-upgrade.log)). Their fresh database setup collides with the old one. The recorded decisions are technology-free by design, so they can't carry the technology state an upgrade needs.
 
 ## 6. Did file storage meet the non-functional needs?
 
@@ -138,7 +138,7 @@ Seven generation sessions in all. Token counts are the generating agents' own; t
 
 | Run | Elapsed | Agent tokens | Tool calls |
 |---|---|---|---|
-| A, first generation | about 8 minutes | 143,000 | 44 |
+| A, first generation | about 9 minutes | 143,000 | 44 |
 | B, first generation | about 7 minutes | 128,000 | 34 |
 | A, change in place | about 2 minutes | 111,000 | 21 |
 | B, change in place | about 1.5 minutes | 102,000 | 9 |
@@ -181,3 +181,12 @@ The whole of T2 and T3 ran in one session: about 45 minutes of wall-clock time f
 **Not stop.** Nothing found points at the idea failing. Every problem found has a home in a layer that already exists: requirements, adapters, memory or informers.
 
 The owner records the decision as a Change before Iteration 1 starts (M0-05.R3).
+
+## Corrections after review (M0-05.V4)
+
+The Business Analyst's review ([REVIEW-V4.md](REVIEW-V4.md)) found five claims the evidence didn't fully support. None changed a finding or the recommendation. Corrected on 14 December 2026:
+
+- Section 4 said both stacks used collations. Neither did; the wording now says what each did.
+- Section 5 said D1 differed on 9 of 11 screens. It is 10 of 11, counting the requirement screen that moved address.
+- Section 9 said A's first generation took about 8 minutes. It was about 9, as FINDINGS.md says.
+- Section 1's AT-11 result and section 5's crash message had no record in the repository. AT-11 was run again on both stacks and the output kept in `results/*-at11.txt`, with the script as `tests/at11-browser.cjs`. The D2 and D3 upgrade attempts were run again and the error kept in `results/*-upgrade.log`. Both gave the same result as before.

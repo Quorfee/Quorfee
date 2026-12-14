@@ -1,7 +1,7 @@
 {
   "stack": "a-dotnet",
   "label": "d3-upgrade",
-  "at": "2026-12-14T20:01:39.593Z",
+  "at": "2026-12-14T20:20:35.635Z",
   "counts": {
     "fail": 1
   },
@@ -10,7 +10,7 @@
       "id": "AT-22",
       "title": "Data survives an upgrade",
       "status": "fail",
-      "detail": "app exited (134) before answering; see /tmp/qf-a-dotnet-L4A5gQ/data.log"
+      "detail": "app exited (134) before answering; see /tmp/qf-a-dotnet-hIpIpd/data.log"
     }
   ]
 }

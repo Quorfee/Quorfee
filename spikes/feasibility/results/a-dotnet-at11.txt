@@ -1,0 +1,29 @@
+# AT-11 on app a-dotnet (requirements v2), 2026-12-14T20:20:44Z
+# Steps: give the name Ana; start a new requirement; type a statement; leave the title blank; save.
+# Pass if: the save is refused, the problem is shown beside the title, and the statement is still there.
+- main:
+  - paragraph:
+    - link "← Requirements":
+      - /url: requirements
+  - heading "New requirement" [level=1]
+  - alert: Nothing was saved. Please correct the details marked below.
+  - text: Reference Given when the requirement is first saved Title
+  - textbox "Title"
+  - text: Required. At most 100 characters.
+  - alert: Title is required.
+  - text: Statement
+  - textbox "Statement": Claims over 500 need a second approver before payment.
+  - text: Required. At most 4000 characters. Rationale
+  - textbox "Rationale"
+  - text: Optional. Why the business needs it. At most 1000 characters. Priority
+  - combobox "Priority":
+    - option "Must"
+    - option "Should" [selected]
+    - option "Could"
+    - option "Won't"
+  - text: Status Draft A new requirement starts as Draft. Process
+  - combobox "Process":
+    - option "(none)" [selected]
+  - button "Save"
+  - button "Cancel"
+STATEMENT VALUE: Claims over 500 need a second approver before payment.
