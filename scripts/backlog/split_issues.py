@@ -8,7 +8,9 @@ ISSUES.md and writes:
                             is never loaded into GitHub.
   backlog/TASKS.md          the Tasks, grouped by Feature. Staging input for
                             load_github.py. Deleted once the load is done,
-                            because GitHub then holds the Tasks.
+                            because GitHub then holds the Tasks (done on
+                            14 December 2026). Re-running this script would
+                            bring it back: delete it again afterwards.
   backlog/README.md         how the backlog works, and an index of Features.
 
 It was run once, against ISSUES.md as it was at commit f12c3c4, before that
