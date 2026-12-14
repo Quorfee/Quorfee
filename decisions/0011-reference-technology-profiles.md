@@ -65,7 +65,7 @@ Everything named above is open source under permissive licences: .NET, ASP.NET C
 
 ## Consequences
 
-- **M4-03** builds both storage adapters and the shared test interface contract. **Both reference UI adapters must exist by M5-09** (Iteration 6), which swaps to B including its screens. Profile A's is built with the first slice (M5-02, rendering M4-06's technology-free UI definition); M6-02 (Iteration 7) generalises UI generation later. Which Feature builds profile B's UI adapter is not yet stated in the backlog: see the informer below. **M5-02** generates on A first, then **M5-09** swaps to B with no requirement change, for both sample domains.
+- **M4-03** builds both storage adapters and the shared test interface contract. **Both reference UI adapters must exist by M5-09** (Iteration 6), which swaps to B including its screens. Profile A's is built with the first slice (M5-02, rendering M4-06's technology-free UI definition); M6-02 (Iteration 7) generalises UI generation later. Profile B's is built by Task M5-09.T2 (the owner's decision on the informer below). **M5-02** generates on A first, then **M5-09** swaps to B with no requirement change, for both sample domains.
 - **The test profiles** live under `samples/profiles/` ([ADR 0008](0008-quorfee-repository-layout.md)), as exception E3 says. They are never copied into the bundle or a starter.
 - **Changing a reference profile** is a Change to this record, approved by the owner. It changes no requirement.
 - **The spike's briefs become adapter skills.** What the briefs told a generator about each stack moves into the adapters' skills and templates, in M4-03 and M4-06, with the lessons in report section 10.
@@ -78,6 +78,8 @@ Recorded on 14 December 2026, in conversation, while this record was proposed:
 2. **Server for B:** Fastify, rather than Node.js's built-in server as in the spike. Agreed.
 
 ## Informer for the owner
+
+**Decided by the owner on 14 December 2026: option (a).** Task M5-09.T2 (Quorfee/Quorfee#213) builds profile B's UI adapter.
 
 **Profile B's UI adapter has no Feature before M5-09.** M5-09 swaps a sample app to profile B, screens included, in Iteration 6, but the backlog builds UI adapters generally only in M6-02 (Iteration 7). The options:
 - **(a) Add a Task to M5-09** to build profile B's UI adapter *(recommended: smallest change, and the swap test is what needs it)*.

@@ -49,4 +49,4 @@ All met: R1 (one ADR per decision, each with options and a recommendation; accep
 
 ## Open for the owner (not part of the Test)
 
-- ADR 0011's informer: which Feature builds profile B's UI adapter before M5-09.
+- ADR 0011's informer: decided by the owner, option (a): Task M5-09.T2 (Quorfee/Quorfee#213).
