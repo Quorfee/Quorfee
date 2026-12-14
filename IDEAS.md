@@ -2,7 +2,7 @@
 
 ## Ideas
 
-This document briefly outlines the initial ideas behind the Quorfee framework. Each item in the lists below has its own document.
+This document briefly outlines the initial ideas behind the Quorfee framework. Each item in the lists below has its own document. The terms they use are defined in the [Glossary](docs/GLOSSARY.md), and the [Architecture overview](docs/ARCHITECTURE.md) shows how they fit together.
 
 ### Ethos
 

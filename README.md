@@ -32,3 +32,5 @@ The [Vision and Ethos](ETHOS.md) document provides further guidance.
 
 - [Ideas](IDEAS.md)
 - [Examples](EXAMPLES.md)
+- [Glossary](docs/GLOSSARY.md): one agreed definition for each term
+- [Architecture overview](docs/ARCHITECTURE.md)

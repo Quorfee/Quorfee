@@ -1,0 +1,232 @@
+# Quorfee architecture overview
+
+One picture of how Quorfee fits together, so every later decision uses the same words. Terms are defined in the [glossary](GLOSSARY.md).
+
+> Written for M0-01 (Task M0-01.T2). Owned by the Architect role (`guard-contracts`). This is an overview, not a decision: the repository layout, the dependency rule and the contract formats are proposed here only as far as the Vision and the backlog already fix them, and are settled by the decision records of M0-02. Where those differ, this document is updated to match them.
+
+Quorfee is a framework, not an app ([ETHOS.md](../ETHOS.md)). Everything below is about keeping two lines visible and keeping each [layer](GLOSSARY.md#layer) in its own lane ([LAYERS.md](../LAYERS.md)):
+
+- the **suite / app line**: what is set up once and changes slowly, against what changes every day;
+- the **requirements / adapters line**: what users need, in their own words, against how one technology meets it.
+
+## 1. The big picture
+
+```mermaid
+flowchart LR
+  subgraph WAYS["Ways in"]
+    direction TB
+    CHAT["Chat<br/>(AI chat tool)"]
+    CLI["CLI<br/>quorfee"]
+    BOT["Bot<br/>(chat tool server)"]
+    WEB["Browser way in<br/>(non-developers)"]
+  end
+
+  subgraph QUORFEE["Quorfee"]
+    direction TB
+    CORE["Quorfee core<br/>role and workflow engine,<br/>checks, CLI"]
+    TEAM["The team: roles<br/>human or AI<br/>Managerial · Supportive · Operational"]
+    CORE <--> TEAM
+  end
+
+  subgraph SUITE["Suite level · slowly changing · suite repository"]
+    direction TB
+    PROFILE["Profile<br/>governance, who fills each role,<br/>who satisfies each gate"]
+    RULES["Rules"]
+    THEME["Theme"]
+    LOG["Decision log"]
+    ADAPTERS["Adapters, pinned<br/>(the technology profile)"]
+  end
+
+  subgraph APP["App level · fast changing · suite or app repository"]
+    direction TB
+    REQS["Requirements<br/>users' language, no technology"]
+    MEMORY["App memory"]
+    TESTS["Tests"]
+  end
+
+  subgraph OUT["Generated apps · owned by the owner"]
+    direction TB
+    CODE["Code, schema, migrations,<br/>UI, pipeline"]
+    LIBS["Framework libraries<br/>pinned, shipped with the app"]
+    FF["Form factors<br/>web · desktop · mobile"]
+  end
+
+  WAYS --> CORE
+  CORE -- reads --> SUITE
+  TEAM -- "writes, through a gated Change" --> APP
+  TEAM -- "proposes a Change" --> SUITE
+  SUITE -. "inherited, one way, pinned" .-> APP
+  REQS == "consumed by" ==> ADAPTERS
+  ADAPTERS == "produce" ==> CODE
+  CODE --> LIBS
+  CODE --> FF
+```
+
+How to read it:
+
+- **Ways in.** Chat, the CLI, a bot and the browser way in all reach the same core. None of them is privileged, and none adds its own rules.
+- **The core** runs the role and workflow engine and the checks. It reads the suite level to know who does what and which gates apply. It doesn't hold any app technology ([SELF_APPLIED.md](../SELF_APPLIED.md), E1 and E2).
+- **The team** does the work, through the core. Every change it makes is a [Change](GLOSSARY.md#change) that passes the gate the profile sets.
+- **Generated apps** belong to the owner, and the framework libraries they use are pinned and shipped with them. An app never needs Quorfee or the suite to run or be maintained.
+
+## 2. Technology flows one way
+
+The arrows from requirements to generated code go one way only. There is no arrow back.
+
+```mermaid
+flowchart LR
+  subgraph APPLEVEL["App level"]
+    REQ["Requirement<br/>'Members can sign in<br/>with their existing account,<br/>OAuth 2.0 compliant'"]
+  end
+
+  subgraph SUITELEVEL["Suite level"]
+    PROF["Profile selects<br/>the technology profile"]
+    A1["Adapter for<br/>technology choice 1"]
+    A2["Adapter for<br/>technology choice 2"]
+    PROF --> A1
+    PROF -. "swap: no requirement changes" .-> A2
+  end
+
+  GEN["Generated app"]
+  INF["Informer<br/>'a choice is needed'"]
+  OWNER["Whoever the profile names<br/>decides, and it is recorded"]
+
+  REQ ==> A1
+  REQ -.-> A2
+  A1 ==> GEN
+  A1 -- "limit hit" --> INF
+  INF --> OWNER
+  OWNER -- "changes the need<br/>(a Change to the requirement)" --> REQ
+  OWNER -- "or changes the technology<br/>(a suite-level Change)" --> PROF
+```
+
+- A requirement states a goal. An adapter decides how one technology meets it. Swapping the adapter changes no requirement.
+- Nothing in an adapter, the core or a generated app writes into a requirement. When an adapter hits a limit, it doesn't bend the requirement to fit: it raises an [informer](GLOSSARY.md#informer), and a person or role chooses. If the need changes, it changes through a Change written in the users' language, by the role that owns requirements (the Business Analyst, accepted by the Product Owner). The technology never reaches the requirement.
+- The Business Analyst guards the requirements layer and challenges any technology that creeps in. `quorfee check` finds the leaks it can detect, and swap tests prove the line holds.
+
+## 3. Repository areas and the dependency rule
+
+Quorfee's own code is kept in separate areas, so no layer can lean on another except through a contract. The areas named so far are below. M0-02 confirms them, and M0-03 enforces the rule in CI.
+
+```mermaid
+flowchart TB
+  CONTRACTS["contracts/<br/>language-neutral schemas:<br/>requirements language, profile,<br/>role manifests, responsibilities,<br/>adapter interface, capabilities"]
+  CORE["core/<br/>the engine (.NET, kept inside)"]
+  ADAPTERS["adapters/<br/>any language, out of process"]
+  ROLES["roles/<br/>role manifests"]
+  SKILLS["skills/<br/>skill packs"]
+  SAMPLES["samples/<br/>golf society, business analysis,<br/>test profiles"]
+
+  CORE --> CONTRACTS
+  ADAPTERS --> CONTRACTS
+  ROLES --> CONTRACTS
+  ROLES --> SKILLS
+  SKILLS --> CONTRACTS
+  SAMPLES --> CONTRACTS
+```
+
+An arrow means "may depend on". The rule:
+
+| Area | May depend on | Must never depend on |
+|---|---|---|
+| `contracts/` | nothing | anything else |
+| `core/` | `contracts/` | any adapter, any role, any sample |
+| `adapters/` | `contracts/` | `core/`, roles, samples |
+| `roles/` | `contracts/`, `skills/` | `core/`, adapters, samples |
+| `skills/` | `contracts/` | `core/`, adapters, samples |
+| `samples/` | `contracts/` (and, as test input, the areas it tests) | nothing depends on `samples/` |
+
+- **The core binds to capabilities, never to an adapter.** It finds adapters through the [capabilities](GLOSSARY.md#capability) they declare, and talks to them through a language-neutral protocol, out of process.
+- **Gates bind to responsibilities, never to role names.** The core finds who may pass a gate through the [responsibility](GLOSSARY.md#responsibility) it needs, and the profile says who holds it.
+- **No contract is a .NET type.** Anyone can write an adapter, a role or a skill in any language without knowing what the core is written in.
+
+A suite repository, and an app repository, have their own layouts. Those are separate from this one and are also decided in M0-02 ([SUITE_REPOSITORY.md](../SUITE_REPOSITORY.md)).
+
+## 4. Roles, concerns and the Lifecycle
+
+### Role groups
+
+Role groups are groups of roles, not technical layers. Any role can be filled by a human or an AI, as the profile says.
+
+```mermaid
+flowchart LR
+  subgraph MAN["Managerial · approve and direct"]
+    PO["Product Owner"]
+    PM["Project Manager"]
+    ARC["Architect"]
+    CC["Change Controller"]
+  end
+  subgraph SUP["Supportive · verify and sustain"]
+    BA["Business Analyst"]
+    SO["Security Officer"]
+    PCO["Privacy and Compliance Officer"]
+    TST["Tester"]
+    ST["Support Technician"]
+  end
+  subgraph OPS["Operational · do the work"]
+    UX["UX Designer"]
+    DBD["Database Developer"]
+    ORM["ORM Developer"]
+    AD["Application Developer"]
+    DBA["Database Administrator"]
+    DA["Data Analyst"]
+    RE["Release Engineer"]
+  end
+  OPS -- "produce work" --> SUP
+  SUP -- "verify, challenge, inform" --> MAN
+  MAN -- "approve, set direction" --> OPS
+```
+
+The grouping follows the default set in M3-01 and is confirmed there. Any role may challenge or inform any other, across groups. See [MANAGERIAL.md](../MANAGERIAL.md), [SUPPORTIVE.md](../SUPPORTIVE.md), [OPERATIONAL.md](../OPERATIONAL.md) and [AI_ROLE_BASED.md](../AI_ROLE_BASED.md).
+
+### Concerns
+
+Every app has the same five technical concerns. Each is stated as goals at app level, and each is met by adapters the profile selects.
+
+```mermaid
+flowchart LR
+  UI["User Interface<br/>theme, consistent across<br/>form factors and releases"]
+  WF["Workflow<br/>states, steps, approvals"]
+  DM["Data Management<br/>model, CRUD, quality,<br/>migrations"]
+  DS["Data Storage<br/>owner's choice of store"]
+  SEC["Security<br/>authentication, authorisation,<br/>audit, vulnerabilities"]
+
+  UI --> DM
+  WF --> DM
+  DM --> DS
+  SEC -. "governs" .-> UI
+  SEC -. "governs" .-> WF
+  SEC -. "governs" .-> DM
+  SEC -. "governs" .-> DS
+```
+
+Storage is driven only by data management and governed by security ([DATA_STORAGE.md](../DATA_STORAGE.md)). See also [DATA_MANAGEMENT.md](../DATA_MANAGEMENT.md), [SECURITY_MANAGEMENT.md](../SECURITY_MANAGEMENT.md), [USER_INTERFACE.md](../USER_INTERFACE.md) and [WORKFLOW.md](../WORKFLOW.md).
+
+### Lifecycle
+
+Every app, and every profile, rule, process, role and skill, moves through the same stages. Each move passes a gate, bound to a responsibility, satisfied by whoever the profile names.
+
+```mermaid
+flowchart LR
+  INC["Inception"] --> DEF["Definition"] --> BLD["Build"] --> VER["Verification"] --> REL["Release"] --> OPR["Operation"]
+  OPR --> IMP["Improvement"]
+  IMP -- "new Changes" --> DEF
+  OPR --> UPG["Upgrade"]
+  UPG --> OPR
+  OPR --> RET["Retirement"]
+```
+
+Inception happens at suite level, once, and is confirmed for each app. Definition to Release is where the app level does its work. See [LIFECYCLE.md](../LIFECYCLE.md) (draft).
+
+## 5. Where this sits in the plan
+
+The phases of Quorfee's own backlog follow the same line ([ISSUES.md](../ISSUES.md)): set up a suite (the suite level), define an app (requirements, with no code), then build and run (adapters produce generated apps).
+
+## Suggested changes for the owner
+
+M0-01.R3 asks for anything inconsistent in the draft [LIFECYCLE.md](../LIFECYCLE.md) and [OPERATIONAL.md](../OPERATIONAL.md) to be raised, not changed. These are suggestions only. None has been made.
+
+1. **Requirements capture is listed as operational, but its role is supportive.** OPERATIONAL.md lists "Requirements capture". The Business Analyst, who holds `capture-requirements`, is in the Supportive group in M3-01 (and SUPPORTIVE.md lists "Process analysis"). Suggestion: move "Requirements capture" to SUPPORTIVE.md, or say in OPERATIONAL.md that the Business Analyst does it from the Supportive group.
+2. **"Security implementation" has no default role.** OPERATIONAL.md lists it, but none of the default roles in AI_ROLE_BASED.md and M3-01 carries it. Suggestion: say it is done by the building roles (Application Developer, Database Developer) under the Security Officer's review, or add it to a role's responsibilities in M3-01.
+3. **OPERATIONAL.md names activities, not roles.** SUPPORTIVE.md points to "the Release Engineer (see Operational)", but OPERATIONAL.md never names that role. Suggestion: list the operational roles (as M3-01 does) beside the activities.
+4. **LIFECYCLE.md: Inception is suite-level.** It reads as if every app captures the profile. Suggestion: say that Inception is done once per suite and confirmed (not repeated) for each app, which matches the phases in ISSUES.md.
