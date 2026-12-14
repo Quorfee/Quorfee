@@ -28,6 +28,18 @@ import load_github as lg  # noqa: E402
 
 REPO = "owner/repo"
 
+# backlog/TASKS.md was deleted after the real load, so the tests bring their own
+# Tasks: made-up ones under the real Iteration 0 Features, two per Feature.
+FAKE_TASKS = "\n".join(
+    f"## {f}: Feature\n\n"
+    + "".join(
+        f"### {f}.T{n}: Fake task {n}\n- **Owning role:** architect\n- **Area:** docs\n- **Implements:** {f}.R1\n\n"
+        f"**Done when**\n- [ ] It is done.\n\n"
+        for n in (1, 2)
+    )
+    for f in ("M0-01", "M0-02", "M0-03", "M0-04", "M0-05")
+)
+
 
 class FakeClock:
     def __init__(self) -> None:
@@ -221,6 +233,11 @@ class LoaderTest(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         self.addCleanup(self.tmp.cleanup)
+        tasks_file = Path(self.tmp.name) / "TASKS.md"
+        tasks_file.write_text(FAKE_TASKS, encoding="utf-8")
+        p = mock.patch.object(lg, "TASKS_FILE", tasks_file)
+        p.start()
+        self.addCleanup(p.stop)
         features = lg.read_features()
         lg.read_tasks(features)
         self.n_features = len(features)
@@ -348,6 +365,15 @@ class LoaderTest(unittest.TestCase):
             self.load()
         self.assertIn("Another load", str(stop.exception))
         self.assertEqual(self.gh.count, 0)
+
+    def test_without_tasks_file_only_features_are_loaded(self) -> None:
+        lg.TASKS_FILE.unlink()
+        code, out = self.load()
+        self.assertEqual(code, 0)
+        self.assertIn("TASKS.md is not here", out)
+        self.assertEqual(len(self.gh.issues), self.n_features)
+        self.assertTrue(all(":" in i["title"] and ".T" not in i["title"].split(":")[0] for i in self.gh.issues.values()))
+        self.assertEqual(sum(len(c) for c in self.gh.children.values()), 0)
 
     def test_dry_run_writes_nothing(self) -> None:
         out = io.StringIO()

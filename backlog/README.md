@@ -118,6 +118,9 @@ Generated once by `scripts/backlog/split_issues.py`. Add a row by hand when a Fe
    committed). If it reports an ID with more than one issue, close the extra copies by hand.
    To test the loader: `python -m unittest scripts/backlog/test_load_github.py`.
 4. **Delete `backlog/TASKS.md`** once every Task is loaded, so GitHub is the only copy.
+   *Done:* the load finished on 13 December 2026 (issues #6 to #202) and the file was deleted on
+   14 December 2026. The loader now finds no Tasks and checks Features only. Add a new Task as an
+   issue, as [ISSUES.md](../ISSUES.md) says.
 
 ## Views (set up once in the Project)
 
