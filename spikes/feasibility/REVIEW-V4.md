@@ -53,7 +53,7 @@ All five were minor, and none changed a finding or the recommendation. Each is n
 2. Section 5 said D1 differed on 9 of 11 screens. It is 10 of 11, counting the requirement screen that moved address.
 3. Section 9 said A's first generation took about 8 minutes; FINDINGS.md says about 9.
 4. The AT-11 pass had no record beyond prose. It was run again and the output kept in `results/*-at11.txt`.
-5. The crash message for D2 and D3 pointed at a log outside the repository. The upgrade attempts were run again and the error kept in `results/*-upgrade.log`.
+5. The crash message for D2 and D3 pointed at a log outside the repository. The upgrade attempts were run again and the error kept in `results/*-upgrade-error.txt`.
 
 The reviewer checked these claims and found them supported:
 

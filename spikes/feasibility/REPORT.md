@@ -97,7 +97,7 @@ Both passed every test, and their recorded decisions agree on almost every point
 
 - **Changing in place works.** In both stacks every code change sorted into intended or consequential. Neither made an incidental difference a person could see. The only incidental change was code tidying in A that no user sees.
 - **Decisions given back help, but not much.** D3 kept every recorded decision, so its navigation, ordering and conflict behaviour matched the original. But the decisions are prose. They never fixed button labels, field hints, headings, addresses or the API's names, so all of those were made again and came out differently. D3 also added four new incidental decisions of its own.
-- **Regenerating loses the data.** D2 and D3 both crashed when started on the data the original A had saved (`table "Actors" already exists`; logs in [`results/`](results/a-dotnet-d3-upgrade.log)). Their fresh database setup collides with the old one. The recorded decisions are technology-free by design, so they can't carry the technology state an upgrade needs.
+- **Regenerating loses the data.** D2 and D3 both crashed when started on the data the original A had saved (`table "Actors" already exists`; logs in [`results/`](results/a-dotnet-d3-upgrade-error.txt)). Their fresh database setup collides with the old one. The recorded decisions are technology-free by design, so they can't carry the technology state an upgrade needs.
 
 ## 6. Did file storage meet the non-functional needs?
 
@@ -189,4 +189,4 @@ The Business Analyst's review ([REVIEW-V4.md](REVIEW-V4.md)) found five claims t
 - Section 4 said both stacks used collations. Neither did; the wording now says what each did.
 - Section 5 said D1 differed on 9 of 11 screens. It is 10 of 11, counting the requirement screen that moved address.
 - Section 9 said A's first generation took about 8 minutes. It was about 9, as FINDINGS.md says.
-- Section 1's AT-11 result and section 5's crash message had no record in the repository. AT-11 was run again on both stacks and the output kept in `results/*-at11.txt`, with the script as `tests/at11-browser.cjs`. The D2 and D3 upgrade attempts were run again and the error kept in `results/*-upgrade.log`. Both gave the same result as before.
+- Section 1's AT-11 result and section 5's crash message had no record in the repository. AT-11 was run again on both stacks and the output kept in `results/*-at11.txt`, with the script as `tests/at11-browser.cjs`. The D2 and D3 upgrade attempts were run again and the error kept in `results/*-upgrade-error.txt`. Both gave the same result as before.
