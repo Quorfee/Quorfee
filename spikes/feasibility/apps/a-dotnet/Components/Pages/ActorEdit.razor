@@ -1,0 +1,105 @@
+@page "/actors/new"
+@page "/actors/{Id:int}"
+@inject ActorService Actors_
+@inject NavigationManager Nav
+
+<PageTitle>@(Id is null ? "New actor" : "Actor")</PageTitle>
+<p class="crumb"><a href="actors">← Actors</a></p>
+
+@if (notFound) { <h1>Actor not found</h1><p>This actor doesn't exist. It may have been removed.</p> }
+else if (Id is not null && current is null) { <p>Loading…</p> }
+else
+{
+    <h1>@(Id is null ? "New actor" : current!.Name)</h1>
+
+    @if (message is not null) { <div class="notice @messageKind" role="alert">@message</div> }
+    @if (errors.Count > 0) { <div class="notice error" role="alert">Nothing was saved. Please correct the details marked below.</div> }
+
+    <form class="edit" @onsubmit="Save">
+        <div class="field">
+            <label for="name">Name</label>
+            <input id="name" @bind="form.Name" @bind:event="oninput" />
+            <span class="hint">Required. At most 80 characters. Must differ from every other actor's name.</span>
+            <FieldError Errors="errors" Field="name" />
+        </div>
+        <div class="field">
+            <label for="description">Description</label>
+            <textarea id="description" rows="4" @bind="form.Description" @bind:event="oninput"></textarea>
+            <span class="hint">Optional. At most 1000 characters.</span>
+            <FieldError Errors="errors" Field="description" />
+        </div>
+        <FieldError Errors="errors" Field="version" />
+        <div class="buttons">
+            <button type="submit" class="primary">Save</button>
+            <button type="button" @onclick='() => Nav.NavigateTo("actors")'>Cancel</button>
+            @if (Id is not null)
+            {
+                @if (!confirmRemove) { <button type="button" class="danger" @onclick="() => confirmRemove = true">Remove</button> }
+                else
+                {
+                    <span class="confirm">Remove this actor?
+                        <button type="button" class="danger" @onclick="Remove">Yes, remove</button>
+                        <button type="button" @onclick="() => confirmRemove = false">No</button>
+                    </span>
+                }
+            }
+        </div>
+    </form>
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+    ActorDto? current;
+    ActorInput form = new();
+    Dictionary<string, string> errors = new();
+    string? message;
+    string messageKind = "warn";
+    bool notFound, confirmRemove;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Id is int id)
+        {
+            current = await Actors_.Get(id);
+            if (current is null) { notFound = true; return; }
+            Fill(current);
+        }
+    }
+
+    void Fill(ActorDto a) => form = new ActorInput { Name = a.Name, Description = a.Description, Version = a.Version };
+
+    async Task Save()
+    {
+        message = null;
+        var r = Id is null ? await Actors_.Create(form) : await Actors_.Update(Id.Value, form);
+        switch (r.Outcome)
+        {
+            case Outcome.Ok: Nav.NavigateTo("actors"); break;
+            case Outcome.Invalid: errors = r.Errors; break;
+            case Outcome.Stale: await ShowStale(r.Message, (ActorDto?)r.Current, $"You had typed name \"{form.Name}\" and description \"{form.Description}\"."); break;
+            default: errors = new(); message = r.Message; messageKind = "error"; break;
+        }
+    }
+
+    async Task Remove()
+    {
+        confirmRemove = false; message = null;
+        var r = await Actors_.Delete(Id!.Value, current!.Version);
+        switch (r.Outcome)
+        {
+            case Outcome.Ok: Nav.NavigateTo("actors"); break;
+            case Outcome.Stale: await ShowStale(r.Message, (ActorDto?)r.Current, null); break;
+            default: message = r.Message; messageKind = "error"; break;
+        }
+    }
+
+    async Task ShowStale(string msg, ActorDto? now, string? typed)
+    {
+        errors = new();
+        current = now ?? await Actors_.Get(Id!.Value);
+        if (current is null) { notFound = true; return; }
+        Fill(current);
+        message = msg + " The form now shows it as it is now." + (typed is null ? "" : " " + typed);
+        messageKind = "warn";
+    }
+}

@@ -1,0 +1,133 @@
+@page "/processes/new"
+@page "/processes/{Id:int}"
+@inject ProcessService Procs
+@inject ActorService Actors_
+@inject NavigationManager Nav
+
+<PageTitle>@(Id is null ? "New process" : "Process")</PageTitle>
+<p class="crumb"><a href="processes">← Processes</a></p>
+
+@if (notFound) { <h1>Process not found</h1><p>This process doesn't exist. It may have been removed.</p> }
+else if ((Id is not null && current is null) || actors is null) { <p>Loading…</p> }
+else
+{
+    <h1>@(Id is null ? "New process" : current!.Name)</h1>
+
+    @if (message is not null) { <div class="notice @messageKind" role="alert">@message</div> }
+    @if (errors.Count > 0) { <div class="notice error" role="alert">Nothing was saved. Please correct the details marked below.</div> }
+
+    <form class="edit" @onsubmit="Save">
+        <div class="field">
+            <label for="name">Name</label>
+            <input id="name" @bind="form.Name" @bind:event="oninput" />
+            <span class="hint">Required. At most 100 characters. Must differ from every other process's name.</span>
+            <FieldError Errors="errors" Field="name" />
+        </div>
+        <div class="field">
+            <label for="description">Description</label>
+            <textarea id="description" rows="4" @bind="form.Description" @bind:event="oninput"></textarea>
+            <span class="hint">Optional. At most 2000 characters.</span>
+            <FieldError Errors="errors" Field="description" />
+        </div>
+        <fieldset class="field">
+            <legend>Actors involved</legend>
+            @if (actors.Count == 0) { <p class="empty">There are no actors yet. <a href="actors/new">Add an actor</a> first.</p> }
+            @foreach (var a in actors)
+            {
+                <label class="check"><input type="checkbox" checked="@chosen.Contains(a.Id)" @onchange="e => Toggle(a.Id, (bool)e.Value!)" /> @a.Name</label>
+            }
+            <span class="hint">Choose at least one.</span>
+            <FieldError Errors="errors" Field="actors" />
+        </fieldset>
+        <FieldError Errors="errors" Field="version" />
+        <div class="buttons">
+            <button type="submit" class="primary">Save</button>
+            <button type="button" @onclick='() => Nav.NavigateTo("processes")'>Cancel</button>
+            @if (Id is not null)
+            {
+                @if (!confirmRemove) { <button type="button" class="danger" @onclick="() => confirmRemove = true">Remove</button> }
+                else
+                {
+                    <span class="confirm">Remove this process?
+                        <button type="button" class="danger" @onclick="Remove">Yes, remove</button>
+                        <button type="button" @onclick="() => confirmRemove = false">No</button>
+                    </span>
+                }
+            }
+        </div>
+    </form>
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+    ProcessDto? current;
+    List<ActorDto>? actors;
+    ProcessInput form = new();
+    HashSet<int> chosen = new();
+    Dictionary<string, string> errors = new();
+    string? message;
+    string messageKind = "warn";
+    bool notFound, confirmRemove;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        actors = await Actors_.List();
+        if (Id is int id)
+        {
+            current = await Procs.Get(id);
+            if (current is null) { notFound = true; return; }
+            Fill(current);
+        }
+    }
+
+    void Fill(ProcessDto p)
+    {
+        form = new ProcessInput { Name = p.Name, Description = p.Description, Version = p.Version };
+        chosen = p.Actors.Select(a => a.Id).ToHashSet();
+    }
+
+    void Toggle(int id, bool on) { if (on) chosen.Add(id); else chosen.Remove(id); }
+
+    async Task Save()
+    {
+        message = null;
+        form.ActorIds = chosen.ToList();
+        var r = Id is null ? await Procs.Create(form) : await Procs.Update(Id.Value, form);
+        switch (r.Outcome)
+        {
+            case Outcome.Ok: Nav.NavigateTo("processes"); break;
+            case Outcome.Invalid:
+                errors = r.Errors;
+                if (errors.ContainsKey("actors")) actors = await Actors_.List();
+                break;
+            case Outcome.Stale:
+                var typedActors = string.Join(", ", actors!.Where(a => chosen.Contains(a.Id)).Select(a => a.Name));
+                await ShowStale(r.Message, (ProcessDto?)r.Current, $"You had typed name \"{form.Name}\", description \"{form.Description}\" and chosen actors: {typedActors}.");
+                break;
+            default: errors = new(); message = r.Message; messageKind = "error"; break;
+        }
+    }
+
+    async Task Remove()
+    {
+        confirmRemove = false; message = null;
+        var r = await Procs.Delete(Id!.Value, current!.Version);
+        switch (r.Outcome)
+        {
+            case Outcome.Ok: Nav.NavigateTo("processes"); break;
+            case Outcome.Stale: await ShowStale(r.Message, (ProcessDto?)r.Current, null); break;
+            default: message = r.Message; messageKind = "error"; break;
+        }
+    }
+
+    async Task ShowStale(string msg, ProcessDto? now, string? typed)
+    {
+        errors = new();
+        actors = await Actors_.List();
+        current = now ?? await Procs.Get(Id!.Value);
+        if (current is null) { notFound = true; return; }
+        Fill(current);
+        message = msg + " The form now shows it as it is now." + (typed is null ? "" : " " + typed);
+        messageKind = "warn";
+    }
+}

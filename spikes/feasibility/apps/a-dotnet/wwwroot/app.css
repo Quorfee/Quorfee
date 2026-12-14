@@ -1,0 +1,59 @@
+body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; color: #1d2330; background: #f7f8fa; }
+header.top { display: flex; gap: 1.5rem; align-items: center; padding: .6rem 1.5rem; background: #23395d; color: #fff; }
+header.top .brand { font-weight: 600; }
+header.top nav { display: flex; gap: 1rem; }
+header.top nav a { color: #dfe7f5; text-decoration: none; padding: .2rem .4rem; border-radius: 4px; }
+header.top nav a.active { background: #3d5a8a; color: #fff; }
+header.top .who { margin-left: auto; font-size: .9rem; }
+button.link { background: none; border: none; color: #cfe0ff; text-decoration: underline; cursor: pointer; font: inherit; }
+main { max-width: 960px; margin: 0 auto; padding: 1rem 1.5rem 3rem; }
+h1:focus { outline: none; }
+h1 { font-size: 1.5rem; margin: .5rem 0 1rem; }
+h2 { font-size: 1.15rem; margin-top: 2rem; border-bottom: 1px solid #d5d9e0; padding-bottom: .3rem; }
+.title-row { display: flex; align-items: center; justify-content: space-between; }
+.crumb a { color: #23395d; }
+button { font: inherit; padding: .35rem .9rem; border: 1px solid #9aa3b2; border-radius: 4px; background: #fff; cursor: pointer; }
+button.primary { background: #23395d; color: #fff; border-color: #23395d; }
+button.danger { color: #a01818; border-color: #a01818; }
+button:disabled { opacity: .6; }
+input, textarea, select { font: inherit; padding: .35rem .5rem; border: 1px solid #9aa3b2; border-radius: 4px; box-sizing: border-box; }
+.filters { display: flex; gap: 1.5rem; margin-bottom: 1rem; }
+.filters label { display: flex; flex-direction: column; font-size: .9rem; gap: .2rem; }
+.filters input { width: 22rem; }
+table.list { width: 100%; border-collapse: collapse; background: #fff; }
+table.list th, table.list td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid #e3e6eb; }
+table.list th { background: #eef1f5; font-weight: 600; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover { background: #f1f5fc; }
+td.num { text-align: right; width: 12rem; }
+.empty { color: #5b6475; font-style: italic; }
+form.edit { background: #fff; padding: 1rem 1.25rem; border: 1px solid #e3e6eb; border-radius: 6px; }
+.field { display: flex; flex-direction: column; gap: .2rem; margin-bottom: 1rem; border: none; padding: 0; }
+.field > label, .field > legend { font-weight: 600; }
+.field input, .field textarea, .field select { max-width: 100%; }
+.field input:not([type=checkbox]), .field textarea { width: 100%; }
+.field select { width: 16rem; }
+label.check { display: block; font-weight: normal; }
+.readonly { padding: .35rem 0; color: #384152; }
+.hint { font-size: .8rem; color: #5b6475; }
+.field-error { color: #b00020; font-size: .9rem; }
+.buttons { display: flex; gap: .6rem; align-items: center; }
+.confirm { display: inline-flex; gap: .5rem; align-items: center; margin-left: 1rem; }
+.notice { padding: .6rem .9rem; border-radius: 4px; margin-bottom: 1rem; }
+.notice.warn { background: #fff5d6; border: 1px solid #e0b93a; }
+.notice.error { background: #fde8e8; border: 1px solid #d98080; }
+.notice.ok { background: #e6f6ea; border: 1px solid #7cbf8d; }
+dl.compact { display: grid; grid-template-columns: max-content 1fr; gap: .2rem 1rem; margin: 0; }
+dl.compact dd { margin: 0; }
+.pre { white-space: pre-wrap; }
+ol.comments, ol.changes { list-style: none; padding: 0; }
+ol.comments li, ol.changes li { background: #fff; border: 1px solid #e3e6eb; border-radius: 6px; padding: .6rem .8rem; margin-bottom: .6rem; }
+.meta { font-size: .85rem; color: #5b6475; margin-bottom: .3rem; }
+table.diff { border-collapse: collapse; width: 100%; font-size: .9rem; }
+table.diff th, table.diff td { text-align: left; border: 1px solid #e3e6eb; padding: .25rem .5rem; vertical-align: top; }
+form.add-comment { display: flex; flex-direction: column; gap: .3rem; }
+.welcome form { display: flex; flex-direction: column; gap: .4rem; max-width: 24rem; }
+#blazor-error-ui { background: lightyellow; bottom: 0; box-shadow: 0 -1px 2px rgba(0,0,0,.2); box-sizing: border-box; display: none; left: 0; padding: .6rem 1.25rem .7rem; position: fixed; width: 100%; z-index: 1000; }
+#blazor-error-ui .dismiss { cursor: pointer; position: absolute; right: .75rem; top: .5rem; }
+.blazor-error-boundary { background: #b32121; padding: 1rem; color: white; }
+.blazor-error-boundary::after { content: "An error has occurred."; }
