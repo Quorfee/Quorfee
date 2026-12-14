@@ -1,0 +1,21 @@
+# Lint and format settings for the Python in Quorfee's own repository
+# (scripts/ and any Python runner outside the areas' own tooling). M0-03.T2.
+# Ruff is pinned in .github/workflows/ci.yml.
+
+line-length = 120
+target-version = "py312"
+extend-exclude = ["spikes"]
+
+[lint]
+# Errors that are bugs, not style: syntax and runtime errors (E4, E7, E9),
+# pyflakes (F) and bugbear (B).
+select = ["E4", "E7", "E9", "F", "B"]
+
+[format]
+# The backlog scripts were one-off tools, already run (Change 0004), and are
+# kept as they were rather than reformatted.
+exclude = ["scripts/backlog/**"]
+
+[lint.per-file-ignores]
+# Kept as they were, like their formatting.
+"scripts/backlog/**" = ["E731", "E741", "B904"]

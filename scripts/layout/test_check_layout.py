@@ -18,8 +18,18 @@ import check_layout  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 AREAS = [
-    "contracts", "core", "adapters", "roles", "skills", "workflows",
-    "templates", "samples", "conformance", "scripts", "spikes", "docs",
+    "contracts",
+    "core",
+    "adapters",
+    "roles",
+    "skills",
+    "workflows",
+    "templates",
+    "samples",
+    "conformance",
+    "scripts",
+    "spikes",
+    "docs",
 ]
 
 
