@@ -68,7 +68,9 @@ Everything named above is open source under permissive licences: .NET, ASP.NET C
 - **Changing a reference profile** is a Change to this record, approved by the owner. It changes no requirement.
 - **The spike's briefs become adapter skills.** What the briefs told a generator about each stack moves into the adapters' skills and templates, in M4-03 and M4-06, with the lessons in report section 10.
 
-## Questions for the owner
+## Owner's decisions
 
-1. **Storage for A:** SQLite for the reference profile, with PostgreSQL added under M5-06 when a shared database server is needed. Or would you rather A used a database server from the start?
-2. **Server for B:** Fastify, rather than Node.js's built-in server as in the spike. Agree?
+Recorded on 14 December 2026, in conversation, while this record was proposed:
+
+1. **Storage for A:** SQLite for the reference profile, with PostgreSQL added under M5-06 when a shared database server is needed. Agreed.
+2. **Server for B:** Fastify, rather than Node.js's built-in server as in the spike. Agreed.
