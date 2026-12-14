@@ -24,6 +24,9 @@ Built to be gentle with GitHub's limits, and safe to stop and run again:
   * No Project API calls. Turn on the Project's "Auto-add to project"
     workflow (filter: is:issue label:feature,task) before running, and GitHub
     adds the issues itself. --project-number is there only as a fallback.
+  * Tasks come from backlog/TASKS.md, which was deleted once they were loaded
+    (13 December 2026). Without it, only Features are loaded or checked, and
+    existing Task issues are left as they are.
 
 Usage:
   python scripts/backlog/load_github.py                    # dry run, all iterations
@@ -57,6 +60,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BACKLOG = ROOT / "backlog"
 STATE_FILE = BACKLOG / ".load-state.json"
+# Staging input for the Tasks. Deleted after the load of 13 December 2026, so
+# GitHub is the only copy of the Tasks; without it only Features are loaded.
+TASKS_FILE = BACKLOG / "TASKS.md"
 API = "https://api.github.com"
 FIELD_RE = re.compile(r"^- \*\*([^*]+):\*\* ?(.*)$")
 ID_TITLE_RE = re.compile(r"^(M\d+-\d+(?:\.[RTV]\d+)?)\s*[:\-–]\s*")
@@ -134,10 +140,11 @@ def read_features() -> dict[str, Feature]:
     return features
 
 
-def read_tasks(features: dict[str, Feature]) -> None:
-    path = BACKLOG / "TASKS.md"
+def read_tasks(features: dict[str, Feature]) -> bool:
+    """Add the Tasks in TASKS_FILE to their Features. False if the file is gone."""
+    path = TASKS_FILE
     if not path.exists():
-        return
+        return False
     feature: Feature | None = None
     current: list[str] | None = None
     head: tuple[str, str] | None = None
@@ -162,6 +169,7 @@ def read_tasks(features: dict[str, Feature]) -> None:
         elif current is not None:
             current.append(line)
     flush()
+    return True
 
 
 def ids(value: str) -> list[str]:
@@ -484,7 +492,9 @@ def norm(text: str | None) -> str:
 
 def run(args: argparse.Namespace) -> int:
     features = read_features()
-    read_tasks(features)
+    if not read_tasks(features):
+        print("backlog/TASKS.md is not here: the Tasks were loaded and now live only in GitHub. "
+              "Only Features are checked; add a new Task as an issue by hand (ISSUES.md).")
     wanted = parse_iterations(args.iterations)
     order = topo_order(features)
     tasks = [t for f in order for t in f.tasks if wanted is None or f.iteration in wanted]
