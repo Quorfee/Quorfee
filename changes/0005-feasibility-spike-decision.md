@@ -1,6 +1,6 @@
 # Change 0005: The feasibility spike decision: adjust
 
-- **Status:** Approved by the owner on 14 December 2026: **adjust**. Applied: the backlog edits below are made in the Features' spec files. Of the three informers at the end, two are decided (V4 run; the spike's separation of duties accepted) and one is open (the CONSISTENCY.md wording).
+- **Status:** Approved by the owner on 14 December 2026: **adjust**. Applied: the backlog edits below are made in the Features' spec files. All three informers at the end are decided: the CONSISTENCY.md wording accepted, V4 run, and the spike's separation of duties accepted.
 - **Kind:** Owner decision on the M0-05 feasibility spike (M0-05.R3), with the backlog edits that follow from it. No Vision document changes. One idea document is raised for the owner below, not edited.
 - **Requested by:** owner, in conversation, 14 December 2026
 - **Drafted by:** an AI agent session, acting for the architect role (`recommend-adapters`)
@@ -88,6 +88,8 @@ Each edit is to a Feature's spec file (`backlog/features/<ID>.md`). The IDs belo
 ## Informers for the owner
 
 1. **The idea document [CONSISTENCY.md](../CONSISTENCY.md)** says, under "What it gives": "Regenerating an app, even on a different technology, gives the same app back." The spike shows that holds only with the technology part of the memory and a declared data conversion. *Recommended:* the owner considers adding "with its memory and a conversion of its data" to that line. It is the owner's idea document, so this Change proposes it and doesn't edit it.
+
+   **Decided by the owner on 14 December 2026: accepted.** The line in CONSISTENCY.md now reads: "Regenerating an app with its memory and a conversion of its data, even on a different technology, gives the same app back, not a new interpretation of it." Its header notes the amendment.
 2. **M0-05.V4** *(since run: PASS WITH NOTES, see [REVIEW-V4.md](../spikes/feasibility/REVIEW-V4.md))*. When this Change was drafted, it hadn't been run. That is the Business Analyst's review of the requirements slice and the report (`keep-requirements-technology-free`). *Recommended:* run it before the owner decides, so the decision rests on a reviewed report. Alternatively, accept the report as merged and record V4 afterwards.
 3. **Separation of duties in the spike.** The same agent session built the apps and verified them as Tester. The results are recorded in the pull requests that closed M0-05.T2 ([#206](https://github.com/Quorfee/Quorfee/pull/206)) and T3 ([#207](https://github.com/Quorfee/Quorfee/pull/207)). *Recommended:* accept that for a throwaway spike, and record it here as an informed choice. Alternatively, have the V1 to V3 results re-run by a separate session acting as Tester.
 
@@ -97,4 +99,4 @@ Each edit is to a Feature's spec file (`backlog/features/<ID>.md`). The IDs belo
 
 Applied on 14 December 2026, after the owner chose adjust. Every edit above is in its Feature's spec file, and the requirement and test counts in [backlog/README.md](../backlog/README.md) are updated. No Feature's iteration, dependencies or Tasks changed. One difference from the draft: **M3-09.V4** uses a scripted building role rather than a real build, so that M3-09 (Iteration 3) doesn't depend on building, which comes in Iteration 6. The end-to-end case is covered by M4-01.V4 and M5-02.V6.
 
-The three informers above were not decided by applying this Change. Informers 2 and 3 have since been decided (see each). Informer 1 waits for the owner.
+The three informers above were not decided by applying this Change. All three have since been decided by the owner (see each).

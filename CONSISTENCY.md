@@ -1,7 +1,7 @@
 # Quorfee
 ## Idea: Consistency and Memory
 
-> Added at the owner's request on 13 December 2026. This is an idea document: it expresses the owner's intent and is not part of the Vision.
+> Added at the owner's request on 13 December 2026, amended by the owner on 14 December 2026 ([Change 0005](changes/0005-feasibility-spike-decision.md)). This is an idea document: it expresses the owner's intent and is not part of the Vision.
 
 *Change what was asked for. Keep everything else where users left it.*
 
@@ -42,4 +42,4 @@ Consistency is not a freeze. Apps should still improve ([Open Adaptation](OPEN_A
 - Users find things where they left them.
 - Release notes are true: what changed is what the changes say changed.
 - UI tests and documentation break only when something meant to change did change.
-- Regenerating an app, even on a different technology, gives the same app back, not a new interpretation of it.
+- Regenerating an app with its memory and a conversion of its data, even on a different technology, gives the same app back, not a new interpretation of it.
