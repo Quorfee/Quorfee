@@ -1,6 +1,6 @@
 # ADR 0008: Quorfee's own repository layout and dependency rule
 
-- **Status:** Proposed. Accepted when the owner approves the pull request that adds it.
+- **Status:** Accepted by the owner on 14 December 2026. The pull request that added it (Quorfee/Quorfee#215) was merged, and the owner confirmed acceptance.
 - **Feature / Task:** M0-02 / M0-02.T3 (Quorfee/Quorfee#87)
 - **Implements:** [M0-02.R1](../backlog/features/M0-02.md#m0-02r1-every-core-choice-is-an-owner-accepted-decision-with-options), [M0-02.R4](../backlog/features/M0-02.md#m0-02r4-the-layout-keeps-core-adapters-and-roles-apart)
 - **Drafted by:** an AI agent session, acting for the architect role (`guard-contracts`)
