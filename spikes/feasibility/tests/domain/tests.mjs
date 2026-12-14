@@ -37,8 +37,12 @@ async function actors(p, ...list) {
   for (const name of list) ok(await p.addActor({ name }), `adding actor ${name}`);
 }
 
-async function req(p, title, extra = {}) {
-  return ok(await p.createRequirement({ title, statement: `Statement for ${title}`, ...extra }), `creating ${title}`);
+// A new requirement is always Draft, so a "given" requirement with another status
+// is created and then moved to that status.
+async function req(p, title, { status, statement, ...extra } = {}) {
+  const r = ok(await p.createRequirement({ title, statement: statement ?? `Statement for ${title}`, ...extra }), `creating ${title}`);
+  if (!status || status === 'Draft') return r;
+  return ok(await p.save(await p.open(r.reference), { status }), `setting ${r.reference} to ${status}`);
 }
 
 // ---- tests -----------------------------------------------------------------
@@ -265,7 +269,7 @@ export const tests = [
     async run(app) {
       const ana = app.person('Ana');
       await req(ana, 'Claims over 500 need a second approver', { status: 'Proposed' });
-      ok(await ana.createRequirement({ title: 'Suppliers are paid on time', statement: 'The approver signs off each payment run.' }), 'REQ-2');
+      await req(ana, 'Suppliers are paid on time', { statement: 'The approver signs off each payment run.' });
       await req(ana, 'Monthly report', { status: 'Proposed' });
       assert.deepEqual(refs(await ana.requirements({ search: 'APPROVER' })), ['REQ-1', 'REQ-2']);
       assert.deepEqual(refs(await ana.requirements({ status: 'Proposed' })), ['REQ-1', 'REQ-3']);
