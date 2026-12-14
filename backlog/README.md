@@ -42,20 +42,20 @@ Each fact has one home, so nothing is synced. Only Features and Tasks are issues
 | [M3-06: Human responsibility mapping](features/M3-06.md) | 3 | M3-01, M1-04 | 1 | 1 | 1 |
 | [M3-07: Architect role, ethics and strategy guidance](features/M3-07.md) | 3 | M3-01, M3-03 | 2 | 2 | 1 |
 | [M3-08: Cost tracking and budgets](features/M3-08.md) | 3 | M3-04, M3-09 | 3 | 2 | 2 |
-| [M3-09: Informers and informed choice](features/M3-09.md) | 3 | M3-01, M3-03, M2-06 | 4 | 3 | 2 |
+| [M3-09: Informers and informed choice](features/M3-09.md) | 3 | M3-01, M3-03, M2-06 | 5 | 4 | 2 |
 | [M3-10: Changes are proposed, gated and applied in the repository](features/M3-10.md) | 3 | M2-06, M2-07, M3-03, M3-09 | 2 | 2 | 3 |
-| [M4-01: Technology-free requirements and data model language](features/M4-01.md) | 4 | M0-02 | 4 | 3 | 2 |
+| [M4-01: Technology-free requirements and data model language](features/M4-01.md) | 4 | M0-02 | 5 | 4 | 2 |
 | [M4-07: Sample domain requirement sets](features/M4-07.md) | 4 | M4-01 | 2 | 2 | 3 |
 | [M4-08: Ready to build: when a suite is set up and an app is defined](features/M4-08.md) | 4 | M2-07, M2-08, M3-03, M3-10, M4-01 | 3 | 2 | 2 |
 | [M5-01: Requirements drafting (chat, document, or by example)](features/M5-01.md) | 4 | M2-03, M3-02, M3-03 | 4 | 3 | 2 |
-| [M4-02: Versioned migrations](features/M4-02.md) | 5 | M4-01, M4-03 | 2 | 2 | 2 |
-| [M4-03: Adapter interface and the two reference profiles' storage adapters](features/M4-03.md) | 5 | M4-01, M4-04, M4-07, M3-09 | 5 | 4 | 4 |
+| [M4-02: Versioned migrations](features/M4-02.md) | 5 | M4-01, M4-03 | 2 | 3 | 2 |
+| [M4-03: Adapter interface and the two reference profiles' storage adapters](features/M4-03.md) | 5 | M4-01, M4-04, M4-07, M3-09 | 6 | 5 | 4 |
 | [M4-04: Security layer – authentication, authorisation, audit](features/M4-04.md) | 5 | M0-02, M0-04, M2-06 | 3 | 2 | 3 |
 | [M4-05: Standard workflow steps for applications](features/M4-05.md) | 5 | M4-01, M4-04, M4-07 | 1 | 1 | 1 |
 | [M4-06: Themed UI component set and tokens](features/M4-06.md) | 5 | M2-05, M0-04 | 3 | 3 | 2 |
-| [M5-02: Plan-and-build orchestration](features/M5-02.md) | 6 | M5-01, M4-01, M4-06, M4-07, M2-08, M4-08 | 5 | 5 | 1 |
+| [M5-02: Plan-and-build orchestration](features/M5-02.md) | 6 | M5-01, M4-01, M4-06, M4-07, M2-08, M4-08 | 6 | 6 | 1 |
 | [M5-03: Security review gate](features/M5-03.md) | 6 | M5-02, M4-04 | 1 | 1 | 1 |
-| [M5-04: Test generation and verification](features/M5-04.md) | 6 | M5-02 | 2 | 2 | 2 |
+| [M5-04: Test generation and verification](features/M5-04.md) | 6 | M5-02 | 2 | 3 | 2 |
 | [M5-05: End-to-end demo and report](features/M5-05.md) | 6 | M5-03, M5-04, M5-06, M5-09, M5-10, M5-11, M3-08 | 1 | 1 | 1 |
 | [M5-06: Deploy generated apps to owner-chosen hosting, with a generated pipeline](features/M5-06.md) | 6 | M5-02, M4-03, M4-04 | 3 | 2 | 1 |
 | [M5-07: Browser-based way in for non-developers](features/M5-07.md) | 6 | M1-04, M5-02 | 3 | 2 | 1 |
