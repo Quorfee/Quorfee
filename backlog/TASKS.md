@@ -13,7 +13,7 @@ Each `##` is a Feature (its spec is in `features/`) and each `###` is one of its
 - **Implements:** M0-01.R1
 
 **Done when**
-- [ ] `docs/GLOSSARY.md` exists and the existing documents link to it where they first use a term.
+- [ ] `docs/GLOSSARY.md` exists and `README.md`, `IDEAS.md` and `ISSUES.md` link to it. The Vision documents are not changed (owner decision, 14 December 2026).
 
 ### M0-01.T2: Write `docs/ARCHITECTURE.md` with a Mermaid diagram
 - **Owning role:** architect
