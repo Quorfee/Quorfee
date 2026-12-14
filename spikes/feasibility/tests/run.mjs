@@ -33,6 +33,9 @@ if (args.seed) {
   await app.start();
   try {
     await seed(app);
+    // A title the change scenario's tighter rule (at most 100 characters) would refuse.
+    const long = await app.person('Ana').createRequirement({ title: 'Claims for travel, meals and accommodation over the monthly limit are approved by the finance team only', statement: 'Over the limit, finance approves.' });
+    if (!long.ok) throw new Error(`seeding the long title failed: ${long.message}`);
     writeFileSync(`${dataDir}.snapshot.json`, JSON.stringify(await snapshot(app.person('Ana')), null, 2));
     console.log(`Seeded ${dataDir}; what Ana sees is in ${dataDir}.snapshot.json`);
   } finally { await app.stop(); }
