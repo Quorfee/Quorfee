@@ -9,7 +9,7 @@
 - **Inputs:** the feasibility spike ([REPORT.md](../spikes/feasibility/REPORT.md) sections 3, 4 and 10), [Change 0005](../changes/0005-feasibility-spike-decision.md), [Change 0001](../changes/0001-suite-repository.md)
 - **Related:** [ADR 0001](0001-core-and-cli-language.md) (core language), [ADR 0003](0003-adapter-mechanism.md) (adapter mechanism)
 
-> This record decides the *shape* of the language: how requirements are written, what they become for machines, and what the language may and may not contain. The constructs themselves are designed and justified one by one in M4-01, against the two sample domains (M4-07). The general format rules for Quorfee's documents are settled in M0-02.T3; this record follows the direction Change 0001 already set.
+> This record decides the *shape* of the language: how requirements are written, what they become for machines, and what the language may and may not contain. The constructs themselves are designed and justified one by one in M4-01, against the two sample domains (M4-07). The general format rules for Quorfee's documents are in [ADR 0004](0004-document-formats.md); this record adds the requirements' own body structure.
 
 ## Context
 
@@ -31,8 +31,8 @@
 
 ### 1. Two forms of the same requirements
 
-- **Requirements files** are the source, written by people: Markdown in the app repository (where exactly is M0-02.T3's layout).
-- The **requirements model** is what the core reads them into: a language-neutral document with a published schema under `contracts/` (schema format settled in M0-02.T3; JSON with JSON Schema is the working assumption). Adapters, checks and tests use the model, never the Markdown. So a change to how requirements are written never reaches an adapter, and an adapter never needs a Markdown reader.
+- **Requirements files** are the source, written by people: Markdown in the app's `requirements/` folder ([ADR 0009](0009-suite-and-app-repository-layouts.md)).
+- The **requirements model** is what the core reads them into: a language-neutral document with a published schema under `contracts/` (JSON, with a JSON Schema: [ADR 0004](0004-document-formats.md)). Adapters, checks and tests use the model, never the Markdown. So a change to how requirements are written never reaches an adapter, and an adapter never needs a Markdown reader.
 - The core is the only reader. If the model and the files ever disagree, the files win, and the model is read again.
 
 ### 2. What the language holds

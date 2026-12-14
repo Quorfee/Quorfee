@@ -8,7 +8,7 @@
 - **Layer:** Quorfee core
 - **Related:** [SELF_APPLIED.md](../SELF_APPLIED.md) exception E2, [LAYERS.md](../LAYERS.md) ("The core language never leaks"), [ISSUES.md](../ISSUES.md)
 
-> This record's format is provisional. Where decision records live, and their format, is settled by the layout ADR (M0-02.T3).
+> Decision records live in the suite's `decisions/` folder ([ADR 0009](0009-suite-and-app-repository-layouts.md)). This record uses field lines; it moves to front matter when the decision log's check lands (M2-06), as [ADR 0004](0004-document-formats.md) says.
 
 ## Scope: this decision is about Quorfee, not about apps
 
@@ -74,7 +74,7 @@ These rules are what make exception E2 *contained*. Each one names how it is che
 
 | # | Rule | Checked by |
 |---|---|---|
-| 1 | **Contracts are language-neutral schemas, and the schema is the source of truth.** The requirements language, profile, rules, roles, responsibilities, adapter interface, test hook and tool server tools are defined as schemas under `contracts/` (format settled in M0-02.T3). Any .NET types for them are generated from, or tested against, the schemas. A schema never refers to a .NET type, namespace or convention. | M0-03's dependency-rule check; `quorfee check` (core-language types in contracts, [LAYERS.md](../LAYERS.md)); contract tests that validate fixtures against the schemas, not against .NET types |
+| 1 | **Contracts are language-neutral schemas, and the schema is the source of truth.** The requirements language, profile, rules, roles, responsibilities, adapter interface, test hook and tool server tools are defined as schemas under `contracts/`, as JSON Schemas ([ADR 0004](0004-document-formats.md)). Any .NET types for them are generated from, or tested against, the schemas. A schema never refers to a .NET type, namespace or convention. | M0-03's dependency-rule check; `quorfee check` (core-language types in contracts, [LAYERS.md](../LAYERS.md)); contract tests that validate fixtures against the schemas, not against .NET types |
 | 2 | **Adapters, and everything else outside the core, run out of process**, through the language-neutral protocol settled in the adapter ADR (M0-02.T2). The core never loads code from an adapter, role, skill or app into its own process, even when that code is .NET. Reference profile A's adapters therefore run as their own processes, just as profile B's do. | M0-03's dependency-rule check (nothing outside `core/` references the core's projects, and the core references nothing outside it but `contracts/`); M0-02.V1 checks the adapter example has one adapter not written in .NET |
 | 3 | **Nothing Quorfee installs or generates carries .NET.** The bundle (M1-01), suite and app repositories (M2-07), and generated apps contain no core binaries, .NET project files or .NET configuration from the core. A generated app needs no part of Quorfee to run or be maintained ([LAYERS.md](../LAYERS.md), generated apps). Any .NET in a generated app comes from the adapters the owner chose, and only from them. | M1-01's bundle tests; M5-09's technology swap proof |
 | 4 | **What users see is language-neutral.** Commands, flags, exit codes, machine-readable output and error messages are defined by the CLI's own contract. Users never see .NET stack traces, .NET configuration files or .NET terms; internal errors are reported in Quorfee's terms, with detail in a log. | M1-02.V1 (runs on machines without .NET); review of the CLI contract |

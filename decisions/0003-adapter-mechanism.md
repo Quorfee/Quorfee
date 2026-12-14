@@ -9,7 +9,7 @@
 - **Inputs:** the feasibility spike ([REPORT.md](../spikes/feasibility/REPORT.md) section 10, "The adapter mechanism"), [Change 0005](../changes/0005-feasibility-spike-decision.md)
 - **Related:** [ADR 0001](0001-core-and-cli-language.md) (core language, containment rule 2), [ADR 0002](0002-requirements-language.md) (requirements model), [ADAPTERS.md](../ADAPTERS.md), [LAYERS.md](../LAYERS.md)
 
-> This record decides how adapters are packaged, how the core talks to them, how they change an app, and how they are versioned and swapped. The operations of each capability (storage, UI, hosting, identity, repository, AI provider) are designed in the Features that build them, starting with storage in M4-03. Where contracts live is M0-02.T3's layout.
+> This record decides how adapters are packaged, how the core talks to them, how they change an app, and how they are versioned and swapped. The operations of each capability (storage, UI, hosting, identity, repository, AI provider) are designed in the Features that build them, starting with storage in M4-03. Contracts live under `contracts/` ([ADR 0008](0008-quorfee-repository-layout.md)), and an app's technology state under `memory/technology/` ([ADR 0009](0009-suite-and-app-repository-layouts.md)).
 
 ## Context
 
