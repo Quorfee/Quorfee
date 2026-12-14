@@ -6,6 +6,7 @@ namespace QfSpike.Services;
 public class RequirementService(IDbContextFactory<AppDb> dbs)
 {
     public const string NoProcess = "(none)";
+    public const int TitleMax = 100, StatementMax = 4000, RationaleMax = 1000;
 
     /// <summary>All requirements, by reference number; optional case-insensitive text search over title and statement, and status filter.</summary>
     public async Task<List<RequirementRow>> List(string? search = null, ReqStatus? status = null)
@@ -40,21 +41,23 @@ public class RequirementService(IDbContextFactory<AppDb> dbs)
             .OrderByDescending(c => c.Id).ToListAsync();
         var history = changes.Select(c => new ChangeDto(c.Id, c.ChangedBy, Utc(c.ChangedAt), c.Created,
             c.Details.OrderBy(d => d.Id).Select(d => new ChangeDetailDto(d.Detail, d.Before, d.After)).ToList())).ToList();
-        return new RequirementDto(r.Id, r.Reference, r.Title, r.Statement, Labels.Text(r.Priority), Labels.Text(r.Status),
+        return new RequirementDto(r.Id, r.Reference, r.Title, r.Statement, r.Rationale, Labels.Text(r.Priority), Labels.Text(r.Status),
             r.ProcessId, r.Process?.Name, r.Version, comments.Select(c => c with { WrittenAt = Utc(c.WrittenAt) }).ToList(), history);
     }
 
     static DateTime Utc(DateTime d) => DateTime.SpecifyKind(d, DateTimeKind.Utc);
 
-    record Clean(string? Title, string? Statement, Priority Priority, ReqStatus Status, int? ProcessId, string? ProcessName);
+    record Clean(string? Title, string? Statement, string? Rationale, Priority Priority, ReqStatus Status, int? ProcessId, string? ProcessName);
 
     async Task<(Clean, Dictionary<string, string>)> Validate(AppDb db, RequirementInput input, bool isNew)
     {
         var errors = new Dictionary<string, string>();
         var title = Text.Clean(input.Title);
         var statement = Text.Clean(input.Statement);
-        Text.Required(errors, "title", "Title", title, 120);
-        Text.Required(errors, "statement", "Statement", statement, 4000);
+        var rationale = Text.Clean(input.Rationale);
+        Text.Required(errors, "title", "Title", title, TitleMax);
+        Text.Required(errors, "statement", "Statement", statement, StatementMax);
+        Text.Max(errors, "rationale", "Rationale", rationale, RationaleMax);
 
         var priority = Priority.Should;
         if (!string.IsNullOrWhiteSpace(input.Priority) && !Labels.TryParsePriority(input.Priority, out priority))
@@ -78,7 +81,7 @@ public class RequirementService(IDbContextFactory<AppDb> dbs)
             processName = await db.Processes.AsNoTracking().Where(p => p.Id == pid).Select(p => p.Name).FirstOrDefaultAsync();
             if (processName is null) errors["process"] = "The chosen process doesn't exist any more (someone may have removed it). Choose another process or none.";
         }
-        return (new Clean(title, statement, priority, status, input.ProcessId, processName), errors);
+        return (new Clean(title, statement, rationale, priority, status, input.ProcessId, processName), errors);
     }
 
     public async Task<Result<RequirementDto>> Create(RequirementInput input, string user)
@@ -87,7 +90,7 @@ public class RequirementService(IDbContextFactory<AppDb> dbs)
         var (c, errors) = await Validate(db, input, isNew: true);
         if (errors.Count > 0) return Result<RequirementDto>.Invalid(errors);
         var now = DateTime.UtcNow;
-        var r = new Requirement { Title = c.Title!, Statement = c.Statement!, Priority = c.Priority, Status = ReqStatus.Draft, ProcessId = c.ProcessId, Version = 1 };
+        var r = new Requirement { Title = c.Title!, Statement = c.Statement!, Rationale = c.Rationale, Priority = c.Priority, Status = ReqStatus.Draft, ProcessId = c.ProcessId, Version = 1 };
         r.Changes.Add(new ChangeRecord { ChangedBy = user, ChangedAt = now, Created = true });
         db.Requirements.Add(r);
         try { await db.SaveChangesAsync(); }
@@ -110,6 +113,7 @@ public class RequirementService(IDbContextFactory<AppDb> dbs)
         if (input.Version != r.Version) return Stale(await Load(db, id));
         var (c, errors) = await Validate(db, input, isNew: false);
         if (errors.Count > 0) return Result<RequirementDto>.Invalid(errors);
+        if (!input.RationaleGiven) c = c with { Rationale = r.Rationale }; // API call that leaves rationale out keeps it.
 
         var details = new List<ChangeDetail>();
         void Diff(string detail, string? before, string? after)
@@ -118,6 +122,7 @@ public class RequirementService(IDbContextFactory<AppDb> dbs)
         }
         Diff("Title", r.Title, c.Title);
         Diff("Statement", r.Statement, c.Statement);
+        Diff("Rationale", r.Rationale, c.Rationale);
         Diff("Priority", Labels.Text(r.Priority), Labels.Text(c.Priority));
         Diff("Status", Labels.Text(r.Status), Labels.Text(c.Status));
         if (r.ProcessId != c.ProcessId) details.Add(new ChangeDetail { Detail = "Process", Before = r.Process?.Name, After = c.ProcessName });
@@ -126,6 +131,7 @@ public class RequirementService(IDbContextFactory<AppDb> dbs)
 
         r.Title = c.Title!;
         r.Statement = c.Statement!;
+        r.Rationale = c.Rationale;
         r.Priority = c.Priority;
         r.Status = c.Status;
         r.ProcessId = c.ProcessId;

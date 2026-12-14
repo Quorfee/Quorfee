@@ -39,6 +39,8 @@ public class Requirement
     public string Reference => $"REQ-{Id}";
     public string Title { get; set; } = "";
     public string Statement { get; set; } = "";
+    /// <summary>Optional: why the business needs it.</summary>
+    public string? Rationale { get; set; }
     public Priority Priority { get; set; } = Priority.Should;
     public ReqStatus Status { get; set; } = ReqStatus.Draft;
     public int? ProcessId { get; set; }
@@ -71,7 +73,7 @@ public class ChangeDetail
 {
     public int Id { get; set; }
     public int ChangeRecordId { get; set; }
-    /// <summary>Title, Statement, Priority, Status or Process.</summary>
+    /// <summary>Title, Statement, Rationale, Priority, Status or Process.</summary>
     public string Detail { get; set; } = "";
     public string? Before { get; set; }
     public string? After { get; set; }

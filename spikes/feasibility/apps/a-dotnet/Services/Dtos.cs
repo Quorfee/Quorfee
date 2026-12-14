@@ -7,7 +7,7 @@ public record RequirementRow(int Id, string Reference, string Title, string Prio
 public record CommentDto(int Id, string Text, string Author, DateTime WrittenAt);
 public record ChangeDetailDto(string Detail, string? Before, string? After);
 public record ChangeDto(int Id, string ChangedBy, DateTime ChangedAt, bool Created, List<ChangeDetailDto> Changes);
-public record RequirementDto(int Id, string Reference, string Title, string Statement, string Priority, string Status,
+public record RequirementDto(int Id, string Reference, string Title, string Statement, string? Rationale, string Priority, string Status,
     int? ProcessId, string? ProcessName, int Version, List<CommentDto> Comments, List<ChangeDto> History);
 public record BlockerRef(int Id, string Name);
 
@@ -30,6 +30,10 @@ public class RequirementInput
 {
     public string? Title { get; set; }
     public string? Statement { get; set; }
+    /// <summary>Optional. Leaving it out of an API call keeps the current rationale; null or blank means none.</summary>
+    public string? Rationale { get => rationale; set { rationale = value; RationaleGiven = true; } }
+    string? rationale;
+    [System.Text.Json.Serialization.JsonIgnore] public bool RationaleGiven { get; set; }
     public string? Priority { get; set; }
     public string? Status { get; set; }
     public int? ProcessId { get; set; }

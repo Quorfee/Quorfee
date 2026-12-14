@@ -14,6 +14,18 @@ The database is the single file `workbook.db` in `QF_SPIKE_DATA_DIR` (default `.
 Pending EF Core migrations are applied automatically at start-up, so a newer version of the app
 upgrades an existing database in place.
 
+Limits: title 1–100 characters, statement 1–4000, rationale 0–1000 (characters as a person counts them).
+
+### Changes in this version
+
+- Requirements have a new optional **rationale** (at most 1000 characters), shown and edited on the requirement
+  screen, returned and accepted by the API, and recorded in the change history like the other details.
+- The title limit is now **100** characters (was 120).
+- Upgrading: migration `AddRequirementRationale` adds an empty rationale column; every existing actor, process,
+  requirement, comment and change record is kept unchanged. Existing requirements have no rationale. A title of
+  101–120 characters saved by the previous version is kept as it is, but the requirement can't be saved again
+  until its title is shortened to 100 or fewer (the save is refused with the usual `title` error).
+
 Screens: `/requirements` (also `/`), `/requirements/new`, `/requirements/{n}`, `/actors`, `/actors/new`,
 `/actors/{id}`, `/processes`, `/processes/new`, `/processes/{id}`. The first visit asks for your name.
 
@@ -58,9 +70,9 @@ A change without a name → `401 {"error":"nameRequired","message":...}`. Reads 
 | Call | Body | Result |
 |---|---|---|
 | `GET /api/requirements?search=text&status=Draft` | | rows `[{id,reference,title,priority,status,processId,processName}]` by reference number; both filters optional; search is case-insensitive over title and statement |
-| `GET /api/requirements/{ref}` | | `{id,reference,title,statement,priority,status,processId,processName,version,comments,history}` |
-| `POST /api/requirements` | `{title, statement, priority?, processId?}` | `201` requirement. Priority defaults to `Should`; status is always `Draft` (sending another status is refused) |
-| `PUT /api/requirements/{ref}` | `{title, statement, priority, status, processId, version}` | `200` requirement. Send all details; `processId: null` = no process |
+| `GET /api/requirements/{ref}` | | `{id,reference,title,statement,rationale,priority,status,processId,processName,version,comments,history}` |
+| `POST /api/requirements` | `{title, statement, rationale?, priority?, processId?}` | `201` requirement. Priority defaults to `Should`; status is always `Draft` (sending another status is refused) |
+| `PUT /api/requirements/{ref}` | `{title, statement, rationale?, priority, status, processId, version}` | `200` requirement. Send all details; `processId: null` = no process. `rationale: null` or `""` = no rationale; leaving `rationale` out keeps the current one |
 | `GET /api/requirements/{ref}/comments` | | comments, oldest first `[{id,text,author,writtenAt}]` |
 | `POST /api/requirements/{ref}/comments` | `{text}` | `201` comment |
 | `GET /api/requirements/{ref}/history` | | change records, newest first `[{id,changedBy,changedAt,created,changes:[{detail,before,after}]}]` |
@@ -68,7 +80,7 @@ A change without a name → `401 {"error":"nameRequired","message":...}`. Reads 
 
 Priority values: `Must`, `Should`, `Could`, `Won't` (`Wont` is accepted too). Status values: `Draft`,
 `Proposed`, `Accepted`, `Rejected` (case-insensitive). Times are UTC, ISO 8601. In change records,
-`detail` is `Title`, `Statement`, `Priority`, `Status` or `Process` (process given by name; `null` = none).
+`detail` is `Title`, `Statement`, `Rationale`, `Priority`, `Status` or `Process` (process given by name; `null` = none).
 There is no delete for requirements, comments or change records.
 
 ### Versions and errors
@@ -79,7 +91,7 @@ it. If someone saved it in between, nothing is saved and you get `409 {"error":"
 
 | Status | Body |
 |---|---|
-| `400` | `{"error":"invalid","message","errors":{"<field>":"<plain-words problem>"}}` – fields: `name`, `description`, `actors`, `title`, `statement`, `priority`, `status`, `process`, `text`, `version` |
+| `400` | `{"error":"invalid","message","errors":{"<field>":"<plain-words problem>"}}` – fields: `name`, `description`, `actors`, `title`, `statement`, `rationale`, `priority`, `status`, `process`, `text`, `version` |
 | `401` | `{"error":"nameRequired","message"}` |
 | `404` | `{"error":"notFound","message"}` |
 | `409` | `{"error":"stale","message","current"}` – changed by someone else first |

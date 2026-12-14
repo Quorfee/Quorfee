@@ -29,6 +29,7 @@ else
             <dl class="compact">
                 <dt>Title</dt><dd>@attempt?.Title</dd>
                 <dt>Statement</dt><dd class="pre">@attempt?.Statement</dd>
+                <dt>Rationale</dt><dd class="pre">@attempt?.Rationale</dd>
                 <dt>Priority</dt><dd>@PriorityText(attempt?.Priority)</dd>
                 <dt>Status</dt><dd>@attempt?.Status</dd>
                 <dt>Process</dt><dd>@ProcessText(attempt?.ProcessId)</dd>
@@ -46,14 +47,24 @@ else
         <div class="field">
             <label for="title">Title</label>
             <input id="title" @bind="form.Title" @bind:event="oninput" @bind:after="Edited" />
-            <span class="hint">Required. At most 120 characters.</span>
+            <span class="hint">Required. At most @RequirementService.TitleMax characters.</span>
+            @if (current is not null && Text.Len(current.Title) > RequirementService.TitleMax)
+            {
+                <span class="hint">This title was saved when titles could be up to 120 characters. It is kept as it is, but it must be shortened to @RequirementService.TitleMax characters or fewer before this requirement can be saved again.</span>
+            }
             <FieldError Errors="errors" Field="title" />
         </div>
         <div class="field">
             <label for="statement">Statement</label>
             <textarea id="statement" rows="6" @bind="form.Statement" @bind:event="oninput" @bind:after="Edited"></textarea>
-            <span class="hint">Required. At most 4000 characters.</span>
+            <span class="hint">Required. At most @RequirementService.StatementMax characters.</span>
             <FieldError Errors="errors" Field="statement" />
+        </div>
+        <div class="field">
+            <label for="rationale">Rationale</label>
+            <textarea id="rationale" rows="3" @bind="form.Rationale" @bind:event="oninput" @bind:after="Edited"></textarea>
+            <span class="hint">Optional. Why the business needs it. At most @RequirementService.RationaleMax characters.</span>
+            <FieldError Errors="errors" Field="rationale" />
         </div>
         <div class="field">
             <label for="priority">Priority</label>
@@ -167,7 +178,7 @@ else
         else
         {
             current = null;
-            form = new RequirementInput { Priority = Priority.Should.ToString(), Status = ReqStatus.Draft.ToString() };
+            form = new RequirementInput { Rationale = null, Priority = Priority.Should.ToString(), Status = ReqStatus.Draft.ToString() };
             processChoice = "";
         }
     }
@@ -175,7 +186,7 @@ else
     void Fill(RequirementDto r)
     {
         Labels.TryParsePriority(r.Priority, out var p);
-        form = new RequirementInput { Title = r.Title, Statement = r.Statement, Priority = p.ToString(), Status = r.Status, ProcessId = r.ProcessId };
+        form = new RequirementInput { Title = r.Title, Statement = r.Statement, Rationale = r.Rationale, Priority = p.ToString(), Status = r.Status, ProcessId = r.ProcessId };
         processChoice = r.ProcessId?.ToString() ?? "";
         version = r.Version;
     }
@@ -207,7 +218,7 @@ else
                 case Outcome.Invalid:
                     errors = u.Errors; saved = false; break;
                 case Outcome.Stale:
-                    attempt = new RequirementInput { Title = form.Title, Statement = form.Statement, Priority = form.Priority, Status = form.Status, ProcessId = form.ProcessId };
+                    attempt = new RequirementInput { Title = form.Title, Statement = form.Statement, Rationale = form.Rationale, Priority = form.Priority, Status = form.Status, ProcessId = form.ProcessId };
                     stale = u.Message; errors = new(); saved = false;
                     processes = await Procs.List();
                     current = (RequirementDto?)u.Current ?? await Reqs.Get(Id.Value);

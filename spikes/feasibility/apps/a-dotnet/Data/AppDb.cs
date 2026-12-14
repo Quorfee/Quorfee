@@ -42,8 +42,11 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         {
             e.Property(x => x.Id).HasAnnotation("Sqlite:Autoincrement", true);
             e.Ignore(x => x.Reference);
+            // The title limit is now 100 (checked in RequirementService), but titles of up to 120 saved by the
+            // previous version are kept as they are, so the stored column still allows 120.
             e.Property(x => x.Title).HasMaxLength(120).IsRequired();
             e.Property(x => x.Statement).HasMaxLength(4000).IsRequired();
+            e.Property(x => x.Rationale).HasMaxLength(1000);
             e.Property(x => x.Priority).HasConversion<string>().HasMaxLength(10);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
             e.Property(x => x.Version).IsConcurrencyToken();
