@@ -11,11 +11,13 @@ Quorfee is a framework, not an app ([ETHOS.md](../ETHOS.md)). Everything below i
 
 ## 1. The big picture
 
+The two lines are drawn as two axes. Left to right: the ways in, Quorfee, then the **suite level** and the **app level**. Within each level, the **technology-free** side is on the left and the **technology** side on the right. No arrow runs from a technology side into a technology-free side.
+
 ```mermaid
 flowchart LR
   subgraph WAYS["Ways in"]
     direction TB
-    CHAT["Chat<br/>(AI chat tool)"]
+    CHAT["Chat<br/>(AI chat tool, through an instruction pack)"]
     CLI["CLI<br/>quorfee"]
     BOT["Bot<br/>(chat tool server)"]
     WEB["Browser way in<br/>(non-developers)"]
@@ -30,43 +32,58 @@ flowchart LR
 
   subgraph SUITE["Suite level · slowly changing · suite repository"]
     direction TB
-    PROFILE["Profile<br/>governance, who fills each role,<br/>who satisfies each gate"]
-    RULES["Rules"]
-    THEME["Theme"]
-    LOG["Decision log"]
-    ADAPTERS["Adapters, pinned<br/>(the technology profile)"]
+    subgraph SFREE["Technology-free"]
+      PROFILE["Profile<br/>governance, who fills each role,<br/>who satisfies each gate"]
+      RULES["Rules"]
+      THEME["Theme"]
+      LOG["Decision log"]
+    end
+    subgraph STECH["Technology"]
+      ADAPTERS["Adapters, pinned with their<br/>runtime, libraries and build tools<br/>(the technology profile)"]
+    end
   end
 
   subgraph APP["App level · fast changing · suite or app repository"]
     direction TB
-    REQS["Requirements<br/>users' language, no technology"]
-    MEMORY["App memory"]
-    TESTS["Tests"]
+    subgraph AFREE["Technology-free"]
+      REQS["Requirements<br/>users' language, no technology"]
+      MEMORY["App memory: decisions<br/>and screen structure"]
+      TESTS["Tests"]
+    end
+    subgraph ATECH["Technology · the generated app, owned by the owner"]
+      STATE["App memory: each adapter's<br/>technology state (schema,<br/>migrations, data format)"]
+      CODE["Code, schema, migrations,<br/>UI, pipeline, test interface"]
+      LIBS["Framework libraries<br/>pinned, shipped with the app"]
+      FF["Form factors<br/>web · progressive web app ·<br/>desktop · mobile"]
+    end
   end
 
-  subgraph OUT["Generated apps · owned by the owner"]
-    direction TB
-    CODE["Code, schema, migrations,<br/>UI, pipeline"]
-    LIBS["Framework libraries<br/>pinned, shipped with the app"]
-    FF["Form factors<br/>web · desktop · mobile"]
-  end
+  GUARD["Requirements owner<br/>(capture-requirements)<br/>and quorfee check"]
 
   WAYS --> CORE
   CORE -- reads --> SUITE
-  TEAM -- "writes, through a gated Change" --> APP
   TEAM -- "proposes a Change" --> SUITE
-  SUITE -. "inherited, one way, pinned" .-> APP
+  TEAM -- "requirements Changes" --> GUARD
+  GUARD -- "writes, in users' language" --> REQS
+  TEAM -- "records decisions,<br/>through a gated Change" --> MEMORY
+  TEAM -- "derives, through a gated Change<br/>(derive-tests)" --> TESTS
+  TEAM -- "builds, through a gated Change" --> ATECH
+  SFREE -. "inherited, one way, pinned" .-> AFREE
+  STECH -. "pins inherited, one way" .-> ATECH
   REQS == "consumed by" ==> ADAPTERS
+  ADAPTERS == "produce and keep" ==> STATE
   ADAPTERS == "produce" ==> CODE
   CODE --> LIBS
   CODE --> FF
+  TESTS -- "drive the app through<br/>its test interface" --> CODE
 ```
 
 How to read it:
 
 - **Ways in.** Chat, the CLI, a bot and the browser way in all reach the same core. None of them is privileged, and none adds its own rules.
 - **The core** runs the role and workflow engine and the checks. It reads the suite level to know who does what and which gates apply. It doesn't hold any app technology ([SELF_APPLIED.md](../SELF_APPLIED.md), E1 and E2).
-- **The team** does the work, through the core. Every change it makes is a [Change](GLOSSARY.md#change) that passes the gate the profile sets.
+- **The team** does the work, through the core. Every change it makes is a [Change](GLOSSARY.md#change) that passes the gate the profile sets. Changes to requirements go through the role that owns them, and `quorfee check` looks for technology in them. Tests are derived by the role that holds `derive-tests`, and building roles record their decisions in the app memory.
+- **The two lines are separate.** The suite level has a technology side too (the pinned adapters), and the app level has one (the generated app and each adapter's [technology state](GLOSSARY.md#app-memory)). Inheritance keeps to its side: profile, rules and theme reach the app's technology-free side, and pins reach its technology side.
 - **Generated apps** belong to the owner, and the framework libraries they use are pinned and shipped with them. An app never needs Quorfee or the suite to run or be maintained.
 
 ## 2. Technology flows one way
@@ -95,14 +112,38 @@ flowchart LR
   REQ -.-> A2
   A1 ==> GEN
   A1 -- "limit hit" --> INF
+  BA["Requirements owner<br/>(capture-requirements)"]
+
   INF --> OWNER
-  OWNER -- "changes the need<br/>(a Change to the requirement)" --> REQ
+  OWNER -- "changes the need" --> BA
+  BA -- "a Change to the requirement,<br/>in users' language" --> REQ
   OWNER -- "or changes the technology<br/>(a suite-level Change)" --> PROF
 ```
 
 - A requirement states a goal. An adapter decides how one technology meets it. Swapping the adapter changes no requirement.
 - Nothing in an adapter, the core or a generated app writes into a requirement. When an adapter hits a limit, it doesn't bend the requirement to fit: it raises an [informer](GLOSSARY.md#informer), and a person or role chooses. If the need changes, it changes through a Change written in the users' language, by the role that owns requirements (the Business Analyst, accepted by the Product Owner). The technology never reaches the requirement.
-- The Business Analyst guards the requirements layer and challenges any technology that creeps in. `quorfee check` finds the leaks it can detect, and swap tests prove the line holds.
+- The Business Analyst guards the requirements layer and challenges any technology that creeps in. `quorfee check` finds the leaks it can detect, and [swap tests](GLOSSARY.md#swap-test) prove the line holds.
+
+### When someone changes the code by hand
+
+Someone can also change a generated app's code directly, in the code-assisted way of working ([EXAMPLES.md](../EXAMPLES.md), Example 7; Feature M7-04). The change still reaches the requirements only in users' terms:
+
+```mermaid
+flowchart LR
+  H["Someone edits the code<br/>in the app repository"]
+  PR["Pull request,<br/>reviewed against the rules"]
+  OFFER["The reviewer offers<br/>the split"]
+  BA["Requirements owner<br/>(capture-requirements)"]
+  TECH["Architect (recommend-adapters)<br/>or the building role"]
+  REQ["Requirement<br/>(a Change, users' language)"]
+  AD["Adapter (a suite-level Change)<br/>or the app's technology state"]
+
+  H --> PR --> OFFER
+  OFFER -- "what users can now do" --> BA --> REQ
+  OFFER -- "how it is done" --> TECH --> AD
+```
+
+The reviewer offers the split (M7-04). The technology in the edit never goes into a requirement. What it changes for users becomes a requirement Change, through the requirements owner. How it does it becomes an adapter change, a suite-level Change through the architect, or stays in the app's technology state with the building role.
 
 ## 3. Repository areas and the dependency rule
 
@@ -123,9 +164,13 @@ flowchart TB
   ROLES --> SKILLS
   SKILLS --> CONTRACTS
   SAMPLES --> CONTRACTS
+  SAMPLES -. "as test input" .-> CORE
+  SAMPLES -. "as test input" .-> ADAPTERS
+  SAMPLES -. "as test input" .-> ROLES
+  SAMPLES -. "as test input" .-> SKILLS
 ```
 
-An arrow means "may depend on". The rule:
+An arrow means "may depend on"; a dotted arrow means "may use as test input only". The rule:
 
 | Area | May depend on | Must never depend on |
 |---|---|---|
@@ -181,7 +226,7 @@ The grouping follows the default set in M3-01 and is confirmed there. Any role m
 
 ### Concerns
 
-Every app has the same five technical concerns. Each is stated as goals at app level, and each is met by adapters the profile selects.
+Every app has the same five technical [concerns](GLOSSARY.md#concern). Each is stated as goals at app level, and each is met by adapters the profile selects. They are five of the seven Targets in [IDEAS.md](../IDEAS.md). The other two are [Form factor](GLOSSARY.md#form-factor), shown in section 1, and [Data Exploitation](GLOSSARY.md#data-exploitation), built later, which reads the data the concerns keep, under the same security (Feature M8-04).
 
 ```mermaid
 flowchart LR
@@ -200,7 +245,7 @@ flowchart LR
   SEC -. "governs" .-> DS
 ```
 
-Storage is driven only by data management and governed by security ([DATA_STORAGE.md](../DATA_STORAGE.md)). See also [DATA_MANAGEMENT.md](../DATA_MANAGEMENT.md), [SECURITY_MANAGEMENT.md](../SECURITY_MANAGEMENT.md), [USER_INTERFACE.md](../USER_INTERFACE.md) and [WORKFLOW.md](../WORKFLOW.md).
+Storage is driven by data management (ideally only by it) and governed by security ([DATA_STORAGE.md](../DATA_STORAGE.md)). See also [DATA_MANAGEMENT.md](../DATA_MANAGEMENT.md), [SECURITY_MANAGEMENT.md](../SECURITY_MANAGEMENT.md), [USER_INTERFACE.md](../USER_INTERFACE.md) and [WORKFLOW.md](../WORKFLOW.md).
 
 ### Lifecycle
 
@@ -216,17 +261,19 @@ flowchart LR
   OPR --> RET["Retirement"]
 ```
 
-Inception happens at suite level, once, and is confirmed for each app. Definition to Release is where the app level does its work. See [LIFECYCLE.md](../LIFECYCLE.md) (draft).
+Inception happens once per suite, and each app confirms it rather than repeating it. A major re-inception is a new suite, migrated from the original ([LIFECYCLE.md](../LIFECYCLE.md)). Definition to Release is where the app level does its work. See [LIFECYCLE.md](../LIFECYCLE.md) (draft).
 
 ## 5. Where this sits in the plan
 
 The phases of Quorfee's own backlog follow the same line ([ISSUES.md](../ISSUES.md)): set up a suite (the suite level), define an app (requirements, with no code), then build and run (adapters produce generated apps).
 
-## Suggested changes for the owner
+## Changes decided by the owner
 
-M0-01.R3 asks for anything inconsistent in the draft [LIFECYCLE.md](../LIFECYCLE.md) and [OPERATIONAL.md](../OPERATIONAL.md) to be raised, not changed. These are suggestions only. None has been made.
+M0-01.R3 asked for anything inconsistent in the idea documents to be raised, not changed. The review raised six suggestions. The owner decided all six on 14 December 2026, and they are recorded and applied in [Change 0006](../changes/0006-role-groups-lifecycle-concerns.md):
 
-1. **Requirements capture is listed as operational, but its role is supportive.** OPERATIONAL.md lists "Requirements capture". The Business Analyst, who holds `capture-requirements`, is in the Supportive group in M3-01 (and SUPPORTIVE.md lists "Process analysis"). Suggestion: move "Requirements capture" to SUPPORTIVE.md, or say in OPERATIONAL.md that the Business Analyst does it from the Supportive group.
-2. **"Security implementation" has no default role.** OPERATIONAL.md lists it, but none of the default roles in AI_ROLE_BASED.md and M3-01 carries it. Suggestion: say it is done by the building roles (Application Developer, Database Developer) under the Security Officer's review, or add it to a role's responsibilities in M3-01.
-3. **OPERATIONAL.md names activities, not roles.** SUPPORTIVE.md points to "the Release Engineer (see Operational)", but OPERATIONAL.md never names that role. Suggestion: list the operational roles (as M3-01 does) beside the activities.
-4. **LIFECYCLE.md: Inception is suite-level.** It reads as if every app captures the profile. Suggestion: say that Inception is done once per suite and confirmed (not repeated) for each app, which matches the phases in ISSUES.md.
+1. Requirements capture moved from OPERATIONAL.md to SUPPORTIVE.md (the Business Analyst).
+2. Security implementation is part of the Security Officer's role (SUPPORTIVE.md).
+3. OPERATIONAL.md lists its roles beside their work, as a best guess until M3-01.
+4. LIFECYCLE.md: Inception happens once per suite. A major re-inception is a new suite, migrated from the original.
+5. Security approval or denial moved from MANAGERIAL.md to the Security Officer (SUPPORTIVE.md).
+6. DATA_STORAGE.md and DATA_MANAGEMENT.md say "concern" instead of "layer".

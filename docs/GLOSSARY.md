@@ -28,6 +28,15 @@ The set of adapters a [profile](#profile) selects: in effect, the owner's techno
 ### Reference technology profile
 One of the two technology profiles Quorfee uses to test itself: **A: .NET** and **B: TypeScript/React**. They prove adapters can be swapped. They are the owner's test choices, never defaults or recommendations ([SELF_APPLIED.md](../SELF_APPLIED.md), E3).
 
+### Reference adapter
+An adapter Quorfee provides as proof that a capability can be met, for example a repository adapter that wraps a distributed version control system. A proof, not a default ([SUITE_REPOSITORY.md](../SUITE_REPOSITORY.md)).
+
+### Swap test
+A test that proves the requirements / adapters line holds: changing an adapter changes no requirement, and the same requirements run on both [reference technology profiles](#reference-technology-profile) ([LAYERS.md](../LAYERS.md)).
+
+### Feasibility spike
+Feature M0-05: one set of technology-free requirements driving two stacks, built before Iteration 1 to test the approach. Its code is throwaway. The owner's decision on it is [Change 0005](../changes/0005-feasibility-spike-decision.md), and its report is in [spikes/feasibility/](../spikes/feasibility/REPORT.md).
+
 ### Informer
 A message from any role, human or AI, saying that a technological or logical limit has been hit and a choice is needed. It sets out the limit, the options (including changing the need), the consequences of each, and a recommendation. See [INFORMERS.md](../INFORMERS.md).
 
@@ -43,7 +52,10 @@ A made-up business used only as test data, under `samples/`: the **golf society*
 ## Governance
 
 ### Owner
-Whoever owns a suite or an app: an organisation, an individual or (later) a creative. The owner sets the terms for their apps, data and users, and decides through their profile who satisfies each gate. Quorfee's own owner owns Quorfee's own suite.
+Whoever owns a suite or an app: an organisation, an individual or (later) a [creative](#creative-and-the-games-stream). These are the **owner types**, and the **areas** in [IDEAS.md](../IDEAS.md). The owner sets the terms for their apps, data and users, and decides through their profile who satisfies each gate. Quorfee's own owner owns Quorfee's own suite.
+
+### Creative and the games stream
+A creative is an owner whose work, such as games development, doesn't fit business processes like BPMN modelling ([CREATIVES.md](../CREATIVES.md)). Support for creatives is deferred to the **games stream**, a later, separate stream (possibly a branch or a fork). Until it starts, no game-specific features, owner types or adapters are built ([ISSUES.md](../ISSUES.md)).
 
 ### Profile
 The owner's suite-level answers, captured once by the [setup interview](#setup-interview) and change-controlled after that: who they are, their governance, who fills each role, who satisfies each gate, their technology profile, rules and theme. Kept in the suite repository. Feature M2-02.
@@ -71,22 +83,37 @@ Two meanings, always qualified in use:
 ### Process
 An agreed way of working that humans and AI roles both follow, defined formally and change-controlled like an app. Breaches are recorded, discussed and approved ([HI_PROCESS_BASED.md](../HI_PROCESS_BASED.md)).
 
+### Decision record (ADR)
+A record of one architecture decision: its options, their trade-offs, a recommendation and its status (proposed until the owner accepts it by approving its pull request). Quorfee's own are written in Feature M0-02.
+
 ### Challenge
-A structured objection from one role to another actor, human or AI, who oversteps or acts riskily: "this shouldn't happen". It blocks the affected gate until the arbiter resolves it, and is recorded. Compare [informer](#informer): "a choice is needed". Feature M3-05.
+A structured objection from one role to another actor, human or AI, who oversteps or acts riskily: "this shouldn't happen". It blocks the affected gate until the [arbiter](#arbiter) resolves it, and is recorded. Compare [informer](#informer): "a choice is needed". Feature M3-05.
+
+### Arbiter
+The designated role or human who resolves a [challenge](#challenge). Feature M3-05.
 
 ### Exception (to the principles)
 A part of Quorfee's own design that looks like a break from its principles but is legitimate because it sits in the layer whose job it is, is declared, and is contained. Listed in [SELF_APPLIED.md](../SELF_APPLIED.md). Anything that fails the test is a [leak](#leak).
 
 ### Vision
-[ETHOS.md](../ETHOS.md) and the documents it lists. Settled; it changes only through an owner-approved [Change](#change).
+[ETHOS.md](../ETHOS.md) and the documents it lists, including [Open Adaptation](#open-adaptation) and the [Licensing Intent](#licensing-intent). Settled; it changes only through an owner-approved [Change](#change).
+
+### The seven principles
+The principles in [ETHOS.md](../ETHOS.md), cited by number: 1 **Minimalistic**, 2 **Adaptive**, 3 **Open**, 4 **Governed**, 5 **Goal focused**, 6 **Role based** and 7 **Layered**. ETHOS.md holds their wording.
+
+### Open Adaptation
+The Vision's commitment to bake in today's good governance without freezing it, so the best tool for the job at the time can always be used, through [informed choice](#informed-choice). See [OPEN_ADAPTATION.md](../OPEN_ADAPTATION.md).
+
+### Licensing Intent
+The Vision's statement of what Quorfee's licence must deliver, in five points: open, with Quorfee as the root; credit always kept, with the intent carried forward; adapters respect the intent of the technology they wrap; providers' terms are respected; and no guarantees, no liability. It is not itself a licence. See [LICENSING_INTENT.md](../LICENSING_INTENT.md); Feature M0-04.
 
 ### Idea document
-Any other root document (for example [IDEAS.md](../IDEAS.md), [CONSISTENCY.md](../CONSISTENCY.md)). It expresses the owner's intent. Agents may propose changes to it but never edit it on their own. Some are still drafts pending owner approval, such as [LIFECYCLE.md](../LIFECYCLE.md) and [OPERATIONAL.md](../OPERATIONAL.md).
+[README.md](../README.md), [IDEAS.md](../IDEAS.md), [EXAMPLES.md](../EXAMPLES.md) and each idea file (for example [CONSISTENCY.md](../CONSISTENCY.md)), as [ISSUES.md](../ISSUES.md) defines them. Working documents such as ISSUES.md, CLAUDE.md and the register in SELF_APPLIED.md are not idea documents. It expresses the owner's intent. Agents may propose changes to it but never edit it on their own. Some are still drafts pending owner approval, such as [LIFECYCLE.md](../LIFECYCLE.md) and [OPERATIONAL.md](../OPERATIONAL.md).
 
 ## Roles and actors
 
 ### Actor
-Whoever does a piece of work: a human or an AI. Any role can be filled by either.
+Whoever does a piece of work: a human or an AI. Any role can be filled by either. [IDEAS.md](../IDEAS.md) groups the ideas about them as **Artificial Intelligence (AI)**: role, skill and workflow based, and **Human Intelligence (HI)**: responsibility, training and process based.
 
 ### Role
 A distinct set of [responsibilities](#responsibility), with the skills to carry them out, defined as data (a role manifest). The owner decides who fills each role, human or AI, and can add, split, merge or rename roles. Roles can challenge and inform each other, but never do another role's job. The default roles are in [AI_ROLE_BASED.md](../AI_ROLE_BASED.md); Feature M3-01.
@@ -115,7 +142,10 @@ One of the parts of Quorfee that each own their own concerns: suite level, requi
 Anything that crosses a layer boundary other than through a declared contract, such as a product name in a requirement or a core-language type in a contract. A leak that seems necessary is raised as a challenge or an informer, never made quietly.
 
 ### Contract
-*Provisional until M0-02.* The declared, versioned, change-controlled agreement where two layers meet: a plain, open, language-neutral format with a schema (never a type in the core's language). Examples: the requirements language, the profile, role manifests, the responsibility catalogue, the adapter interface and each capability. Contracts will live in `contracts/`.
+*Provisional until M0-02.* The declared, versioned, change-controlled agreement where two layers meet: a plain, open, language-neutral format with a schema (never a type in the core's language). Examples: the requirements language, the profile, role manifests, the responsibility catalogue, the adapter interface, each capability and an app's [test interface](#test-interface). Contracts will live in `contracts/`.
+
+### Test interface
+How tests drive an app: declared by each adapter for the apps it builds, in a language-neutral format, and versioned as a [contract](#contract), so the same test adapter keeps working between builds. Feature M4-03 (M4-03.R6), from [Change 0005](../changes/0005-feasibility-spike-decision.md).
 
 ### Capability
 *Provisional until M0-02.* Something an app or suite needs from technology, stated without naming any: for example storage, hosting, identity, repository, or an AI provider. Each capability is a [contract](#contract) under `contracts/capabilities/`; an [adapter](#adapter) declares which capabilities it meets, and the core binds to capabilities, never to a particular adapter.
@@ -124,7 +154,18 @@ Anything that crosses a layer boundary other than through a declared contract, s
 Quorfee's own engine: the CLI, checks, and the role and workflow engine. Written in .NET (an owner decision, [SELF_APPLIED.md](../SELF_APPLIED.md) E2), which must never leak out of it. Kept thin enough to be rewritten in weeks.
 
 ### Concern
-One of the technical concerns of an app: **Data Storage**, **Data Management**, **Security**, **User Interface** and **Workflow**. Each is stated as goals at app level and met by adapters. See the Targets in [IDEAS.md](../IDEAS.md).
+One of the five technical concerns of every app: **Data Storage**, **Data Management**, **Security**, **User Interface** and **Workflow**. Each is stated as goals at app level and met by adapters. They are five of the seven Targets in [IDEAS.md](../IDEAS.md); the other two are [Form factor](#form-factor) (where an app runs) and [Data Exploitation](#data-exploitation) (built later, on top of the concerns).
+
+A concern is not a [layer](#layer): a concern is part of every app, while a layer is a part of Quorfee with its own lane. (Earlier wording in some idea documents called the concerns "layers"; [Change 0006](../changes/0006-role-groups-lifecycle-concerns.md) changed it.)
+
+### Data Exploitation
+Turning an app's data into information and using it for decisions, from short-lived analysis to statutory reporting, with robust security. One of the Targets in [IDEAS.md](../IDEAS.md). See [DATA_EXPLOITATION.md](../DATA_EXPLOITATION.md); Feature M8-04.
+
+### Area
+Three meanings, always clear from context:
+- **Repository area:** one of the separate parts of Quorfee's own code (`contracts/`, `core/`, `adapters/`, `roles/`, `skills/`, `samples/`), with a dependency rule between them ([architecture](ARCHITECTURE.md), section 3).
+- **Areas** in [IDEAS.md](../IDEAS.md): the [owner types](#owner) (organisations, individuals, creatives).
+- **Area** of a Task in [ISSUES.md](../ISSUES.md): which part of the work a Task touches.
 
 ### Lifecycle
 The stages every app (and every profile, rule, process, role and skill) moves through: Inception, Definition, Build, Verification, Release, Operation, Improvement, Upgrade, Retirement. Moving between stages passes a gate. See [LIFECYCLE.md](../LIFECYCLE.md) (draft).
@@ -146,17 +187,23 @@ A repository for one app, holding its requirements, memory, issues, change recor
 ### Inheritance
 How an app takes the suite level: one way, from suite to app, as a pinned copy stamped with the suite version and an integrity check. An app may add to it but never quietly override it.
 
-### Bundle (Quorfee bundle)
+### Bundle (Quorfee bundle, stack bundle)
 The installable package of Quorfee's skills, role definitions, workflows, schemas and templates. It holds no technology, adapter or profile answer. `quorfee init` installs it into a new suite repository. Feature M1-01.
+
+### Instruction pack
+An AI-platform adapter: the native instruction files for one AI development platform, telling it to use the Quorfee stack and pointing it to the bundle. It is how the chat [way in](#way-in) reaches Quorfee. Feature M1-03.
 
 ### Starter
 A ready-made suite repository, generated from each bundle release, equivalent to a fresh `quorfee init`. Never a second source. Feature M2-08.
 
 ### Pin
-The exact version of an adapter, and of the libraries it brings, recorded in the suite. Apps inherit the pins, so they build and run without Quorfee or the suite. Feature M2-08.
+The exact version of an adapter, and of the runtime, libraries and build tools it brings, recorded in the suite. Apps inherit the pins, so they build and run without Quorfee or the suite. A pin that can't be met raises an [informer](#informer) to whoever holds `recommend-adapters` rather than being worked around. Feature M2-08.
+
+### Framework libraries
+*Provisional until M0-04.* The libraries a generated app uses at run time, pinned and shipped with it: the libraries its adapters bring, and Quorfee runtime code if any ships in apps, which depends on the embedding model chosen in M0-04. Someone changing an app by hand works with them, as in Example 7 of [EXAMPLES.md](../EXAMPLES.md). They never hold a requirement.
 
 ### Setup interview
-The conversation that captures an owner's profile, once, at suite level. Also called the profile interview. Feature M2-01.
+The conversation that captures an owner's profile, once, at suite level, in the Inception stage. A major re-inception is a new suite, migrated from the original. Also called the profile interview. Feature M2-01.
 
 ## Apps and what they reach
 
@@ -165,6 +212,9 @@ An application built with Quorfee, owned entirely by its owner, code and data in
 
 ### Way in
 How someone reaches Quorfee: **chat** (an AI chat tool), the **CLI** (`quorfee`), a **bot** (through the chat tool server) and the **browser** way in for non-developers. Features M1-02, M1-03, M1-04 and M5-07.
+
+### Chat tool server
+The part of the core that exposes what Quorfee can do as tools any chat client or bot can call, plus a simple chat endpoint. Feature M1-04.
 
 ### Form factor
 Where an app runs: web, progressive web app, desktop (Windows, Linux, macOS) or mobile (Android, iOS). Which form factors an app targets is the owner's choice, not a technical limitation. See [FORM_FACTOR.md](../FORM_FACTOR.md).
@@ -181,13 +231,29 @@ An app built to run standalone on a platform (for example a Windows executable o
 ### Marketplace app
 A native app published to an app store or marketplace, if the owner's policy allows. See [MARKETPLACE_APPS.md](../MARKETPLACE_APPS.md).
 
+### Self-measuring, self-monitoring and self-improving
+The three abilities in [IDEAS.md](../IDEAS.md), each only where permissions allow. A **self-measuring** app collects usage telemetry, and a **self-monitoring** app collects exception and performance telemetry, when the feature is enabled. Both use it to recommend changes. A **self-improving** app lets its users request changes from inside it. Every recommendation or request goes through the usual development process. See [SELF_MEASURING.md](../SELF_MEASURING.md), [SELF_MONITORING.md](../SELF_MONITORING.md) and [SELF_IMPROVING.md](../SELF_IMPROVING.md); Features M9-01 to M9-04.
+
 ### Theme
 A suite's look, from its branding, as design tokens every app follows on every form factor. Feature M2-05. See [USER_INTERFACE.md](../USER_INTERFACE.md).
 
 ## Consistency and memory
 
 ### App memory
-The decisions made while building an app that the requirements don't cover (layout, wording, field order, defaults), written down in the app repository so the next build keeps them. Recorded in technology-free terms where users see them; technology choices stay with the adapter that made them. Kept apart from the [decision log](#decision-log). See [CONSISTENCY.md](../CONSISTENCY.md).
+The decisions made while building an app that the requirements don't cover, kept in the app repository so the next build keeps them. It has two parts ([Change 0005](../changes/0005-feasibility-spike-decision.md), M2-06.R3):
+- the **technology-free decisions** (layout, wording, field order, defaults), recorded in terms users see, including the [structure of each screen](#structural-comparison);
+- each adapter's **technology state**: its schema and migration history, data format version, and the names in any interface it exposes. It stays in the adapter's layer, never in the requirements.
+
+Kept apart from the [decision log](#decision-log). See [CONSISTENCY.md](../CONSISTENCY.md).
+
+### Changing and rebuilding an app
+A change to an app's requirements is built as a change to the app as it is, keeping its memory and its adapters' technology state. **Rebuilding** an app from nothing (on a new technology, or because the app was lost) is an [informed choice](#informed-choice), with a [declared conversion](#declared-conversion) of its data as one option. M5-02.R6, from [Change 0005](../changes/0005-feasibility-spike-decision.md).
+
+### Declared conversion
+A stated way of carrying an app's existing data into a rebuilt app. With one, the rebuilt app opens the data with nothing lost; without one, the rebuild is refused and an informer is raised. Feature M4-02 (M4-02.V3).
+
+### Structural comparison
+Comparing what people see in a new build (each screen's actions, labels, hints, headings, navigation and addresses) with the structure recorded at the last release, to find differences nobody asked for. M5-04.R2.
 
 ### Intended difference
 A difference between the released app and a new build that the change asked for. It goes ahead.
@@ -209,7 +275,7 @@ A planned outcome, with its own spec file in `backlog/features/` and a GitHub is
 One piece of work towards a Feature, as a GitHub issue that is a sub-issue of it.
 
 ### Test (backlog)
-A check that a Requirement in a Feature's spec is met, owned by the Tester role.
+A check that a Requirement in a Feature's spec is met. Owned by the Tester role by default, or by the role the spec names (for example M0-01.V1 is by the Business Analyst).
 
 ### Iteration (milestone)
 A planned stage of Quorfee's development, held as the issue's milestone. Iterations are grouped into phases: Foundations, Set up a suite, Define an app, and Build and run.
