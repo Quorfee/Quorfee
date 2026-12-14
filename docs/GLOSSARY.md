@@ -90,7 +90,7 @@ A record of one architecture decision: its options, their trade-offs, a recommen
 A structured objection from one role to another actor, human or AI, who oversteps or acts riskily: "this shouldn't happen". It blocks the affected gate until the [arbiter](#arbiter) resolves it, and is recorded. Compare [informer](#informer): "a choice is needed". Feature M3-05.
 
 ### Arbiter
-The role or human the profile designates to resolve a [challenge](#challenge). Feature M3-05.
+The designated role or human who resolves a [challenge](#challenge). Feature M3-05.
 
 ### Exception (to the principles)
 A part of Quorfee's own design that looks like a break from its principles but is legitimate because it sits in the layer whose job it is, is declared, and is contained. Listed in [SELF_APPLIED.md](../SELF_APPLIED.md). Anything that fails the test is a [leak](#leak).
@@ -105,7 +105,7 @@ The principles in [ETHOS.md](../ETHOS.md), cited by number: 1 **Minimalistic**, 
 The Vision's commitment to bake in today's good governance without freezing it, so the best tool for the job at the time can always be used, through [informed choice](#informed-choice). See [OPEN_ADAPTATION.md](../OPEN_ADAPTATION.md).
 
 ### Licensing Intent
-The Vision's statement of what Quorfee's licence must deliver (open, with Quorfee as the root; generated code owned by the app's owner, and more). It is not itself a licence. See [LICENSING_INTENT.md](../LICENSING_INTENT.md); Feature M0-04.
+The Vision's statement of what Quorfee's licence must deliver, in five points: open, with Quorfee as the root; credit always kept, with the intent carried forward; adapters respect the intent of the technology they wrap; providers' terms are respected; and no guarantees, no liability. It is not itself a licence. See [LICENSING_INTENT.md](../LICENSING_INTENT.md); Feature M0-04.
 
 ### Idea document
 [README.md](../README.md), [IDEAS.md](../IDEAS.md), [EXAMPLES.md](../EXAMPLES.md) and each idea file (for example [CONSISTENCY.md](../CONSISTENCY.md)), as [ISSUES.md](../ISSUES.md) defines them. Working documents such as ISSUES.md, CLAUDE.md and the register in SELF_APPLIED.md are not idea documents. It expresses the owner's intent. Agents may propose changes to it but never edit it on their own. Some are still drafts pending owner approval, such as [LIFECYCLE.md](../LIFECYCLE.md) and [OPERATIONAL.md](../OPERATIONAL.md).
@@ -154,7 +154,7 @@ How tests drive an app: declared by each adapter for the apps it builds, in a la
 Quorfee's own engine: the CLI, checks, and the role and workflow engine. Written in .NET (an owner decision, [SELF_APPLIED.md](../SELF_APPLIED.md) E2), which must never leak out of it. Kept thin enough to be rewritten in weeks.
 
 ### Concern
-One of the five technical concerns of every app: **Data Storage**, **Data Management**, **Security**, **User Interface** and **Workflow**. Each is stated as goals at app level and met by adapters. They are five of the seven Targets in [IDEAS.md](../IDEAS.md); the other two are [Form factor](#form-factor) (where an app runs) and [Data Exploitation](#data-exploitation) (a capability built later, on top of the concerns).
+One of the five technical concerns of every app: **Data Storage**, **Data Management**, **Security**, **User Interface** and **Workflow**. Each is stated as goals at app level and met by adapters. They are five of the seven Targets in [IDEAS.md](../IDEAS.md); the other two are [Form factor](#form-factor) (where an app runs) and [Data Exploitation](#data-exploitation) (built later, on top of the concerns).
 
 Some idea documents ([DATA_STORAGE.md](../DATA_STORAGE.md), [DATA_MANAGEMENT.md](../DATA_MANAGEMENT.md)) call the concerns "layers". They are not [layers](#layer) in the sense of principle 7: a concern is part of every app, while a layer is a part of Quorfee with its own lane.
 
@@ -197,10 +197,10 @@ An AI-platform adapter: the native instruction files for one AI development plat
 A ready-made suite repository, generated from each bundle release, equivalent to a fresh `quorfee init`. Never a second source. Feature M2-08.
 
 ### Pin
-The exact version of an adapter, and of the runtime, libraries and build tools it brings, recorded in the suite. Apps inherit the pins, so they build and run without Quorfee or the suite. A pin that can't be met raises an [informer](#informer) to the architect rather than being worked around. Feature M2-08.
+The exact version of an adapter, and of the runtime, libraries and build tools it brings, recorded in the suite. Apps inherit the pins, so they build and run without Quorfee or the suite. A pin that can't be met raises an [informer](#informer) to whoever holds `recommend-adapters` rather than being worked around. Feature M2-08.
 
 ### Framework libraries
-The libraries a generated app uses at run time, pinned and shipped with it: Quorfee's own runtime code (for example the themed UI components of M4-06) and the libraries its adapters bring. Someone changing an app by hand works with them, as in Example 7 of [EXAMPLES.md](../EXAMPLES.md). They never hold a requirement.
+*Provisional until M0-04.* The libraries a generated app uses at run time, pinned and shipped with it: the libraries its adapters bring, and Quorfee runtime code if any ships in apps, which depends on the embedding model chosen in M0-04. Someone changing an app by hand works with them, as in Example 7 of [EXAMPLES.md](../EXAMPLES.md). They never hold a requirement.
 
 ### Setup interview
 The conversation that captures an owner's profile, once, at suite level. Also called the profile interview. Feature M2-01.
@@ -214,7 +214,7 @@ An application built with Quorfee, owned entirely by its owner, code and data in
 How someone reaches Quorfee: **chat** (an AI chat tool), the **CLI** (`quorfee`), a **bot** (through the chat tool server) and the **browser** way in for non-developers. Features M1-02, M1-03, M1-04 and M5-07.
 
 ### Chat tool server
-The part of the core that exposes Quorfee's capabilities as tools any chat client or bot can call, plus a simple chat endpoint. Feature M1-04.
+The part of the core that exposes what Quorfee can do as tools any chat client or bot can call, plus a simple chat endpoint. Feature M1-04.
 
 ### Form factor
 Where an app runs: web, progressive web app, desktop (Windows, Linux, macOS) or mobile (Android, iOS). Which form factors an app targets is the owner's choice, not a technical limitation. See [FORM_FACTOR.md](../FORM_FACTOR.md).
@@ -232,7 +232,7 @@ An app built to run standalone on a platform (for example a Windows executable o
 A native app published to an app store or marketplace, if the owner's policy allows. See [MARKETPLACE_APPS.md](../MARKETPLACE_APPS.md).
 
 ### Self-measuring, self-monitoring and self-improving
-The three abilities in [IDEAS.md](../IDEAS.md), each opt-in and only where permissions allow. A **self-measuring** app collects usage telemetry, and a **self-monitoring** app collects exception and performance telemetry. Both use it to recommend changes. A **self-improving** app lets its users request changes from inside it. Every recommendation or request goes through the usual development process. See [SELF_MEASURING.md](../SELF_MEASURING.md), [SELF_MONITORING.md](../SELF_MONITORING.md) and [SELF_IMPROVING.md](../SELF_IMPROVING.md); Features M9-01 to M9-04.
+The three abilities in [IDEAS.md](../IDEAS.md), each only where permissions allow. A **self-measuring** app collects usage telemetry, and a **self-monitoring** app collects exception and performance telemetry, when the feature is enabled. Both use it to recommend changes. A **self-improving** app lets its users request changes from inside it. Every recommendation or request goes through the usual development process. See [SELF_MEASURING.md](../SELF_MEASURING.md), [SELF_MONITORING.md](../SELF_MONITORING.md) and [SELF_IMPROVING.md](../SELF_IMPROVING.md); Features M9-01 to M9-04.
 
 ### Theme
 A suite's look, from its branding, as design tokens every app follows on every form factor. Feature M2-05. See [USER_INTERFACE.md](../USER_INTERFACE.md).
@@ -250,7 +250,7 @@ Kept apart from the [decision log](#decision-log). See [CONSISTENCY.md](../CONSI
 A change to an app's requirements is built as a change to the app as it is, keeping its memory and its adapters' technology state. **Rebuilding** an app from nothing (on a new technology, or because the app was lost) is an [informed choice](#informed-choice), with a [declared conversion](#declared-conversion) of its data as one option. M5-02.R6, from [Change 0005](../changes/0005-feasibility-spike-decision.md).
 
 ### Declared conversion
-A stated, tested way of carrying an app's existing data into a rebuilt app. Without one, a rebuild that can't open the earlier data is refused. Feature M4-02.
+A stated way of carrying an app's existing data into a rebuilt app. With one, the rebuilt app opens the data with nothing lost; without one, the rebuild is refused and an informer is raised. Feature M4-02 (M4-02.V3).
 
 ### Structural comparison
 Comparing what people see in a new build (each screen's actions, labels, hints, headings, navigation and addresses) with the structure recorded at the last release, to find differences nobody asked for. M5-04.R2.

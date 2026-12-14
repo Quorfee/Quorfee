@@ -64,7 +64,9 @@ flowchart LR
   CORE -- reads --> SUITE
   TEAM -- "proposes a Change" --> SUITE
   TEAM -- "requirements Changes" --> GUARD
-  GUARD -- "writes, in users' language" --> AFREE
+  GUARD -- "writes, in users' language" --> REQS
+  TEAM -- "records decisions,<br/>through a gated Change" --> MEMORY
+  TEAM -- "derives, through a gated Change<br/>(derive-tests)" --> TESTS
   TEAM -- "builds, through a gated Change" --> ATECH
   SFREE -. "inherited, one way, pinned" .-> AFREE
   STECH -. "pins inherited, one way" .-> ATECH
@@ -80,7 +82,7 @@ How to read it:
 
 - **Ways in.** Chat, the CLI, a bot and the browser way in all reach the same core. None of them is privileged, and none adds its own rules.
 - **The core** runs the role and workflow engine and the checks. It reads the suite level to know who does what and which gates apply. It doesn't hold any app technology ([SELF_APPLIED.md](../SELF_APPLIED.md), E1 and E2).
-- **The team** does the work, through the core. Every change it makes is a [Change](GLOSSARY.md#change) that passes the gate the profile sets. Changes to requirements go through the role that owns them, and `quorfee check` looks for technology in them.
+- **The team** does the work, through the core. Every change it makes is a [Change](GLOSSARY.md#change) that passes the gate the profile sets. Changes to requirements go through the role that owns them, and `quorfee check` looks for technology in them. Tests are derived by the role that holds `derive-tests`, and building roles record their decisions in the app memory.
 - **The two lines are separate.** The suite level has a technology side too (the pinned adapters), and the app level has one (the generated app and each adapter's [technology state](GLOSSARY.md#app-memory)). Inheritance keeps to its side: profile, rules and theme reach the app's technology-free side, and pins reach its technology side.
 - **Generated apps** belong to the owner, and the framework libraries they use are pinned and shipped with them. An app never needs Quorfee or the suite to run or be maintained.
 
@@ -130,16 +132,18 @@ Someone can also change a generated app's code directly, in the code-assisted wa
 flowchart LR
   H["Someone edits the code<br/>in the app repository"]
   PR["Pull request,<br/>reviewed against the rules"]
-  BA["Requirements owner<br/>translates the change"]
+  OFFER["The reviewer offers<br/>the split"]
+  BA["Requirements owner<br/>(capture-requirements)"]
+  TECH["Architect (recommend-adapters)<br/>or the building role"]
   REQ["Requirement<br/>(a Change, users' language)"]
-  AD["Adapter or app memory<br/>(a Change to the technology side)"]
+  AD["Adapter (a suite-level Change)<br/>or the app's technology state"]
 
-  H --> PR --> BA
-  BA -- "what users can now do" --> REQ
-  BA -- "how it is done" --> AD
+  H --> PR --> OFFER
+  OFFER -- "what users can now do" --> BA --> REQ
+  OFFER -- "how it is done" --> TECH --> AD
 ```
 
-The technology in the edit never goes into a requirement. What it changes for users becomes a requirement Change. How it does it stays with the adapter, or in the app's technology state.
+The reviewer offers the split (M7-04). The technology in the edit never goes into a requirement. What it changes for users becomes a requirement Change, through the requirements owner. How it does it becomes an adapter change, a suite-level Change through the architect, or stays in the app's technology state with the building role.
 
 ## 3. Repository areas and the dependency rule
 
@@ -222,7 +226,7 @@ The grouping follows the default set in M3-01 and is confirmed there. Any role m
 
 ### Concerns
 
-Every app has the same five technical [concerns](GLOSSARY.md#concern). Each is stated as goals at app level, and each is met by adapters the profile selects. They are five of the seven Targets in [IDEAS.md](../IDEAS.md). The other two are [Form factor](GLOSSARY.md#form-factor), shown in section 1, and [Data Exploitation](GLOSSARY.md#data-exploitation), a later capability that reads the data the concerns keep, under the same security (Feature M8-04).
+Every app has the same five technical [concerns](GLOSSARY.md#concern). Each is stated as goals at app level, and each is met by adapters the profile selects. They are five of the seven Targets in [IDEAS.md](../IDEAS.md). The other two are [Form factor](GLOSSARY.md#form-factor), shown in section 1, and [Data Exploitation](GLOSSARY.md#data-exploitation), built later, which reads the data the concerns keep, under the same security (Feature M8-04).
 
 ```mermaid
 flowchart LR
@@ -271,5 +275,5 @@ M0-01.R3 asks for anything inconsistent in the draft [LIFECYCLE.md](../LIFECYCLE
 2. **"Security implementation" has no default role.** OPERATIONAL.md lists it, but none of the default roles in AI_ROLE_BASED.md and M3-01 carries it. Suggestion: say it is done by the building roles (Application Developer, Database Developer) under the Security Officer's review, or add it to a role's responsibilities in M3-01.
 3. **OPERATIONAL.md names activities, not roles.** SUPPORTIVE.md points to "the Release Engineer (see Operational)", but OPERATIONAL.md never names that role. Suggestion: list the operational roles (as M3-01 does) beside the activities.
 4. **LIFECYCLE.md: when Inception happens.** It already says the profile is "captured or confirmed". It doesn't say when each happens. Suggestion (a clarification, not a correction): add that it is captured once per suite and confirmed (not repeated) for each app, which matches the phases in ISSUES.md.
-5. **Security approval is listed as managerial, but its role is supportive.** MANAGERIAL.md lists "Security approval or denial". The Security Officer, who holds `approve-security` by default (M4-04, M5-03), is in the Supportive group in M3-01, and no Managerial role carries security approval. Suggestion: move the item to SUPPORTIVE.md, or regroup the role in M3-01.
+5. **Security approval is listed as managerial, but its role is supportive.** MANAGERIAL.md lists "Security approval or denial". The Security Officer, who holds `approve-security` by default (M3-09.R4, M4-04.V2), is in the Supportive group in M3-01, and no Managerial role carries security approval. Suggestion: move the item to SUPPORTIVE.md, or regroup the role in M3-01.
 6. **"Layer" is used for concerns.** DATA_STORAGE.md and DATA_MANAGEMENT.md speak of the data storage, data management and security "layers". Principle 7 uses "layer" for the parts of Quorfee itself. The glossary notes the two senses for now. Suggestion: say "concern" in those two documents.
