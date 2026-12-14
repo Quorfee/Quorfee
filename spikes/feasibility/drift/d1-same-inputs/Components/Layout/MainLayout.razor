@@ -1,0 +1,78 @@
+﻿@inherits LayoutComponentBase
+@implements IDisposable
+@inject PersonState Person
+
+<header class="top">
+    <span class="brand">Business Analysis Workbook</span>
+    @if (Person.Name != null)
+    {
+        <nav>
+            <NavLink href="requirements" Match="NavLinkMatch.Prefix">Requirements</NavLink>
+            <NavLink href="processes" Match="NavLinkMatch.Prefix">Processes</NavLink>
+            <NavLink href="actors" Match="NavLinkMatch.Prefix">Actors</NavLink>
+        </nav>
+        <span class="who">You are <strong>@Person.Name</strong> <button class="link" @onclick="ChangeName">Change name</button></span>
+    }
+</header>
+
+<main>
+    @if (!Person.Loaded)
+    {
+        <p class="muted">Loading…</p>
+    }
+    else if (Person.Name == null)
+    {
+        <section class="name-gate">
+            <h1>Welcome</h1>
+            <p>Please give your name. It is shown as the author of your comments and changes.</p>
+            <form @onsubmit="SaveName">
+                <label for="person-name">Your name</label>
+                <input id="person-name" @bind="nameInput" maxlength="@(Workbook.PersonNameMax + 20)" autofocus />
+                <button type="submit" class="primary">Start</button>
+                @if (nameError != null)
+                {
+                    <div class="error">@nameError</div>
+                }
+            </form>
+        </section>
+    }
+    else
+    {
+        @Body
+    }
+</main>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unexpected error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">×</span>
+</div>
+
+@code {
+    private string? nameInput;
+    private string? nameError;
+
+    protected override void OnInitialized() => Person.Changed += OnPersonChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !Person.Loaded) await Person.LoadAsync();
+    }
+
+    private void OnPersonChanged() => InvokeAsync(StateHasChanged);
+
+    private async Task SaveName()
+    {
+        nameError = Workbook.CheckPersonName(nameInput);
+        if (nameError == null) await Person.SetAsync(nameInput!);
+    }
+
+    private async Task ChangeName()
+    {
+        nameInput = Person.Name;
+        nameError = null;
+        await Person.ForgetAsync();
+    }
+
+    public void Dispose() => Person.Changed -= OnPersonChanged;
+}

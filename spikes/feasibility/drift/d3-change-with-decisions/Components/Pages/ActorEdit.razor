@@ -1,0 +1,121 @@
+@page "/actors/new"
+@page "/actors/{Id:int}"
+@inject WorkbookService S
+@inject NavigationManager Nav
+
+<p><a href="actors">← Actors</a></p>
+
+@if (notFound is not null) { <h1>Actor</h1><p class="error">@notFound</p> }
+else if (!ready) { <p>Loading…</p> }
+else
+{
+    <h1>@(IsNew ? "Add actor" : $"Actor: {savedName}")</h1>
+
+    @if (topNote is not null) { <div class="notice error-box">@topNote</div> }
+    @if (stale is not null)
+    {
+        <div class="notice warning-box">
+            <p>@stale</p>
+            @if (yours.Count > 0)
+            {
+                <p>What you had entered:</p>
+                <dl class="yours">@foreach (var (k, v) in yours) { <dt>@k</dt><dd>@Show.OrNone(v)</dd> }</dl>
+            }
+        </div>
+    }
+
+    <form class="details" @onsubmit="Save">
+        <div class="field">
+            <label for="name">Name</label>
+            <input id="name" @bind="name" @bind:event="oninput" />
+            <div class="hint">Required. At most 80 characters. No two actors can have the same name, ignoring upper and lower case.</div>
+            <Err Errors="errors" Field="name" />
+        </div>
+        <div class="field">
+            <label for="description">Description</label>
+            <textarea id="description" rows="4" @bind="description" @bind:event="oninput"></textarea>
+            <div class="hint">Optional. At most 1000 characters.</div>
+            <Err Errors="errors" Field="description" />
+        </div>
+        @if (!IsNew)
+        {
+            <div class="field">
+                <label>Processes involving it</label>
+                <div class="readonly">@(involved.Count == 0 ? "None" : string.Join(", ", involved))</div>
+            </div>
+        }
+        <div class="buttons">
+            <button type="submit" class="primary">Save</button>
+            <button type="button" @onclick='() => Nav.NavigateTo("actors")'>Cancel</button>
+            @if (!IsNew)
+            {
+                @if (confirming)
+                {
+                    <span class="confirm">Remove this actor? <button type="button" class="danger" @onclick="Remove">Yes, remove</button> <button type="button" @onclick="() => confirming = false">No</button></span>
+                }
+                else { <button type="button" class="danger" @onclick="() => confirming = true">Remove</button> }
+            }
+        </div>
+    </form>
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+    private bool IsNew => Id is null;
+    private bool ready, confirming;
+    private string? notFound, topNote, stale, name, description, savedName;
+    private int version;
+    private List<string> involved = new();
+    private Dictionary<string, string> errors = new();
+    private List<(string, string?)> yours = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!IsNew)
+        {
+            var a = await S.GetActorAsync(Id!.Value);
+            if (a is null) { notFound = $"There is no actor with id {Id}. Someone may have removed it."; return; }
+            Fill(a);
+        }
+        ready = true;
+    }
+
+    private void Fill(ActorView a)
+    {
+        name = a.Name; savedName = a.Name; description = a.Description; version = a.Version;
+        involved = a.Processes.Select(p => p.Name).ToList();
+    }
+
+    private async Task Save()
+    {
+        topNote = stale = null; errors = new(); confirming = false;
+        var input = new ActorInput(name, description, IsNew ? null : version);
+        var o = IsNew ? await S.CreateActorAsync(input) : await S.UpdateActorAsync(Id!.Value, input);
+        Handle(o, saving: true);
+    }
+
+    private async Task Remove()
+    {
+        topNote = stale = null; errors = new(); confirming = false;
+        Handle(await S.RemoveActorAsync(Id!.Value, version), saving: false);
+    }
+
+    private void Handle(Outcome<ActorView> o, bool saving)
+    {
+        switch (o.Kind)
+        {
+            case OutcomeKind.Ok: Nav.NavigateTo("actors"); break;
+            case OutcomeKind.Invalid:
+                errors = o.Errors;
+                topNote = "Nothing was saved. Please correct the details marked below.";
+                break;
+            case OutcomeKind.Stale:
+                yours = saving ? new() { ("Name", name), ("Description", description) } : new();
+                stale = o.Message;
+                Fill(o.Current!);
+                break;
+            case OutcomeKind.Blocked: topNote = o.Message; break;
+            default: topNote = o.Message; break;
+        }
+    }
+}

@@ -1,0 +1,139 @@
+@page "/actors/new"
+@page "/actors/{Id:int}"
+@inject Workbook Wb
+@inject PersonState Person
+@inject NavigationManager Nav
+
+<PageTitle>@(Id == null ? "New actor" : "Actor")</PageTitle>
+
+@if (missing)
+{
+    <h1>Actor not found</h1>
+    <p>This actor doesn't exist. Someone may have removed it. <a href="actors">Back to actors</a></p>
+}
+else if (loaded)
+{
+    <h1>@(Id == null ? "New actor" : "Actor: " + savedName)</h1>
+
+    <Notice Message="@message" Kind="@messageKind" />
+    @if (current != null)
+    {
+        <div class="current">
+            <h2>As it is now</h2>
+            <dl>
+                <dt>Name</dt><dd>@current.Name</dd>
+                <dt>Description</dt><dd class="pre">@Show.Value(current.Description)</dd>
+            </dl>
+            <button class="secondary" @onclick="UseCurrent">Start again from this</button>
+        </div>
+    }
+
+    <form class="edit" @onsubmit="SaveAsync">
+        <label for="name">Name</label>
+        <input id="name" @bind="name" />
+        <FieldError Errors="errors" Key="name" />
+
+        <label for="description">Description (optional)</label>
+        <textarea id="description" rows="5" @bind="description"></textarea>
+        <FieldError Errors="errors" Key="description" />
+        <FieldError Errors="errors" Key="version" />
+
+        <div class="buttons">
+            <button type="submit" class="primary">Save</button>
+            <button type="button" class="secondary" @onclick="Cancel">Cancel</button>
+            @if (Id != null)
+            {
+                @if (!confirmRemove)
+                {
+                    <button type="button" class="danger" @onclick="() => confirmRemove = true">Remove…</button>
+                }
+                else
+                {
+                    <span class="confirm">Remove this actor?
+                        <button type="button" class="danger" @onclick="RemoveAsync">Yes, remove</button>
+                        <button type="button" class="secondary" @onclick="() => confirmRemove = false">No, keep</button>
+                    </span>
+                }
+            }
+        </div>
+    </form>
+
+    @if (involvedIn.Count > 0)
+    {
+        <p class="muted">Involved in: @string.Join(", ", involvedIn.Select(p => p.Name))</p>
+    }
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    private bool loaded, missing, confirmRemove;
+    private string? name, description, savedName, message, messageKind;
+    private int version;
+    private List<NamedRef> involvedIn = new();
+    private Dictionary<string, List<string>>? errors;
+    private ActorView? current;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Id != null)
+        {
+            var a = await Wb.GetActorAsync(Id.Value);
+            if (a == null) { missing = true; return; }
+            Fill(a);
+        }
+        loaded = true;
+    }
+
+    private void Fill(ActorView a)
+    {
+        name = a.Name; savedName = a.Name; description = a.Description; version = a.Version; involvedIn = a.Processes;
+    }
+
+    private async Task SaveAsync()
+    {
+        var input = new ActorInput(name, description, Id == null ? null : version);
+        var o = Id == null ? await Wb.CreateActorAsync(Person.Name, input) : await Wb.UpdateActorAsync(Person.Name, Id.Value, input);
+        Handle(o);
+        if (o.IsOk)
+        {
+            if (Id == null) { Nav.NavigateTo("actors"); return; }
+            Fill(o.Value!);
+            Say("Saved.", "ok");
+        }
+    }
+
+    private async Task RemoveAsync()
+    {
+        confirmRemove = false;
+        var o = await Wb.DeleteActorAsync(Person.Name, Id!.Value, version);
+        if (o.IsOk) { Nav.NavigateTo("actors"); return; }
+        Handle(o);
+    }
+
+    private void Handle<T>(Outcome<T> o)
+    {
+        errors = o.Kind == OutcomeKind.Invalid ? o.Errors : null;
+        current = null;
+        switch (o.Kind)
+        {
+            case OutcomeKind.Ok: message = null; break;
+            case OutcomeKind.Conflict:
+                current = o.Current as ActorView;
+                if (current != null) { version = current.Version; savedName = current.Name; involvedIn = current.Processes; }
+                Say(o.Message, "warn");
+                break;
+            default: Say(o.Message, "error"); break;
+        }
+    }
+
+    private void UseCurrent()
+    {
+        if (current != null) Fill(current);
+        current = null; message = null; errors = null;
+    }
+
+    private void Say(string m, string kind) { message = m; messageKind = kind; }
+
+    private void Cancel() => Nav.NavigateTo("actors");
+}

@@ -1,0 +1,29 @@
+@page "/processes"
+@inject WorkbookService S
+@inject NavigationManager Nav
+
+<h1>Processes</h1>
+<div class="toolbar"><button class="primary" @onclick='() => Nav.NavigateTo("processes/new")'>Add process</button></div>
+
+@if (rows is null) { <p>Loading…</p> }
+else if (rows.Count == 0) { <p class="empty">There are no processes yet.</p> }
+else
+{
+    <table class="list">
+        <thead><tr><th>Name</th><th>Actors involved</th></tr></thead>
+        <tbody>
+            @foreach (var p in rows)
+            {
+                <tr class="clickable" @onclick='() => Nav.NavigateTo($"processes/{p.Id}")'>
+                    <td><a href="processes/@p.Id">@p.Name</a></td>
+                    <td>@string.Join(", ", p.Actors.Select(a => a.Name))</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<ProcessView>? rows;
+    protected override async Task OnInitializedAsync() => rows = await S.ListProcessesAsync();
+}

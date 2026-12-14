@@ -1,0 +1,161 @@
+@page "/processes/new"
+@page "/processes/{Id:int}"
+@inject Workbook Wb
+@inject PersonState Person
+@inject NavigationManager Nav
+
+<PageTitle>@(Id == null ? "New process" : "Process")</PageTitle>
+
+@if (missing)
+{
+    <h1>Process not found</h1>
+    <p>This process doesn't exist. Someone may have removed it. <a href="processes">Back to processes</a></p>
+}
+else if (loaded)
+{
+    <h1>@(Id == null ? "New process" : "Process: " + savedName)</h1>
+
+    <Notice Message="@message" Kind="@messageKind" />
+    @if (current != null)
+    {
+        <div class="current">
+            <h2>As it is now</h2>
+            <dl>
+                <dt>Name</dt><dd>@current.Name</dd>
+                <dt>Description</dt><dd class="pre">@Show.Value(current.Description)</dd>
+                <dt>Actors involved</dt><dd>@string.Join(", ", current.Actors.Select(a => a.Name))</dd>
+            </dl>
+            <button class="secondary" @onclick="UseCurrent">Start again from this</button>
+        </div>
+    }
+
+    <form class="edit" @onsubmit="SaveAsync">
+        <label for="name">Name</label>
+        <input id="name" @bind="name" />
+        <FieldError Errors="errors" Key="name" />
+
+        <label for="description">Description (optional)</label>
+        <textarea id="description" rows="6" @bind="description"></textarea>
+        <FieldError Errors="errors" Key="description" />
+
+        <fieldset>
+            <legend>Actors involved (at least one)</legend>
+            @if (allActors.Count == 0)
+            {
+                <p class="muted">There are no actors yet. <a href="actors/new">Add an actor</a> first.</p>
+            }
+            @foreach (var a in allActors)
+            {
+                <label class="check">
+                    <input type="checkbox" checked="@chosen.Contains(a.Id)" @onchange="e => Toggle(a.Id, e)" /> @a.Name
+                </label>
+            }
+        </fieldset>
+        <FieldError Errors="errors" Key="actorIds" />
+        <FieldError Errors="errors" Key="version" />
+
+        <div class="buttons">
+            <button type="submit" class="primary">Save</button>
+            <button type="button" class="secondary" @onclick="Cancel">Cancel</button>
+            @if (Id != null)
+            {
+                @if (!confirmRemove)
+                {
+                    <button type="button" class="danger" @onclick="() => confirmRemove = true">Remove…</button>
+                }
+                else
+                {
+                    <span class="confirm">Remove this process?
+                        <button type="button" class="danger" @onclick="RemoveAsync">Yes, remove</button>
+                        <button type="button" class="secondary" @onclick="() => confirmRemove = false">No, keep</button>
+                    </span>
+                }
+            }
+        </div>
+    </form>
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    private bool loaded, missing, confirmRemove;
+    private string? name, description, savedName, message, messageKind;
+    private int version;
+    private HashSet<int> chosen = new();
+    private List<ActorView> allActors = new();
+    private Dictionary<string, List<string>>? errors;
+    private ProcessView? current;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        allActors = await Wb.ListActorsAsync();
+        if (Id != null)
+        {
+            var p = await Wb.GetProcessAsync(Id.Value);
+            if (p == null) { missing = true; return; }
+            Fill(p);
+        }
+        loaded = true;
+    }
+
+    private void Fill(ProcessView p)
+    {
+        name = p.Name; savedName = p.Name; description = p.Description; version = p.Version;
+        chosen = p.Actors.Select(a => a.Id).ToHashSet();
+    }
+
+    private void Toggle(int id, ChangeEventArgs e)
+    {
+        if (e.Value is true) chosen.Add(id); else chosen.Remove(id);
+    }
+
+    private async Task SaveAsync()
+    {
+        // Keep the order of the actors list.
+        var ids = allActors.Where(a => chosen.Contains(a.Id)).Select(a => a.Id).ToList();
+        var input = new ProcessInput(name, description, ids, Id == null ? null : version);
+        var o = Id == null ? await Wb.CreateProcessAsync(Person.Name, input) : await Wb.UpdateProcessAsync(Person.Name, Id.Value, input);
+        if (o.Kind == OutcomeKind.Invalid) allActors = await Wb.ListActorsAsync();
+        Handle(o);
+        if (o.IsOk)
+        {
+            if (Id == null) { Nav.NavigateTo("processes"); return; }
+            Fill(o.Value!);
+            Say("Saved.", "ok");
+        }
+    }
+
+    private async Task RemoveAsync()
+    {
+        confirmRemove = false;
+        var o = await Wb.DeleteProcessAsync(Person.Name, Id!.Value, version);
+        if (o.IsOk) { Nav.NavigateTo("processes"); return; }
+        Handle(o);
+    }
+
+    private void Handle<T>(Outcome<T> o)
+    {
+        errors = o.Kind == OutcomeKind.Invalid ? o.Errors : null;
+        current = null;
+        switch (o.Kind)
+        {
+            case OutcomeKind.Ok: message = null; break;
+            case OutcomeKind.Conflict:
+                current = o.Current as ProcessView;
+                if (current != null) { version = current.Version; savedName = current.Name; }
+                Say(o.Message, "warn");
+                break;
+            default: Say(o.Message, "error"); break;
+        }
+    }
+
+    private void UseCurrent()
+    {
+        if (current != null) Fill(current);
+        current = null; message = null; errors = null;
+    }
+
+    private void Say(string m, string kind) { message = m; messageKind = kind; }
+
+    private void Cancel() => Nav.NavigateTo("processes");
+}

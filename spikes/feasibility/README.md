@@ -17,7 +17,8 @@ Can one set of technology-free requirements be turned into working apps on two v
 | [`adapters/`](adapters/README.md) | One thin test adapter per stack, and the interface they share | T2 |
 | [`tests/domain/tests.mjs`](tests/domain/tests.mjs), [`tests/run.mjs`](tests/run.mjs) | The acceptance tests as stack-neutral code, and the runner | T2 |
 | `results/` | Test results per stack and run, as JSON | T2 |
-| `REPORT.md` | The spike report, ending go / adjust / stop | T3 |
+| [`drift/`](drift/) | The drift check (M0-05.V3): three more generations of app A, the snapshot and comparison tools, and the comparisons | T3 |
+| [`REPORT.md`](REPORT.md) | The spike report, ending go / adjust / stop | T3 |
 
 ## How the apps are generated (T2)
 
@@ -58,3 +59,10 @@ Beyond what the Task asked for ([CONSISTENCY.md](../../CONSISTENCY.md)):
 - Both briefs ask for an HTTP API alongside the screens, as the hook the test adapters drive, and give each app its own port (5100, 5200) and a data folder set by `QF_SPIKE_DATA_DIR`, so tests can start from no data and restart the app.
 - Both briefs ask the generating agent to record its decisions in `DECISIONS.md`, in a technology-free section and a technology section. That is what M0-05.V3 gives back on the second run.
 - The change scenario (a new field and a tighter rule) is left to T2, as the Task says. It changes `REQUIREMENTS.md` only, never a brief.
+
+## Decisions made in T3
+
+- The drift check (M0-05.V3) uses three fresh generations of app A rather than one: D1 with the same inputs (pure drift), D2 with the changed requirements and no memory, and D3 with the changed requirements and the original's `DECISIONS.md` given back. The original A changed in place (T2) is the fourth point of comparison.
+- What a person sees is compared as each screen's accessibility tree, with times masked, not as pixels ([CONSISTENCY.md](../../CONSISTENCY.md): "structure and behaviour, not pixels"). Differences are counted once each, however many screens they repeat on.
+- Each regenerated A was also started on the data the original A saved before the change, to see whether regeneration keeps the upgrade path.
+- The test adapter for A was widened to accept each generation's API names, rather than writing one adapter per generation, so the size of that change could be counted.

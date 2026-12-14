@@ -1,0 +1,10 @@
+@if (!string.IsNullOrEmpty(Message))
+{
+    <div class="banner @Kind" role="alert">@Message @ChildContent</div>
+}
+
+@code {
+    [Parameter] public string? Message { get; set; }
+    [Parameter] public string Kind { get; set; } = "error";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

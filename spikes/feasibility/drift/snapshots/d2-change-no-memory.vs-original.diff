@@ -1,0 +1,249 @@
+
+### (start)
+@@ -1,2 +1,10 @@
+-- banner: Business Analysis Workbook
++- banner:
++  - text: Business Analysis Workbook
++  - navigation:
++    - link "Requirements":
++      - /url: requirements
++    - link "Processes":
++      - /url: processes
++    - link "Actors":
++      - /url: actors
+ - main:
+
+
+### /
+@@ -14,3 +14,4 @@
+   - heading "Requirements" [level=1]
+-  - button "New requirement"
++  - link "New requirement":
++    - /url: requirements/new
+   - text: Search title and statement
+
+
+### /requirements
+@@ -14,3 +14,4 @@
+   - heading "Requirements" [level=1]
+-  - button "New requirement"
++  - link "New requirement":
++    - /url: requirements/new
+   - text: Search title and statement
+
+
+### /processes
+@@ -14,3 +14,4 @@
+   - heading "Processes" [level=1]
+-  - button "Add process"
++  - link "New process":
++    - /url: processes/new
+   - table:
+
+
+### /actors
+@@ -14,3 +14,4 @@
+   - heading "Actors" [level=1]
+-  - button "Add actor"
++  - link "New actor":
++    - /url: actors/new
+   - table:
+
+
+### /requirements/1
+@@ -14,3 +14,3 @@
+   - paragraph:
+-    - link "← Requirements":
++    - link "← All requirements":
+       - /url: requirements
+@@ -19,5 +19,7 @@
+   - textbox "Title": Claims over 500 need a second approver
+-  - text: Required. At most 120 characters. Statement
++  - text: Statement
+   - textbox "Statement": A claim over 500 needs a second approver.
+-  - text: Required. At most 4000 characters. Priority
++  - text: Rationale (optional)
++  - textbox "Rationale (optional)"
++  - text: Priority
+   - combobox "Priority":
+@@ -33,4 +35,4 @@
+     - option "Rejected"
+-  - text: Process
+-  - combobox "Process":
++  - text: Process (optional)
++  - combobox "Process (optional)":
+     - option "(none)"
+@@ -44,9 +46,12 @@
+       - strong: Ana
+-      - text: · <time> Is 500 before or after tax?
++      - text: ·
++      - time: <time>
++      - text: Is 500 before or after tax?
+     - listitem:
+       - strong: Ben
+-      - text: · <time> After tax
++      - text: ·
++      - time: <time>
++      - text: After tax
+   - text: Add a comment
+   - textbox "Add a comment"
+-  - text: At most 2000 characters.
+   - button "Add comment"
+@@ -56,3 +61,4 @@
+       - strong: Ben
+-      - text: · <time>
++      - text: ·
++      - time: <time>
+       - table:
+@@ -74,2 +80,4 @@
+       - strong: Ana
+-      - text: · <time> Created the requirement.
++      - text: ·
++      - time: <time>
++      - text: Created the requirement.
+
+
+### /processes/1
+@@ -14,3 +14,3 @@
+   - paragraph:
+-    - link "← Processes":
++    - link "← All processes":
+       - /url: processes
+@@ -19,7 +19,6 @@
+   - textbox "Name": Approve an expense claim
+-  - text: Required. At most 100 characters. Must differ from every other process's name. Description
+-  - textbox "Description"
+-  - text: Optional. At most 2000 characters.
+-  - group "Actors involved":
+-    - text: Actors involved
++  - text: Description (optional)
++  - textbox "Description (optional)"
++  - group "Actors involved (at least one)":
++    - text: Actors involved (at least one)
+     - checkbox "Customer"
+@@ -29,5 +28,10 @@
+     - checkbox "Manager" [checked]
+-    - text: Manager Choose at least one.
++    - text: Manager
+   - button "Save"
+   - button "Cancel"
+-  - button "Remove"
++  - button "Remove process"
++  - heading "Requirements belonging to this process" [level=2]
++  - list:
++    - listitem:
++      - link "REQ-1":
++        - /url: requirements/1
+
+
+### /processes/2
+@@ -14,3 +14,3 @@
+   - paragraph:
+-    - link "← Processes":
++    - link "← All processes":
+       - /url: processes
+@@ -19,7 +19,6 @@
+   - textbox "Name": Pay a supplier
+-  - text: Required. At most 100 characters. Must differ from every other process's name. Description
+-  - textbox "Description"
+-  - text: Optional. At most 2000 characters.
+-  - group "Actors involved":
+-    - text: Actors involved
++  - text: Description (optional)
++  - textbox "Description (optional)"
++  - group "Actors involved (at least one)":
++    - text: Actors involved (at least one)
+     - checkbox "Customer"
+@@ -29,5 +28,8 @@
+     - checkbox "Manager"
+-    - text: Manager Choose at least one.
++    - text: Manager
+   - button "Save"
+   - button "Cancel"
+-  - button "Remove"
++  - button "Remove process"
++  - heading "Requirements belonging to this process" [level=2]
++  - paragraph: None.
++  - list
+
+
+### /actors/1
+@@ -14,3 +14,3 @@
+   - paragraph:
+-    - link "← Actors":
++    - link "← All actors":
+       - /url: actors
+@@ -19,7 +19,9 @@
+   - textbox "Name": Customer
+-  - text: Required. At most 80 characters. Must differ from every other actor's name. Description
+-  - textbox "Description"
+-  - text: Optional. At most 1000 characters.
++  - text: Description (optional)
++  - textbox "Description (optional)"
+   - button "Save"
+   - button "Cancel"
+-  - button "Remove"
++  - button "Remove actor"
++  - heading "Processes involving this actor" [level=2]
++  - paragraph: None.
++  - list
+
+
+### /actors/2
+@@ -14,3 +14,3 @@
+   - paragraph:
+-    - link "← Actors":
++    - link "← All actors":
+       - /url: actors
+@@ -19,7 +19,14 @@
+   - textbox "Name": Finance team
+-  - text: Required. At most 80 characters. Must differ from every other actor's name. Description
+-  - textbox "Description"
+-  - text: Optional. At most 1000 characters.
++  - text: Description (optional)
++  - textbox "Description (optional)"
+   - button "Save"
+   - button "Cancel"
+-  - button "Remove"
++  - button "Remove actor"
++  - heading "Processes involving this actor" [level=2]
++  - list:
++    - listitem:
++      - link "Approve an expense claim":
++        - /url: processes/1
++    - listitem:
++      - link "Pay a supplier":
++        - /url: processes/2
+
+
+### /actors/3
+@@ -14,3 +14,3 @@
+   - paragraph:
+-    - link "← Actors":
++    - link "← All actors":
+       - /url: actors
+@@ -19,7 +19,11 @@
+   - textbox "Name": Manager
+-  - text: Required. At most 80 characters. Must differ from every other actor's name. Description
+-  - textbox "Description"
+-  - text: Optional. At most 1000 characters.
++  - text: Description (optional)
++  - textbox "Description (optional)"
+   - button "Save"
+   - button "Cancel"
+-  - button "Remove"
++  - button "Remove actor"
++  - heading "Processes involving this actor" [level=2]
++  - list:
++    - listitem:
++      - link "Approve an expense claim":
++        - /url: processes/1
+
+
+### /requirements/new: only after
+
+### /processes/new: only after
+
+### /actors/new: only after
+
+Summary: 14 screens; 0 the same, 11 differ (131 changed lines), 0 only before, 3 only after.

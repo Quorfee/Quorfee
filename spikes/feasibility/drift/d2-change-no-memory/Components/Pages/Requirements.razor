@@ -1,0 +1,65 @@
+@page "/requirements"
+@inject WorkbookService Service
+@inject NavigationManager Nav
+
+<PageTitle>Requirements</PageTitle>
+
+<div class="page-head">
+    <h1>Requirements</h1>
+    <a class="button primary" href="requirements/new">New requirement</a>
+</div>
+
+<div class="filters">
+    <label>Search title and statement
+        <input type="search" @bind="search" @bind:event="oninput" @bind:after="Load" placeholder="Text to find" />
+    </label>
+    <label>Status
+        <select @bind="status" @bind:after="Load">
+            <option value="">All statuses</option>
+            @foreach (var s in Labels.Statuses) { <option value="@s">@s</option> }
+        </select>
+    </label>
+</div>
+
+@if (rows is null)
+{
+    <p>Loading…</p>
+}
+else if (rows.Count == 0)
+{
+    <p class="empty">@(string.IsNullOrWhiteSpace(search) && string.IsNullOrEmpty(status) ? "There are no requirements yet." : "No requirements match.")</p>
+}
+else
+{
+    <table class="list">
+        <thead><tr><th>Reference</th><th>Title</th><th>Priority</th><th>Status</th><th>Process</th></tr></thead>
+        <tbody>
+            @foreach (var r in rows)
+            {
+                <tr class="clickable" @onclick="() => Open(r.Number)">
+                    <td><a href="@($"requirements/{r.Number}")">@r.Reference</a></td>
+                    <td>@r.Title</td>
+                    <td>@r.Priority</td>
+                    <td>@r.Status</td>
+                    <td>@r.ProcessName</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private string? search;
+    private string status = "";
+    private List<RequirementRow>? rows;
+
+    protected override Task OnInitializedAsync() => Load();
+
+    private async Task Load()
+    {
+        var result = await Service.ListRequirementsAsync(search, status);
+        rows = result.Value ?? [];
+    }
+
+    private void Open(int number) => Nav.NavigateTo($"requirements/{number}");
+}

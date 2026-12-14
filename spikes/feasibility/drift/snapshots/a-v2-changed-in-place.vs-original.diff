@@ -1,0 +1,15 @@
+
+### /requirements/1
+@@ -19,5 +19,7 @@
+   - textbox "Title": Claims over 500 need a second approver
+-  - text: Required. At most 120 characters. Statement
++  - text: Required. At most 100 characters. Statement
+   - textbox "Statement": A claim over 500 needs a second approver.
+-  - text: Required. At most 4000 characters. Priority
++  - text: Required. At most 4000 characters. Rationale
++  - textbox "Rationale"
++  - text: Optional. Why the business needs it. At most 1000 characters. Priority
+   - combobox "Priority":
+
+
+Summary: 11 screens; 10 the same, 1 differ (6 changed lines), 0 only before, 0 only after.

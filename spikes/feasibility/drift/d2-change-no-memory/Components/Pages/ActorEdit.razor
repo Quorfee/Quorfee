@@ -1,0 +1,99 @@
+@page "/actors/new"
+@page "/actors/{Id:int}"
+@inject WorkbookService Service
+@inject NavigationManager Nav
+
+<PageTitle>@(existing is null ? "New actor" : existing.Name)</PageTitle>
+
+<p><a href="actors">← All actors</a></p>
+
+@if (notFound) { <Banner Message="This actor doesn't exist. Someone else may have removed it." /> }
+else if (loading) { <p>Loading…</p> }
+else
+{
+    <h1>@(existing is null ? "New actor" : existing.Name)</h1>
+    <Banner Message="@message" Kind="@messageKind" />
+
+    @if (conflict is not null)
+    {
+        <section class="card conflict">
+            <h2>How it is now</h2>
+            <p>Saved by someone else. Your typing is still in the form below.</p>
+            <dl><dt>Name</dt><dd>@conflict.Name</dd><dt>Description</dt><dd class="pre">@conflict.Description</dd></dl>
+            <button class="primary" @onclick="StartAgain">Start again from how it is now</button>
+        </section>
+    }
+
+    <form class="card form" @onsubmit="Save">
+        <div class="field">
+            <label for="name">Name</label>
+            <input id="name" @bind="name" />
+            <FieldError Key="name" Errors="errors" />
+        </div>
+        <div class="field">
+            <label for="description">Description <span class="hint">(optional)</span></label>
+            <textarea id="description" rows="4" @bind="description"></textarea>
+            <FieldError Key="description" Errors="errors" />
+        </div>
+        <div class="actions">
+            <button type="submit" class="primary">Save</button>
+            <button type="button" @onclick="@(() => Nav.NavigateTo("actors"))">Cancel</button>
+            @if (existing is not null) { <button type="button" class="danger" @onclick="Remove">Remove actor</button> }
+        </div>
+    </form>
+
+    @if (existing is not null)
+    {
+        <section class="card">
+            <h2>Processes involving this actor</h2>
+            @if (existing.Processes.Count == 0) { <p class="empty">None.</p> }
+            <ul>@foreach (var p in existing.Processes) { <li><a href="@($"processes/{p.Id}")">@p.Name</a></li> }</ul>
+        </section>
+    }
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+    private ActorView? existing, conflict;
+    private bool loading = true, notFound;
+    private string? name, description, message;
+    private string messageKind = "error";
+    private Dictionary<string, string> errors = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loading = true; notFound = false; conflict = null; message = null; errors = new();
+        existing = Id is int id ? await Service.GetActorAsync(id) : null;
+        notFound = Id is not null && existing is null;
+        Fill(existing);
+        loading = false;
+    }
+
+    private void Fill(ActorView? a) { name = a?.Name; description = a?.Description; }
+
+    private async Task Save()
+    {
+        var input = new ActorInput(name, description, existing?.Version);
+        var result = existing is null ? await Service.CreateActorAsync(input) : await Service.UpdateActorAsync(existing.Id, input);
+        errors = result.Errors;
+        if (result.Ok)
+        {
+            Nav.NavigateTo("actors");
+            return;
+        }
+        messageKind = "error";
+        if (result.Outcome == Outcome.Stale) conflict = (ActorView)result.Current!;
+        message = result.Outcome == Outcome.Invalid ? "Nothing was saved. Please correct the details marked below." : result.Message;
+    }
+
+    private void StartAgain() { existing = conflict; conflict = null; message = null; errors = new(); Fill(existing); }
+
+    private async Task Remove()
+    {
+        var result = await Service.DeleteActorAsync(existing!.Id, existing.Version);
+        if (result.Ok) { Nav.NavigateTo("actors"); return; }
+        messageKind = "error";
+        if (result.Outcome == Outcome.Stale) conflict = (ActorView)result.Current!;
+        message = result.Message;
+    }
+}

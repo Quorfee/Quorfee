@@ -97,3 +97,11 @@ Both agents raised most of the same points, independently, and decided them the 
 - The behaviour for existing data under a tighter rule is a *requirement* question (what users experience), but the natural place to answer it felt like the upgrade mechanism, which is technology. A requirements format needs a way to say what happens to existing data when a rule changes, without naming migrations.
 - A keeps the database column at 120 characters while the rule says 100, so the storage limit and the rule have come apart. That is invisible to users and stays inside the adapter's layer.
 - Package versions leaked in through the environment: the newest EF Core needs a newer .NET than the brief's long-term support release, and B's first bundler version had an audit warning. Both were resolved inside the app and never touched the requirements.
+
+## T3: drift check and report
+
+- Three more generations of A were made for M0-05.V3: D1 (same inputs), D2 (changed requirements, no memory) and D3 (changed requirements, with the original's decisions given back). All three passed every domain test, after the test adapter was widened for each one's API names.
+- D2 and D3 could not start on the data the original A saved: their fresh database setup collides with the old one.
+- Against the original, D1 had 10 incidental differences a person sees, D3 13 (plus 3 API renames) and D2 about 16. The change made in place in T2 had none.
+- The parallel generators shared one browser tool. D3's agent saw another run's app in it, and stopped using it. Its screens were checked only through the API and by reading the code, and the scripted snapshot in T3.
+- The analysis and the recommendation are in [REPORT.md](REPORT.md).

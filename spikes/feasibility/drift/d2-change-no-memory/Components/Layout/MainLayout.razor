@@ -1,0 +1,97 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
+@inject UserState User
+@inject WorkbookService Service
+@inject ProtectedLocalStorage Storage
+
+<header class="topbar">
+    <span class="brand">Business Analysis Workbook</span>
+    <nav>
+        <NavLink href="requirements">Requirements</NavLink>
+        <NavLink href="processes">Processes</NavLink>
+        <NavLink href="actors">Actors</NavLink>
+    </nav>
+    @if (User.Name is not null)
+    {
+        <span class="who">You are <strong>@User.Name</strong> <button class="link" @onclick="ChangeName">Change name</button></span>
+    }
+</header>
+
+<main>
+    @if (!User.Loaded)
+    {
+        <p>Loading…</p>
+    }
+    else if (User.Name is null)
+    {
+        <section class="card narrow">
+            <h1>Welcome</h1>
+            <p>Please give your name. It is shown as the author of your comments and changes.</p>
+            <form @onsubmit="SaveName">
+                <label for="person-name">Your name</label>
+                <input id="person-name" @bind="nameInput" maxlength="@WorkbookService.PersonNameMax" autofocus />
+                @if (nameError is not null) { <div class="error">@nameError</div> }
+                <div class="actions"><button type="submit" class="primary">Start</button></div>
+            </form>
+        </section>
+    }
+    else
+    {
+        @Body
+    }
+</main>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>
+
+@code {
+    private string? nameInput;
+    private string? nameError;
+    private const string StorageKey = "workbook-session";
+
+    protected override void OnInitialized() => User.Changed += OnUserChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || User.Loaded) return;
+        try
+        {
+            var stored = await Storage.GetAsync<Guid>(StorageKey);
+            if (stored.Success && await Service.GetSessionAsync(stored.Value) is { } s)
+            {
+                User.SessionId = s.SessionId;
+                User.Name = s.Name;
+            }
+        }
+        catch { /* unreadable storage: ask for the name again */ }
+        User.Loaded = true;
+        User.NotifyChanged();
+    }
+
+    private async Task SaveName()
+    {
+        var result = await Service.StartSessionAsync(new SessionInput(nameInput));
+        if (!result.Ok) { nameError = result.Errors.Values.FirstOrDefault() ?? result.Message; return; }
+        nameError = null;
+        User.SessionId = result.Value!.SessionId;
+        User.Name = result.Value.Name;
+        await Storage.SetAsync(StorageKey, result.Value.SessionId);
+        User.NotifyChanged();
+    }
+
+    private async Task ChangeName()
+    {
+        nameInput = User.Name;
+        User.Name = null;
+        User.SessionId = null;
+        await Storage.DeleteAsync(StorageKey);
+        User.NotifyChanged();
+    }
+
+    private void OnUserChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => User.Changed -= OnUserChanged;
+}
