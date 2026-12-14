@@ -6,22 +6,23 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startApp } from './_process.mjs';
 
-const appDir = resolve(dirname(fileURLToPath(import.meta.url)), '../apps/a-dotnet');
+const defaultAppDir = resolve(dirname(fileURLToPath(import.meta.url)), '../apps/a-dotnet');
 const base = 'http://localhost:5100';
 
 // Build once per test run, then `dotnet run --no-build` for each start.
-let built = false;
-function build() {
-  if (built) return;
+const built = new Set();
+function build(appDir) {
+  if (built.has(appDir)) return;
   execFileSync('dotnet', ['build', '-nologo', '-v', 'q'], { cwd: appDir, stdio: 'ignore' });
-  built = true;
+  built.add(appDir);
 }
 
-export function create({ dataDir }) {
+// `appDir` lets the drift check (M0-05.V3) run the same tests against another generation of app A.
+export function create({ dataDir, appDir = defaultAppDir }) {
   let proc = null;
   const app = {
     async start() {
-      build();
+      build(appDir);
       proc = startApp({ command: 'dotnet', args: ['run', '--no-build'], cwd: appDir, dataDir, url: `${base}/api/actors`, log: `${dataDir}.log` });
       await proc.ready;
     },

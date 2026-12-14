@@ -4,6 +4,7 @@
 //   node tests/run.mjs --stack a-dotnet [--only AT-07,AT-12] [--label before]
 //   node tests/run.mjs --stack a-dotnet --seed <dataDir>       AT-22 step 1: seed data with the current app, save what a person sees
 //   node tests/run.mjs --stack a-dotnet --upgrade <dataDir>    AT-22 step 2: start the upgraded app on a copy of that data, compare
+//   --app-dir <dir>   run against another generation of the same stack (the drift check, M0-05.V3)
 //
 // Results are printed and written to results/<stack>-<label>.json.
 
@@ -23,13 +24,14 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) =>
 const stack = args.stack;
 if (!stack) { console.error('--stack is required'); process.exit(2); }
 const { create } = await import(resolve(here, '../adapters', `${stack}.mjs`));
+const appDir = args['app-dir'] ? resolve(String(args['app-dir'])) : undefined;
 const label = args.label ?? (args.seed ? 'seed' : args.upgrade ? 'upgrade' : 'run');
 
 if (args.seed) {
   const dataDir = resolve(String(args.seed));
   rmSync(dataDir, { recursive: true, force: true });
   mkdirSync(dataDir, { recursive: true });
-  const app = create({ dataDir });
+  const app = create({ dataDir, appDir });
   await app.start();
   try {
     await seed(app);
@@ -54,7 +56,7 @@ if (args.upgrade) {
   const dataDir = join(mkdtempSync(join(tmpdir(), `qf-${stack}-`)), 'data');
   cpSync(original, dataDir, { recursive: true });
   const before = JSON.parse(readFileSync(`${original}.snapshot.json`, 'utf8'));
-  const app = create({ dataDir });
+  const app = create({ dataDir, appDir });
   try {
     await app.start();
     const after = await snapshot(app.person('Ana'));
@@ -73,7 +75,7 @@ for (const t of tests) {
   if (t.upgradeOnly) { if (!args.upgrade) record(t.id, t.title, 'skip', 'run with --upgrade'); continue; }
   const dataDir = join(mkdtempSync(join(tmpdir(), `qf-${stack}-`)), 'data');
   mkdirSync(dataDir);
-  const app = create({ dataDir });
+  const app = create({ dataDir, appDir });
   try {
     await app.start();
     await t.run(app);
