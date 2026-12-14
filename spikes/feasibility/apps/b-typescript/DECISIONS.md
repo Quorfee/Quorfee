@@ -26,6 +26,12 @@ Decisions the requirements slice and the stack brief leave open.
 - In history, a process is shown by the name it had at the time of the change.
 - Adding a comment does not disturb unsaved typing in the form.
 
+### Rationale and the shorter title limit (requirements update)
+- Rationale sits on the requirement screen between Statement and Priority, as a multi-line box. It is not shown in the requirements list and is not searched (the requirements say search covers title and statement only).
+- Clearing a rationale is a change like any other: history shows "Rationale: old → (none)".
+- Requirements that existed before the rationale was added have none. The upgrade writes no change record for them, since nobody changed anything.
+- Titles longer than 100 characters, saved while the limit was 120, are kept exactly as they were: upgrading never cuts or changes stored data (NEED-4). Such a title is accepted unchanged when the requirement is saved, so other details can still be changed; the screen notes that the title is over today's limit. A new title, or any change to the title, must be at most 100 characters, otherwise the save is refused with the usual message beside Title.
+
 ### Actor and process screens
 - One screen for add/change, with Save, Cancel and (for existing ones) Remove. Save and Cancel return to the list.
 - Remove asks "are you sure" first.
@@ -52,9 +58,9 @@ Decisions the requirements slice and the stack brief leave open.
 - **Dependencies**: runtime `react`, `react-dom`; build-time `typescript`, `esbuild`, `@types/node`, `@types/react`, `@types/react-dom`. Nothing else.
 - **Storage**: one JSON file, `workbook.json`, in `QF_SPIKE_DATA_DIR` (default `./data`, resolved against the working directory; created if missing). It holds `schemaVersion`, id counters, and arrays of actors, processes, requirements, comments and change records.
 - **Safe writes**: each change runs on a copy of the data (`structuredClone`); on any refusal or error the copy is dropped. The copy is written to `workbook.json.tmp` and renamed over the real file, so a crash never leaves a half-written file. Node runs each change synchronously, so changes are applied one at a time without locks.
-- **Upgrades (NEED-4)**: `schemaVersion` is 1. On start, the app runs upgrade steps `n → n+1` until the data is current, keeps the pre-upgrade file as `workbook.json.v<n>.bak`, and saves. A file with a newer schema version than the app knows stops the app instead of risking damage.
+- **Upgrades (NEED-4)**: `schemaVersion` is 2 (1 was the first release; 2 adds `rationale` to each stored requirement, set to `""` for existing ones). On start, the app runs upgrade steps `n → n+1` until the data is current, keeps the pre-upgrade file as `workbook.json.v<n>.bak`, and saves. A file with a newer schema version than the app knows stops the app instead of risking damage.
 - **Ids**: actors and processes have numeric ids from counters that are never reused. Requirement numbers come from their own counter, so `REQ-n` is never reused.
 - **Concurrency**: optimistic, with a `version` number per actor, process and requirement, bumped only when a save changes something. The API answers `409` with the current record on a stale version.
 - **Names over the API**: sent in an `X-User-Name` header (percent-encoded so non-ASCII names work) instead of a server session or cookie, so the test adapter can act as several people without managing cookies. `POST /api/session` validates a name; the server stores no session.
-- **API shape**: `PUT` takes partial bodies (missing fields keep their values) but always needs `version`. Requirements are addressed by reference (`REQ-n`). Write calls return the full record so the screen can refresh from one answer.
+- **API shape**: `PUT` takes partial bodies (missing fields keep their values, including `rationale`; an empty rationale is stored as `""` and shown in history as `null`) but always needs `version`. Requirements are addressed by reference (`REQ-n`). Write calls return the full record so the screen can refresh from one answer.
 - **Static files**: served by the same server from `public/` and `dist/client/`; unknown paths get `index.html`.

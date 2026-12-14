@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { ChangeRecord, Priority, Status } from "../shared/types.js";
 
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
 const FILE_NAME = "workbook.json";
 
 export interface StoredActor {
@@ -30,6 +30,7 @@ export interface StoredRequirement {
   number: number; // reference is `REQ-${number}`
   title: string;
   statement: string;
+  rationale: string; // "" when none (added in schema version 2)
   priority: Priority;
   status: Status;
   processId: number | null;
@@ -73,9 +74,20 @@ export function emptyData(): Data {
 // Upgrades: MIGRATIONS[n] turns data of schema version n into version n + 1.
 // When the stored shape changes, bump CURRENT_SCHEMA_VERSION and add a step
 // here; older files are then brought up to date when the app starts.
-// (Version 1 is the first version, so there are no steps yet.)
 type Migration = (old: any) => any;
-const MIGRATIONS: Record<number, Migration> = {};
+const MIGRATIONS: Record<number, Migration> = {
+  // 1 -> 2: requirements gain an optional rationale. Existing requirements get
+  // none (""). Nothing else changes: titles longer than the new 100-character
+  // limit are kept exactly as they were (see DECISIONS.md), and no change
+  // record is written, because nobody changed anything.
+  1: (old) => ({
+    ...old,
+    requirements: (old.requirements ?? []).map((r: any) => ({
+      ...r,
+      rationale: typeof r.rationale === "string" ? r.rationale : "",
+    })),
+  }),
+};
 
 export function migrate(raw: any): { data: Data; upgradedFrom: number | null } {
   const from = typeof raw?.schemaVersion === "number" ? raw.schemaVersion : NaN;

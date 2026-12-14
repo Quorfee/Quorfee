@@ -13,7 +13,8 @@ export const LIMITS = {
   actorDescription: 1000,
   processName: 100,
   processDescription: 2000,
-  requirementTitle: 120,
+  requirementTitle: 100,
+  requirementRationale: 1000,
   requirementStatement: 4000,
   commentText: 2000,
 } as const;
@@ -56,7 +57,7 @@ export interface Comment {
   writtenAt: string;
 }
 
-export type ChangeDetail = "title" | "statement" | "priority" | "status" | "process";
+export type ChangeDetail = "title" | "statement" | "rationale" | "priority" | "status" | "process";
 
 export interface DetailChange {
   detail: ChangeDetail;
@@ -74,6 +75,7 @@ export interface ChangeRecord {
 
 export interface RequirementDetail extends RequirementSummary {
   statement: string;
+  rationale: string; // "" when none
   version: number;
   comments: Comment[]; // oldest first
   history: ChangeRecord[]; // newest first

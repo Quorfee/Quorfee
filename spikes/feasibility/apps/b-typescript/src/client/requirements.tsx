@@ -96,17 +96,19 @@ export function RequirementList() {
 interface Form {
   title: string;
   statement: string;
+  rationale: string;
   priority: Priority;
   status: Status;
   processId: string; // "" = no process
 }
 
-const blankForm: Form = { title: "", statement: "", priority: "Should", status: "Draft", processId: "" };
+const blankForm: Form = { title: "", statement: "", rationale: "", priority: "Should", status: "Draft", processId: "" };
 
 function formOf(r: RequirementDetail): Form {
   return {
     title: r.title,
     statement: r.statement,
+    rationale: r.rationale,
     priority: r.priority,
     status: r.status,
     processId: r.processId === null ? "" : String(r.processId),
@@ -158,6 +160,7 @@ export function RequirementScreen({ reference }: { reference: string | null }) {
     const payload = {
       title: form.title,
       statement: form.statement,
+      rationale: form.rationale,
       priority: form.priority,
       processId: form.processId === "" ? null : Number(form.processId),
       ...(isNew ? {} : { status: form.status, version: baseVersion }),
@@ -216,6 +219,7 @@ export function RequirementScreen({ reference }: { reference: string | null }) {
           rows={[
             ["Title", conflict.current.title],
             ["Statement", conflict.current.statement],
+            ["Rationale", conflict.current.rationale],
             ["Priority", conflict.current.priority],
             ["Status", conflict.current.status],
             ["Process", conflict.current.processName ?? ""],
@@ -234,6 +238,12 @@ export function RequirementScreen({ reference }: { reference: string | null }) {
         )}
         <Field label="Title" hint={`(required, up to ${LIMITS.requirementTitle} characters)`} error={fieldErrors.title} htmlFor="title">
           <input id="title" type="text" value={form.title} onChange={(e) => set("title", e.target.value)} />
+          {!fieldErrors.title && detail && [...detail.title].length > LIMITS.requirementTitle && (
+            <div className="muted">
+              This title was saved when titles could be longer, so it is {[...detail.title].length} characters. It is kept as it is; if you
+              change it, the new title must be at most {LIMITS.requirementTitle} characters.
+            </div>
+          )}
         </Field>
         <Field
           label="Statement"
@@ -242,6 +252,14 @@ export function RequirementScreen({ reference }: { reference: string | null }) {
           htmlFor="statement"
         >
           <textarea id="statement" value={form.statement} onChange={(e) => set("statement", e.target.value)} />
+        </Field>
+        <Field
+          label="Rationale"
+          hint={`(optional: why the business needs it, up to ${LIMITS.requirementRationale} characters)`}
+          error={fieldErrors.rationale}
+          htmlFor="rationale"
+        >
+          <textarea id="rationale" value={form.rationale} onChange={(e) => set("rationale", e.target.value)} />
         </Field>
         <div className="two-col">
           <Field label="Priority" error={fieldErrors.priority} htmlFor="priority">
@@ -343,6 +361,7 @@ function Discussion(props: { reference: string; comments: RequirementDetail["com
 const DETAIL_LABEL: Record<string, string> = {
   title: "Title",
   statement: "Statement",
+  rationale: "Rationale",
   priority: "Priority",
   status: "Status",
   process: "Process",

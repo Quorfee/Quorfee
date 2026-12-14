@@ -177,7 +177,7 @@ function requirementDetail(d: Readonly<Data>, r: StoredRequirement): Requirement
     .filter((c) => c.requirementNumber === r.number)
     .sort((a, b) => b.id - a.id)
     .map(({ id, changedBy, changedAt, created, changes }) => ({ id, changedBy, changedAt, created, changes }));
-  return { ...requirementSummary(d, r), statement: r.statement, version: r.version, comments, history };
+  return { ...requirementSummary(d, r), statement: r.statement, rationale: r.rationale, version: r.version, comments, history };
 }
 
 // ---------- the workbook ----------
@@ -432,6 +432,7 @@ export class Workbook {
       };
       note("title", r.title, v.title);
       note("statement", r.statement, v.statement);
+      note("rationale", r.rationale || null, v.rationale || null);
       note("priority", r.priority, v.priority);
       note("status", r.status, v.status);
       if (r.processId !== v.processId) {
@@ -466,6 +467,18 @@ export class Workbook {
 
   private validateRequirement(d: Data, body: Body, existing: StoredRequirement | null, errors: Errors) {
     const title = text(body, "title", "Title", LIMITS.requirementTitle, { required: true, trim: true }, errors, existing?.title ?? "");
+    // A title saved before the limit was lowered to 100 characters may be longer.
+    // It is kept as it is while nobody changes it; a new or changed title must fit.
+    if (existing && title === existing.title && errors.title && title.trim() !== "") delete errors.title;
+    const rationale = text(
+      body,
+      "rationale",
+      "Rationale",
+      LIMITS.requirementRationale,
+      { required: false, trim: true },
+      errors,
+      existing?.rationale ?? "",
+    );
     const statement = text(
       body,
       "statement",
@@ -496,7 +509,7 @@ export class Workbook {
         }
       }
     }
-    return { title, statement, priority, status, processId };
+    return { title, statement, rationale, priority, status, processId };
   }
 
   private findRequirement(d: Readonly<Data>, ref: string): StoredRequirement {

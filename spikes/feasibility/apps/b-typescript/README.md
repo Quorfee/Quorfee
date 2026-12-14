@@ -9,7 +9,7 @@ npm install
 npm start          # builds, then serves http://localhost:5200
 ```
 
-- Data folder: `QF_SPIKE_DATA_DIR` (default `./data`). An empty or missing folder starts the app with no data. All data is in `workbook.json` in that folder.
+- Data folder: `QF_SPIKE_DATA_DIR` (default `./data`). An empty or missing folder starts the app with no data. All data is in `workbook.json` in that folder. Data from an older version of the app is upgraded when the app starts (the old file is kept as `workbook.json.v<n>.bak`).
 - `PORT` overrides the port (default 5200).
 - Needs Node.js 22 or later.
 
@@ -57,14 +57,16 @@ The name is used as the author of comments and changes.
 | Method and path | Body | Answer |
 |---|---|---|
 | `GET /api/requirements?search=&status=` | | `200 [ {reference,title,priority,status,processId,processName} ]`, by reference number. `search` matches title or statement, any case; `status` is one status. |
-| `POST /api/requirements` | `{title, statement, priority?, processId?}` | `201` requirement detail. Priority defaults to `Should`; status is always `Draft` (sending another status is refused). |
-| `GET /api/requirements/:ref` | | `200 {reference,title,statement,priority,status,processId,processName,version,comments,history}` |
-| `PUT /api/requirements/:ref` | `{version, title?, statement?, priority?, status?, processId?}` | `200` detail. `processId: null` clears the process. Missing fields keep their value. A save that changes nothing adds no change record and keeps the version. |
+| `POST /api/requirements` | `{title, statement, rationale?, priority?, processId?}` | `201` requirement detail. Priority defaults to `Should`; status is always `Draft` (sending another status is refused). |
+| `GET /api/requirements/:ref` | | `200 {reference,title,statement,rationale,priority,status,processId,processName,version,comments,history}` (`rationale` is `""` when there is none) |
+| `PUT /api/requirements/:ref` | `{version, title?, statement?, rationale?, priority?, status?, processId?}` | `200` detail. `processId: null` clears the process; `rationale: ""` clears the rationale. Missing fields keep their value. A save that changes nothing adds no change record and keeps the version. |
 | `GET /api/requirements/:ref/comments` | | `200 [ {id,text,author,writtenAt} ]`, oldest first |
 | `POST /api/requirements/:ref/comments` | `{text}` | `201` requirement detail |
 | `GET /api/requirements/:ref/history` | | `200 [ {id,changedBy,changedAt,created,changes:[{detail,before,after}]} ]`, newest first |
 
-Values: priority `Must | Should | Could | Won't`; status `Draft | Proposed | Accepted | Rejected` (matched ignoring case). In history, `detail` is `title | statement | priority | status | process`; for `process`, `before`/`after` are process names (or `null`). A creation record has `created: true` and no `changes`. Times are ISO 8601 UTC.
+Limits: title at most 100 characters, statement 4000, rationale 1000 (optional). A title longer than 100 characters saved by version 1 of the app is kept and accepted unchanged on later saves; a new or changed title must fit. In history, an empty rationale shows as `null`.
+
+Values: priority `Must | Should | Could | Won't`; status `Draft | Proposed | Accepted | Rejected` (matched ignoring case). In history, `detail` is `title | statement | rationale | priority | status | process`; for `process`, `before`/`after` are process names (or `null`). A creation record has `created: true` and no `changes`. Times are ISO 8601 UTC.
 
 ### Errors
 
@@ -72,7 +74,7 @@ Every refusal saves nothing and answers `{"error", "message", ...}`:
 
 | Status | `error` | Meaning |
 |---|---|---|
-| 400 | `validation` | `fieldErrors` maps each wrong detail (`name`, `description`, `actorIds`, `title`, `statement`, `priority`, `status`, `processId`, `text`) to a plain-words reason. |
+| 400 | `validation` | `fieldErrors` maps each wrong detail (`name`, `description`, `actorIds`, `title`, `statement`, `rationale`, `priority`, `status`, `processId`, `text`) to a plain-words reason. |
 | 400 | `bad_request` | Body not JSON, or `version` missing on a `PUT`. |
 | 401 | `no_name` | No `X-User-Name`. |
 | 404 | `not_found` | No such record or action. |

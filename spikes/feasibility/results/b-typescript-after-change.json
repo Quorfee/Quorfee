@@ -1,0 +1,149 @@
+{
+  "stack": "b-typescript",
+  "label": "after-change",
+  "at": "2026-12-14T19:44:23.988Z",
+  "counts": {
+    "pass": 22,
+    "manual": 1
+  },
+  "results": [
+    {
+      "id": "AT-22",
+      "title": "Data survives an upgrade",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "id": "AT-01",
+      "title": "Add an actor",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "id": "AT-02",
+      "title": "An actor's name is required and unique",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "id": "AT-03",
+      "title": "A process involves several actors, and an actor several processes",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "id": "AT-04",
+      "title": "A process must involve at least one actor",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "id": "AT-05",
+      "title": "An actor in use can't be removed",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "id": "AT-06",
+      "title": "A process with requirements can't be removed; one without can",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "id": "AT-07",
+      "title": "Create a requirement",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "id": "AT-08",
+      "title": "References go up by one and are never reused",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "id": "AT-09",
+      "title": "A requirement's title and statement are checked",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "id": "AT-23",
+      "title": "A requirement can give its rationale",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "id": "AT-10",
+      "title": "Priority and status take only their listed values",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "id": "AT-11",
+      "title": "A refused save keeps the person's typing",
+      "status": "manual",
+      "detail": "screen behaviour, checked by hand"
+    },
+    {
+      "id": "AT-12",
+      "title": "Every saved change is recorded, once per save",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "id": "AT-13",
+      "title": "Changing a requirement's process is recorded",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "id": "AT-14",
+      "title": "Discussion on a requirement",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "id": "AT-15",
+      "title": "A comment must have text",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "id": "AT-16",
+      "title": "Requirements can't be deleted",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "id": "AT-17",
+      "title": "The list shows each requirement's key details",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "id": "AT-18",
+      "title": "Search and filter the list",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "id": "AT-19",
+      "title": "Two people change different things at the same time",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "id": "AT-20",
+      "title": "Two people change the same thing at the same time",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "id": "AT-21",
+      "title": "Data survives a restart",
+      "status": "pass",
+      "detail": ""
+    }
+  ]
+}
