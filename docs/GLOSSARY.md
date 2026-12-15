@@ -203,7 +203,7 @@ How an app takes the suite level: one way, from suite to app, as a pinned copy s
 What a standalone app holds of its suite: the suite's files as they were at one suite version, under `.quorfee/inherited/`, with `inherited.json` recording the suite's id and version, every file's path and hash, and one hash over that list. `quorfee check` validates the app against the copy alone, so nothing needs the suite to be reachable. See [ADR 0009](../decisions/0009-suite-and-app-repository-layouts.md).
 
 ### Bundle (Quorfee bundle, stack bundle)
-The installable package of Quorfee's skills, role definitions, workflows, schemas and templates. It holds no technology, adapter or profile answer. `quorfee init` installs it into a new suite repository. Feature M1-01.
+The installable package of Quorfee's skills, role definitions, workflows, schemas and templates. It holds no technology, adapter or profile answer. `quorfee init` installs it into a new suite repository, under `.quorfee/`. Its **manifest**, `bundle.json`, gives its id, version and every file's hash, with one integrity hash over the whole ([bundle contract](../contracts/bundle/README.md)). Feature M1-01.
 
 ### Instruction pack
 An AI-platform adapter: the native instruction files for one AI development platform, telling it to use the Quorfee stack and pointing it to the bundle. It is how the chat [way in](#way-in) reaches Quorfee. Feature M1-03.
