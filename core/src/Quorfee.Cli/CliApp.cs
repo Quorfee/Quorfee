@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using Quorfee.Core.Bundles;
 using Quorfee.Core.Suites;
+using Quorfee.Core.Tools;
 
 namespace Quorfee.Cli;
 
@@ -19,7 +20,14 @@ namespace Quorfee.Cli;
 /// <param name="CurrentDirectory">The folder relative paths are taken from.</param>
 /// <param name="DefaultBundle">The bundle release used when no <c>--bundle</c> is given: beside the executable.</param>
 /// <param name="LogDirectory">Where the log of an unexpected failure is written.</param>
-internal sealed record CliEnvironment(TextWriter Out, TextWriter Error, TextReader In, bool InputIsTerminal, string CurrentDirectory, string DefaultBundle, string LogDirectory);
+internal sealed record CliEnvironment(TextWriter Out, TextWriter Error, TextReader In, bool InputIsTerminal, string CurrentDirectory, string DefaultBundle, string LogDirectory)
+{
+    /// <summary>Reads an environment variable, such as <c>QUORFEE_TOKEN</c> or <c>QUORFEE_HOME</c>.</summary>
+    public Func<string, string?> Variable { get; init; } = Environment.GetEnvironmentVariable;
+
+    /// <summary>Stops <c>serve --http</c>: cancelled when the person stops the tool.</summary>
+    public CancellationToken Stop { get; init; }
+}
 
 /// <summary>What a command did, as the command line contract's outcomes and exit codes say.</summary>
 internal enum CliOutcome
@@ -64,7 +72,7 @@ internal static class CliApp
         var command = line.Command is not null && CommandLine.Commands.ContainsKey(line.Command) ? line.Command : "none";
         if (line.Error is not null || line.Command is null)
         {
-            var message = line.Error ?? "Give a command: init, status, upgrade or chat.";
+            var message = line.Error ?? "Give a command: init, status, upgrade, serve, token or chat.";
             return Write(env, json, new Result(command, CliOutcome.Usage) { Problems = [new("usage", null, message)] });
         }
 
@@ -75,11 +83,19 @@ internal static class CliApp
                 "init" => Init(line, env),
                 "status" => Status(line, env),
                 "upgrade" => Upgrade(line, env),
+                "serve" => Serve(line, env),
+                "token" => Token(line, env),
                 _ => new Result(command, CliOutcome.NotAvailable)
                 {
-                    Problems = [new("not-available", null, "Chat isn't available in this version of quorfee. It comes with Quorfee's tool server.")],
+                    Problems = [new("not-available", null, "There's no chat in the terminal in this version of quorfee. Chat clients reach Quorfee through quorfee serve.")],
                 },
             };
+            if (result is null)
+            {
+                // serve ran, and wrote its own messages rather than a result.
+                return 0;
+            }
+
             return Write(env, json, result);
         }
         catch (Exception e)
@@ -173,6 +189,68 @@ internal static class CliApp
         };
         string[] notices = step.Outcome == BundleOutcome.Upgraded ? [GateNotice] : [];
         return From("upgrade", repository.Report(outcome, step.Installed, step.Problems.Select(SuiteProblem.From).ToList(), notices)) with { Step = step.Outcome };
+    }
+
+    /// <summary>Runs the tool server until it stops, and returns null; or returns why it couldn't start.</summary>
+    private static Result? Serve(CommandLine line, CliEnvironment env)
+    {
+        var port = HttpToolServer.DefaultPort;
+        if (line.Value("port") is { } given && (!int.TryParse(given, NumberStyles.None, CultureInfo.InvariantCulture, out port) || port is < 1024 or > 65535))
+        {
+            return new Result("serve", CliOutcome.Refused) { Problems = [new("port-not-allowed", null, $"`--port` must be a number from 1024 to 65535, not \"{given}\".")] };
+        }
+
+        var home = CallerStore.DefaultHome(env.Variable);
+        var server = new ToolServer(new ToolServerSettings(RepositoryOf(line, env), BundleOf(line, env, out _), new CallerStore(home), new AccessLog(home), env.LogDirectory));
+        if (!line.Has("http"))
+        {
+            var token = env.Variable("QUORFEE_TOKEN");
+            env.Error.WriteLine($"quorfee {Version} is serving {server.Settings.Repository} over the Model Context Protocol on standard input and output.");
+            if (string.IsNullOrEmpty(token))
+            {
+                env.Error.WriteLine("QUORFEE_TOKEN isn't set, so every call will be refused. quorfee token --name <name> makes a token.");
+            }
+
+            new McpServer(server, token, Version).Run(env.In, env.Out);
+            return null;
+        }
+
+        using var http = new HttpToolServer(server, port);
+        try
+        {
+            http.Start();
+        }
+        catch (System.Net.HttpListenerException)
+        {
+            return new Result("serve", CliOutcome.Refused) { Problems = [new("port-unavailable", null, $"Port {port} can't be listened on. Another program may be using it; give another with --port.")] };
+        }
+
+        env.Error.WriteLine($"quorfee {Version} is serving {server.Settings.Repository} at http://localhost:{port}/ on this machine only. Stop it with Ctrl+C.");
+        http.RunAsync(env.Stop).GetAwaiter().GetResult();
+        return null;
+    }
+
+    private static Result Token(CommandLine line, CliEnvironment env)
+    {
+        var callers = new CallerStore(CallerStore.DefaultHome(env.Variable));
+        if (line.Has("list"))
+        {
+            var problems = new List<SuiteProblem>();
+            var list = callers.List(problems);
+            return problems.Count > 0
+                ? new Result("token", CliOutcome.Refused) { Problems = problems }
+                : new Result("token", CliOutcome.Done) { Callers = list, Notices = list.Count == 0 ? ["There are no callers yet. quorfee token --name <name> makes the owner's token."] : [] };
+        }
+
+        var made = line.Value("name") is { } name ? callers.Create(name) : callers.Revoke(line.Value("revoke")!);
+        return made.Refused
+            ? new Result("token", CliOutcome.Refused) { Problems = made.Problems }
+            : new Result("token", CliOutcome.Done)
+            {
+                Caller = made.Caller,
+                Token = made.Token,
+                Notices = made.Token is null ? [] : ["Keep the token secret: it is shown only now, and anyone who has it can call Quorfee's tools as this caller. quorfee token --revoke withdraws it."],
+            };
     }
 
     private static string RepositoryOf(CommandLine line, CliEnvironment env) =>
@@ -270,6 +348,10 @@ internal static class CliApp
             { Command: "upgrade", Outcome: CliOutcome.Unchanged } => $"Bundle {bundle?.Id} {bundle?.Version} is already installed. Nothing was changed.",
             { Command: "status", Outcome: CliOutcome.Done } => "This is a valid suite repository.",
             { Command: "status" } => "This folder has problems as a suite repository.",
+            { Command: "token", Token: not null, Caller: { Owner: true } } => $"Made a token for {result.Caller!.Name}, the owner.",
+            { Command: "token", Token: not null } => $"Made a token for {result.Caller!.Name}.",
+            { Command: "token", Caller: not null } => $"Withdrew the token of {result.Caller!.Name}.",
+            { Command: "token", Callers: not null } => result.Callers.Count == 0 ? "No callers." : "Callers:",
             _ => "Done.",
         });
 
@@ -281,6 +363,16 @@ internal static class CliApp
                 : $"Bundle:    {bundle.Id} {bundle.Version}, {(report.BundleValid ? "valid" : "not valid")}, integrity {bundle.Integrity}");
             text.AppendLine($"Roll back: {(report.CanRollBack ? "possible, to the installation before the last upgrade" : "not possible")}");
             text.AppendLine($"Profile:   {report.Profile switch { ProfileState.SetUp => "set up", ProfileState.NotSetUp => "not set up yet", _ => "missing" }}");
+        }
+
+        if (result.Token is not null)
+        {
+            text.AppendLine($"Token: {result.Token}");
+        }
+
+        foreach (var caller in result.Callers ?? [])
+        {
+            text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"  - {caller.Name}{(caller.Owner ? " (owner)" : "")}, made {caller.Created:yyyy-MM-dd HH:mm} UTC"));
         }
 
         foreach (var problem in result.Problems)
@@ -335,6 +427,28 @@ internal static class CliApp
                 w.WriteString("profile", profile switch { ProfileState.SetUp => "set-up", ProfileState.NotSetUp => "not-set-up", _ => "missing" });
             }
 
+            if (result.Caller is { } made)
+            {
+                w.WritePropertyName("caller");
+                WriteCaller(w, made);
+            }
+
+            if (result.Token is not null)
+            {
+                w.WriteString("token", result.Token);
+            }
+
+            if (result.Callers is { } callers)
+            {
+                w.WriteStartArray("callers");
+                foreach (var caller in callers)
+                {
+                    WriteCaller(w, caller);
+                }
+
+                w.WriteEndArray();
+            }
+
             w.WriteStartArray("problems");
             foreach (var problem in result.Problems)
             {
@@ -363,6 +477,15 @@ internal static class CliApp
         return Encoding.UTF8.GetString(stream.ToArray()) + "\n";
     }
 
+    private static void WriteCaller(Utf8JsonWriter w, Caller caller)
+    {
+        w.WriteStartObject();
+        w.WriteString("name", caller.Name);
+        w.WriteBoolean("owner", caller.Owner);
+        w.WriteString("created", caller.Created);
+        w.WriteEndObject();
+    }
+
     /// <summary>What a command did, ready to write.</summary>
     internal sealed record Result(string Command, CliOutcome Outcome)
     {
@@ -371,6 +494,12 @@ internal static class CliApp
         public string? Repository { get; init; }
 
         public BundleOutcome? Step { get; init; }
+
+        public Caller? Caller { get; init; }
+
+        public string? Token { get; init; }
+
+        public IReadOnlyList<Caller>? Callers { get; init; }
 
         public IReadOnlyList<SuiteProblem> Problems { get; init; } = [];
 
@@ -391,7 +520,11 @@ internal static class CliApp
           status     Say what is in a suite repository, and whether it is valid. Changes nothing.
           upgrade    Move the installed bundle to a newer release, roll back the last
                      upgrade, or repair a damaged installation.
-          chat       The chat way in. Not available in this version.
+          serve      Run the tool server for chat clients, bots and scripts: the Model
+                     Context Protocol on standard input and output, or JSON over HTTP.
+          token      Make, list or withdraw the caller tokens the tool server checks.
+          chat       A chat in the terminal. Not available in this version: chat
+                     clients reach Quorfee through serve.
 
         Flags every command takes:
           --help, -h               Write this help and do nothing else.
@@ -413,6 +546,24 @@ internal static class CliApp
           --roll-back              Restore the installation from before the last upgrade.
           --reinstall              Replace a damaged installation with a fresh copy of
                                    the same release.
+
+        serve flags:
+          --http                   Serve JSON over HTTP on this machine, instead of the
+                                   Model Context Protocol on standard input and output.
+          --port <number>          With --http, the port. Default: 47100.
+          --bundle <folder>        The release project.create installs. Default: the
+                                   bundle folder beside quorfee.
+
+        token flags (exactly one):
+          --name <text>            Make a token for a new caller, shown once. The first
+                                   caller, when there is no owner, is the owner.
+          --list                   List the callers.
+          --revoke <text>          Withdraw the token of the caller with that name.
+
+        Environment:
+          QUORFEE_TOKEN            serve: the caller's token, for the Model Context Protocol.
+          QUORFEE_HOME             Where callers.json and access.log are kept. Default: a
+                                   quorfee folder in this account's application data.
 
         Exit codes:
           0 done or nothing to change, 1 refused or problems found, 2 the command line
