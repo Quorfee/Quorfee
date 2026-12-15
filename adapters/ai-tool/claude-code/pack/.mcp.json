@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "quorfee": {
+      "type": "stdio",
+      "command": "quorfee",
+      "args": ["serve", "--repository", "${CLAUDE_PROJECT_DIR:-.}"],
+      "env": {
+        "QUORFEE_TOKEN": "${QUORFEE_TOKEN:-}"
+      }
+    }
+  }
+}

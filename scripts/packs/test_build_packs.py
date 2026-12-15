@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import json
+import re
 import shutil
 import tempfile
 import unittest
@@ -230,6 +232,39 @@ class TestV2(unittest.TestCase):
                 text = (out / name / rel).read_text(encoding="utf-8")
                 self.assertTrue(build_packs.starts_with_rules(text), f"{name}/{rel} starts with the two rules")
                 self.assertNotIn(build_packs.PLACEHOLDER, text)
+
+    def test_every_pack_sets_up_the_tool_server_without_a_token(self):
+        """M1-03.T2: each pack starts `quorfee serve` from its platform's own settings, and the token comes from
+        the platform's secret handling, never from a file in the pack."""
+        out = self.base / "out"
+        packs = build_packs.build(REPO, out)
+        token = re.compile(r"qft_[A-Za-z0-9_-]{20,}")
+        for name, paths in packs.items():
+            servers = []
+            for rel in paths:
+                text = (out / name / rel).read_text(encoding="utf-8")
+                self.assertIsNone(token.search(text), f"{name}/{rel} holds no caller token")
+                if not rel.endswith(".json"):
+                    continue
+                settings = json.loads(text)
+                for group in settings.values():
+                    if isinstance(group, dict):
+                        servers += [
+                            (rel, s) for s in group.values() if isinstance(s, dict) and s.get("command") == "quorfee"
+                        ]
+            self.assertEqual(len(servers), 1, f"{name} sets up Quorfee's tool server once")
+            rel, server = servers[0]
+            self.assertEqual(server["args"][0], "serve", f"{name}/{rel} runs quorfee serve")
+            self.assertNotIn("--http", server["args"], f"{name}/{rel} uses standard input and output")
+            self.assertRegex(
+                server.get("env", {}).get("QUORFEE_TOKEN", ""),
+                r"^\$\{[^}]+\}$",
+                f"{name}/{rel} passes QUORFEE_TOKEN from the platform, never as a value",
+            )
+
+        source = SOURCE.read_text(encoding="utf-8")
+        for needed in ("quorfee serve", "QUORFEE_TOKEN", "quorfee token --name"):
+            self.assertIn(needed, source)
 
     def test_a_third_platform_needs_only_a_template(self):
         root = self.base / "repo"

@@ -1,7 +1,7 @@
 # The AI tool capability: instruction packs
 
 - **Status:** Proposed, with the pull request that adds it. Changed only through a Change, like every contract.
-- **Feature / Task:** M1-03 / M1-03.T1 (Quorfee/Quorfee#100)
+- **Feature / Task:** M1-03 / M1-03.T1 (Quorfee/Quorfee#100); the tool server set-up added by M1-03.T2 (Quorfee/Quorfee#251)
 - **Implements:** [M1-03.R1](../../../backlog/features/M1-03.md#m1-03r1-one-prompt-configures-a-repository-on-at-least-two-ai-platforms), [M1-03.R2](../../../backlog/features/M1-03.md#m1-03r2-supporting-a-new-ai-platform-needs-only-a-new-adapter), [M1-03.R3](../../../backlog/features/M1-03.md#m1-03r3-every-instruction-pack-starts-with-the-two-rules)
 - **Drafted by:** an AI agent session, acting for the application developer role (`build-app`)
 - **The single source:** [`instructions.md`](instructions.md)
@@ -12,13 +12,14 @@ This document is the contract every instruction pack meets: what the packs say, 
 
 ## One source, thin adapters
 
-What every pack says is written once, in [`instructions.md`](instructions.md). It names no AI platform and no technology, only Quorfee's own command line tool ([`cli/1`](../../cli/README.md)) and the installed bundle ([`bundle/1`](../../bundle/README.md)). It covers:
+What every pack says is written once, in [`instructions.md`](instructions.md). It names no AI platform and no technology, only Quorfee's own command line tool ([`cli/1`](../../cli/README.md)), its tool server ([`tool-server/1`](../../tool-server/README.md)) and the installed bundle ([`bundle/1`](../../bundle/README.md)). It covers:
 
 1. **The two rules, first:** examples are not specifications, and requirements stay free of technology (M1-03.R3).
 2. **Pulling in the Quorfee stack:** what to do when the person asks, so one prompt configures the repository (M1-03.R1).
-3. **Working in the repository:** where the suite's own choices are, what never to edit, and the rules every role keeps.
+3. **Quorfee's tools:** using the tool server's tools where one covers the task, how the caller's token is handled, and what each refusal means.
+4. **Working in the repository:** where the suite's own choices are, what never to edit, and the rules every role keeps.
 
-An **instruction pack adapter** adds only what its platform needs: a folder of templates, one per file the platform reads, each at the path the platform reads it from, relative to the repository's root. Adding a platform is adding an adapter with its templates, and nothing else changes (M1-03.R2).
+An **instruction pack adapter** adds only what its platform needs: a folder of templates, one per file the platform reads, each at the path the platform reads it from, relative to the repository's root. Each pack has one settings file, in its platform's own format, that starts `quorfee serve` for the repository and passes it `QUORFEE_TOKEN` from the platform's own handling of secrets: a reference such as `${...}`, never a value. Adding a platform is adding an adapter with its templates, and nothing else changes (M1-03.R2).
 
 ## A template
 
@@ -41,7 +42,7 @@ Generation is all or nothing: if any adapter's templates break a rule, no pack i
 
 ## Using a pack
 
-The owner, or whoever sets up the suite, gives their AI tool one prompt, such as "pull in the Quorfee stack", with where the pack for their platform is. The tool reads the pack's instructions and follows **Pulling in the Quorfee stack**: it checks Quorfee's command line tool is there, runs `quorfee init`, copies the pack's files into the repository without overwriting any, and reports `quorfee status`. From then on, the platform reads the instructions from the repository by itself.
+The owner, or whoever sets up the suite, gives their AI tool one prompt, such as "pull in the Quorfee stack", with where the pack for their platform is. The tool reads the pack's instructions and follows **Pulling in the Quorfee stack**: it checks Quorfee's command line tool is there, runs `quorfee init`, copies the pack's files into the repository without overwriting any, and reports `quorfee status`. It then asks the person to make their own caller token, in their own terminal, and says how the pack's settings pass it to the tool server. From then on, the platform reads the instructions from the repository by itself, and starts the tool server when the person allows it.
 
 The pack's files sit at the fixed paths their platform needs, outside `.quorfee/`, as [ADR 0009](../../../decisions/0009-suite-and-app-repository-layouts.md) allows for "files a tool needs at its own fixed path, placed by their adapters".
 
@@ -59,3 +60,6 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 6. **`init` runs with `--non-interactive`**, because the AI tool, not the person, is at the command line. The profile interview (M2-01) will need its own way to reach the person through the AI tool.
 7. **The packs are MIT No Attribution** (the owner's choice, 15 December 2026). The source and every adapter's templates are copied into owners' repositories, so what they make carries no conditions, as with the bundle's templates ([ADR 0012](../../../decisions/0012-licensing-and-embedding.md)). The source is the one file under contracts with a licence other than MPL 2.0, so it has an `instructions.md.license` file beside it that says so, which the bundle carries with it.
 8. **The packs ship beside the bundle and the starter, never inside them** (the owner's choice, 15 December 2026). Both hold no adapter (M1-01.R3, M2-08.R1), and an instruction pack is an adapter, so it is offered next to them in each release.
+9. **The token never passes through the AI tool.** The person makes it with `quorfee token`, in their own terminal, and gives it to their platform's own secret handling: their environment, or a protected prompt the platform keeps. The AI tool never asks for it, never runs `quorfee token` for them and never writes it into the repository, because whatever passes through a conversation is sent to the AI provider (M1-03.T2).
+10. **The settings start the server over standard input and output, for the repository the platform has open.** That's the Model Context Protocol every platform here speaks. The repository is passed with `--repository`, from the platform's own variable for the open folder, because a platform needn't start the server in that folder.
+11. **A settings file already in the repository gets Quorfee's entry added**, if the person chooses that, beside the entries already there, so their other servers keep working.

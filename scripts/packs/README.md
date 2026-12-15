@@ -12,7 +12,7 @@ python -m unittest scripts/packs/test_build_packs.py
 
 It writes `<out>/<platform>/`, with each template at its path and the placeholder `{{quorfee:instructions}}` replaced by the source. It refuses to generate anything, and names every problem, when the source doesn't start with its title and then the two rules, an adapter's folder name isn't a valid id, an adapter has no `pack/` folder or no template, a template is a link, isn't UTF-8 or has a CR line ending, no template of an adapter holds the placeholder, one holds it more than once, or anything but front matter and whitespace comes before it. Exit code 0 means generated, 1 refused, 2 the arguments or the output folder aren't usable. Standard library only.
 
-The tests include **M1-03.V2**: every pack generated from this repository starts with the two rules, and a dummy third platform, added as a template alone, gets a pack with no other change.
+They also check that every pack from this repository sets up `quorfee serve` once, over standard input and output, passing `QUORFEE_TOKEN` as a reference and holding no token (M1-03.T2). The tests include **M1-03.V2**: every pack generated from this repository starts with the two rules, and a dummy third platform, added as a template alone, gets a pack with no other change.
 
 ## Decisions made beyond the requirements
 
