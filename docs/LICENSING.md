@@ -19,6 +19,7 @@ A `README.md` inside a code or bundle area takes that area's licence, not the do
 - **[`REUSE.toml`](../REUSE.toml)** maps every path to its licence and copyright, in the [REUSE](https://reuse.software) format. **`LICENSES/`** holds each licence's full text, as SPDX publishes it.
 - **Source files** in `core/`, `scripts/` and `.github/` also start with a two-line header naming their licence by its SPDX identifier. Files that can't hold a comment, such as JSON, are covered by `REUSE.toml`.
 - **[`NOTICE`](../NOTICE)** credits Quorfee and the third-party files it contains. Anyone passing Quorfee on keeps it.
+- **Each bundle folder carries its licence:** `contracts/`, `roles/`, `skills/` and `workflows/` each hold a copy of the MPL 2.0 text as `LICENSE`, and `templates/` holds MIT No Attribution, so the licences travel with every bundle. The bundle builder refuses a release when one is missing or wrong ([`scripts/bundle/`](../scripts/bundle/README.md)).
 - **CI's Licences job** runs `reuse lint`, so a file with no licence, or a licence with no text in `LICENSES/`, fails the build.
 
 ## Adding a file

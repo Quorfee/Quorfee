@@ -14,7 +14,9 @@ build is refused, with every problem named, when:
   - a file is a link;
   - a term from a sample domain's term list (samples/<domain>/terms.txt) appears in any file or path, in any
     letter case, as a plural, or as part of a hyphenated or underscored word;
-  - a contract's schema has no `$id` of the form urn:quorfee:contract:<kind>/<major>.
+  - a contract's schema has no `$id` of the form urn:quorfee:contract:<kind>/<major>;
+  - a folder the release holds files in has no LICENSE, or its LICENSE isn't the text of the licence REUSE.toml
+    gives that folder (ADR 0012), as LICENSES/<id>.txt holds it.
 
 The same inputs always give the same bytes, so a release can be rebuilt and compared.
 
@@ -33,6 +35,7 @@ import json
 import re
 import shutil
 import sys
+import tomllib
 from pathlib import Path
 
 FOLDERS = ("contracts", "roles", "skills", "workflows", "templates")
@@ -195,6 +198,55 @@ def check(root: Path, paths: list[str], terms: list[str] | None = None) -> None:
         raise Refused(problems)
 
 
+def glob_pattern(glob: str) -> re.Pattern[str]:
+    """A REUSE.toml path glob as a regular expression: `**` matches across folders, `*` within one."""
+    parts = re.split(r"(\*\*|\*)", glob)
+    return re.compile("".join(".*" if p == "**" else "[^/]*" if p == "*" else re.escape(p) for p in parts))
+
+
+def licence_of(root: Path, rel: str) -> str | None:
+    """The SPDX licence id REUSE.toml gives a path: the last annotation whose path matches it, as REUSE says."""
+    reuse = tomllib.loads((root / "REUSE.toml").read_text(encoding="utf-8"))
+    found = None
+    for annotation in reuse.get("annotations", []):
+        globs = annotation["path"] if isinstance(annotation["path"], list) else [annotation["path"]]
+        if any(glob_pattern(g).fullmatch(rel) for g in globs):
+            found = annotation["SPDX-License-Identifier"]
+    return found
+
+
+def licence_text(template: str) -> re.Pattern[str]:
+    """A licence's text from LICENSES/, where a placeholder such as <YEAR> or <COPYRIGHT HOLDER> may be filled in
+    with anything on its line."""
+    parts = re.split(r"(<[A-Z][A-Z ]*>)", template)
+    return re.compile("".join("[^\n]+" if re.fullmatch(r"<[A-Z][A-Z ]*>", p) else re.escape(p) for p in parts))
+
+
+def check_licences(root: Path, paths: list[str]) -> None:
+    """Each folder the release holds files in carries its LICENSE, with the licence REUSE.toml gives the folder."""
+    if not (root / "REUSE.toml").is_file():
+        raise Refused(["REUSE.toml: missing, so no folder's licence can be checked (ADR 0012)"])
+    problems: list[str] = []
+    for folder in FOLDERS:
+        if not any(p.startswith(f"{folder}/") for p in paths):
+            continue
+        rel = f"{folder}/LICENSE"
+        licence = licence_of(root, rel)
+        if licence is None:
+            problems.append(f"{folder}/: REUSE.toml gives it no licence")
+            continue
+        if rel not in paths:
+            problems.append(f"{rel}: missing; every folder a bundle ships carries its licence, here {licence}")
+            continue
+        template = root / "LICENSES" / f"{licence}.txt"
+        if not template.is_file():
+            problems.append(f"{rel}: LICENSES/{licence}.txt, the text of {licence}, isn't in the repository")
+        elif not licence_text(template.read_text(encoding="utf-8")).fullmatch((root / rel).read_text(encoding="utf-8")):
+            problems.append(f"{rel}: isn't the text of {licence}, the licence REUSE.toml gives {folder}/")
+    if problems:
+        raise Refused(problems)
+
+
 def formats(root: Path) -> dict[str, int]:
     kind_rule = rules(root)["id"]
     found: dict[str, int] = {}
@@ -227,6 +279,7 @@ def build(root: Path, out: Path, bundle_id: str, version: str, terms: list[str] 
         raise Refused(problems)
     paths = collect(root)
     check(root, paths, terms)
+    check_licences(root, paths)
     manifest = {
         "format": FORMAT,
         "id": bundle_id,

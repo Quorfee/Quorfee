@@ -31,18 +31,23 @@ NAMED_SAMPLE_TERMS = ["golf", "golfer", "golf society", "golfer age", "nickname"
 
 
 def fake_repo(base: Path) -> Path:
-    """A small repository with the real bundle contract and one file in each area."""
+    """A small repository with the real bundle contract, REUSE.toml and licence texts, a file in three areas, and
+    each of those areas' LICENSE."""
     root = base / "repo"
     (root / "contracts" / "bundle").mkdir(parents=True)
     shutil.copyfile(
         REPO / "contracts" / "bundle" / "bundle.schema.json", root / "contracts" / "bundle" / "bundle.schema.json"
     )
+    shutil.copyfile(REPO / "REUSE.toml", root / "REUSE.toml")
+    shutil.copytree(REPO / "LICENSES", root / "LICENSES")
     for folder in build_bundle.FOLDERS:
         (root / folder).mkdir(exist_ok=True)
         (root / folder / "README.md").write_text(f"# {folder}: about Quorfee's own repository\n")
     (root / "roles" / "example-role.md").write_text("---\nformat: role/1\n---\n# Example role\n")
     (root / "skills" / "example-skill").mkdir()
     (root / "skills" / "example-skill" / "skill.md").write_text("# Example skill\n")
+    for folder in ("contracts", "roles", "skills"):
+        shutil.copyfile(REPO / "LICENSES" / "MPL-2.0.txt", root / folder / "LICENSE")
     (root / "samples" / "example-domain").mkdir(parents=True)
     (root / "samples" / "example-domain" / "terms.txt").write_text("# the domain's terms\nwidget\n")
     (root / "adapters" / "storage" / "example").mkdir(parents=True)
@@ -84,7 +89,14 @@ class TheBuilder(unittest.TestCase):
         verify(self.out)
         self.assertEqual(
             [f["path"] for f in manifest["files"]],
-            ["contracts/bundle/bundle.schema.json", "roles/example-role.md", "skills/example-skill/skill.md"],
+            [
+                "contracts/LICENSE",
+                "contracts/bundle/bundle.schema.json",
+                "roles/LICENSE",
+                "roles/example-role.md",
+                "skills/LICENSE",
+                "skills/example-skill/skill.md",
+            ],
         )
         self.assertEqual(manifest["formats"], {"bundle": 1})
         self.assertFalse((self.out / "adapters").exists())
@@ -167,6 +179,7 @@ class TheBuilder(unittest.TestCase):
         bundle_id = "q" * schema["$defs"]["id"]["maxLength"]
         name = "templates/" + "t" * (schema["$defs"]["file"]["properties"]["path"]["maxLength"] - len("templates/"))
         (self.root / name).write_text("# At the limit\n")
+        shutil.copyfile(REPO / "templates" / "LICENSE", self.root / "templates" / "LICENSE")
         manifest = build_bundle.build(self.root, self.out, bundle_id, version)
         self.assertIn(name, [f["path"] for f in manifest["files"]])
 
@@ -199,6 +212,56 @@ class TheBuilder(unittest.TestCase):
     def test_the_manifest_on_disk_is_what_build_returns(self):
         manifest = self.build()
         self.assertEqual(json.loads((self.out / "bundle.json").read_text(encoding="utf-8")), manifest)
+
+    def test_refuses_a_folder_with_files_and_no_licence(self):
+        (self.root / "roles" / "LICENSE").unlink()
+        with self.assertRaises(build_bundle.Refused) as caught:
+            self.build()
+        self.assertEqual(
+            caught.exception.problems,
+            ["roles/LICENSE: missing; every folder a bundle ships carries its licence, here MPL-2.0"],
+        )
+
+    def test_refuses_a_licence_other_than_the_one_reuse_gives_the_folder(self):
+        shutil.copyfile(REPO / "LICENSES" / "MIT-0.txt", self.root / "skills" / "LICENSE")
+        (self.root / "templates" / "example-template.md").write_text("# Example template\n")
+        shutil.copyfile(REPO / "LICENSES" / "MPL-2.0.txt", self.root / "templates" / "LICENSE")
+        with self.assertRaises(build_bundle.Refused) as caught:
+            self.build()
+        self.assertEqual(
+            caught.exception.problems,
+            [
+                "skills/LICENSE: isn't the text of MPL-2.0, the licence REUSE.toml gives skills/",
+                "templates/LICENSE: isn't the text of MIT-0, the licence REUSE.toml gives templates/",
+            ],
+        )
+
+    def test_refuses_a_licence_text_that_has_been_changed(self):
+        licence = self.root / "contracts" / "LICENSE"
+        licence.write_text(licence.read_text(encoding="utf-8").replace("Mozilla", "Other", 1), encoding="utf-8")
+        with self.assertRaises(build_bundle.Refused) as caught:
+            self.build()
+        self.assertIn("contracts/LICENSE: isn't the text of MPL-2.0", caught.exception.problems[0])
+
+    def test_takes_a_licence_with_its_copyright_line_filled_in(self):
+        (self.root / "templates" / "example-template.md").write_text("# Example template\n")
+        mit0 = (REPO / "LICENSES" / "MIT-0.txt").read_text(encoding="utf-8")
+        self.assertIn("<YEAR> <COPYRIGHT HOLDER>", mit0)
+        (self.root / "templates" / "LICENSE").write_text(
+            mit0.replace("<YEAR> <COPYRIGHT HOLDER>", "2026 Someone"), encoding="utf-8"
+        )
+        manifest = self.build()
+        self.assertIn("templates/LICENSE", [f["path"] for f in manifest["files"]])
+
+    def test_a_folder_with_no_files_needs_no_licence(self):
+        manifest = self.build()
+        self.assertFalse(any(f["path"].startswith(("templates/", "workflows/")) for f in manifest["files"]))
+
+    def test_refuses_without_reuse_toml(self):
+        (self.root / "REUSE.toml").unlink()
+        with self.assertRaises(build_bundle.Refused) as caught:
+            self.build()
+        self.assertIn("REUSE.toml: missing", caught.exception.problems[0])
 
     def test_main_refuses_a_bad_version_or_a_used_folder(self):
         self.assertEqual(build_bundle.main(["--root", str(self.root), "--out", str(self.out), "--version", "1.0"]), 2)
@@ -241,6 +304,22 @@ class TheSampleTermScan(unittest.TestCase):
         self.assertFalse(self.finds("box", "boxer"))
         self.assertFalse(self.finds("age", "a page or an agent"))
         self.assertFalse(self.finds("golf society", "golf and society"))
+
+
+class TheLicenceMap(unittest.TestCase):
+    """A path's licence, read from REUSE.toml as REUSE reads it: the last matching annotation wins."""
+
+    def test_globs_match_as_reuse_says(self):
+        self.assertTrue(build_bundle.glob_pattern("**").fullmatch("roles/a/b.md"))
+        self.assertTrue(build_bundle.glob_pattern("templates/**").fullmatch("templates/a/b.md"))
+        self.assertTrue(build_bundle.glob_pattern("*.md").fullmatch("README.md"))
+        self.assertFalse(build_bundle.glob_pattern("*.md").fullmatch("roles/README.md"))
+        self.assertFalse(build_bundle.glob_pattern("templates/**").fullmatch("templatesx/a.md"))
+
+    def test_this_repositorys_bundle_folders(self):
+        for folder in ("contracts", "roles", "skills", "workflows"):
+            self.assertEqual(build_bundle.licence_of(REPO, f"{folder}/LICENSE"), "MPL-2.0", folder)
+        self.assertEqual(build_bundle.licence_of(REPO, "templates/LICENSE"), "MIT-0")
 
 
 class TheCanonicalJson(unittest.TestCase):
@@ -329,6 +408,18 @@ class ThisRepositorysBundle(unittest.TestCase):
                 pattern = build_bundle.term_pattern(term)
                 self.assertIsNone(pattern.search(f["path"]), (f["path"], term))
                 self.assertIsNone(pattern.search(text), (f["path"], term))
+
+    def test_carries_the_licence_of_each_folder_it_ships(self):
+        shipped = {f["path"].split("/")[0] for f in self.manifest["files"]}
+        self.assertEqual(shipped, set(build_bundle.FOLDERS))
+        for folder in shipped:
+            licence = build_bundle.licence_of(REPO, f"{folder}/LICENSE")
+            text = (REPO / "LICENSES" / f"{licence}.txt").read_text(encoding="utf-8")
+            self.assertRegex(text, r"\S")
+            self.assertTrue(
+                build_bundle.licence_text(text).fullmatch((self.out / folder / "LICENSE").read_text(encoding="utf-8")),
+                folder,
+            )
 
     def test_carries_the_bundle_contract(self):
         self.assertEqual(self.manifest["formats"].get("bundle"), 1)
