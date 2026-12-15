@@ -81,12 +81,12 @@ The promises above become true as their Features are built. Until then, this sta
 | App telemetry and monitoring off by default | M9-02, M9-03 | Planned; Iteration 10 |
 | Personal data inventory, checks and approval before release | M5-11 | Planned; Iteration 6 |
 | Retirement returns the owner's data | M9-08 | Planned; Iteration 10 |
-| Quorfee itself collects nothing | This statement | Proposed here, for the owner's approval |
+| Quorfee itself collects nothing | This statement | Committed: the owner's decision, 15 December 2026 |
 
 ## Decisions made beyond the requirements
 
 Recorded so the next change reads them rather than re-deciding them ([CONSISTENCY.md](../CONSISTENCY.md)):
 
 1. **It is a statement about the framework, not a policy for apps.** Each owner writes their own app's privacy policy; Quorfee gives them the inventory and review to write it from (M5-11).
-2. **New commitments are marked.** Everything above comes from an accepted decision or a planned Feature, which is named, except "Quorfee itself collects nothing", which this statement proposes. The pull request that adds this file raises it as an informer for the owner.
+2. **New commitments are marked.** Everything above comes from an accepted decision or a planned Feature, which is named, except "Quorfee itself collects nothing", which this statement adds. The owner chose to keep it on 15 December 2026, from the informer raised in the session that drafted this file.
 3. **It lives in `docs/`**, as guidance for people, and links to the decisions rather than repeating them.
