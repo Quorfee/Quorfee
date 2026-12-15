@@ -1,0 +1,18 @@
+Quorfee
+Copyright 2026 David Billingham (Quorfee)
+
+Quorfee is a framework that removes technology friction: https://github.com/Quorfee/Quorfee
+
+Each part of Quorfee is under the licence REUSE.toml gives it, with the full
+texts in LICENSES/: the Mozilla Public License 2.0 by default, MIT No
+Attribution for the bundle's templates, the Apache License 2.0 for the sample
+domains, and Creative Commons Attribution 4.0 for the documentation.
+
+If you pass on Quorfee, or a fork of it, keep this notice. A fork should say
+clearly that it is based on Quorfee, and on the community version too if it
+was forked from there (LICENSING_INTENT.md, point 2; TRADEMARKS.md).
+
+Quorfee contains files from other projects, under their own licences:
+
+- Four files in spikes/feasibility/ copied from the .NET Blazor Web App
+  template: Copyright .NET Foundation and Contributors, MIT License.

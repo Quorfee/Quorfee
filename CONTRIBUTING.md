@@ -103,7 +103,14 @@ Never commit a secret, a credential or the owner's live data. If you find a vuln
 
 ## Licence and contribution terms
 
-Quorfee's licences and contribution terms are decided ([ADR 0012](decisions/0012-licensing-and-embedding.md)): MPL 2.0 by default, other licences for some areas, and a Contributor Licence Agreement. [docs/LICENSING.md](docs/LICENSING.md) says which licence covers what, and what to do when adding a file or copying one in. The agreement comes with Feature M0-04. Until they are in place, the repository is private, and contributions come from the owner and the agent sessions working for them.
+Quorfee's licences and contribution terms are decided ([ADR 0012](decisions/0012-licensing-and-embedding.md)): MPL 2.0 by default, other licences for some areas, and a Contributor Licence Agreement.
+
+- **Which licence covers what:** [docs/LICENSING.md](docs/LICENSING.md), with what to do when adding a file or copying one in.
+- **Contributing:** you accept the [Contributor Licence Agreement](CLA.md) by ticking its box in your pull request. You keep ownership of your work. The maintainer's own work, and that of agent sessions working for the maintainer, needs no acceptance.
+- **The name:** a fork takes its own name and credits Quorfee ([NOTICE](NOTICE), [TRADEMARKS.md](TRADEMARKS.md)). A version that uses the name keeps [Quorfee's charter](CHARTER.md).
+- **Money:** financial contributions to Quorfee's creator and community are encouraged, and never required ([.github/FUNDING.yml](.github/FUNDING.yml)).
+
+Until the repository is made public, contributions come from the owner and the agent sessions working for them.
 
 ## Decisions made beyond the requirements
 
