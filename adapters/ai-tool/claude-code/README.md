@@ -8,4 +8,4 @@ Claude Code reads a repository's instructions from `CLAUDE.md` at the repository
 |---|---|---|
 | `pack/CLAUDE.md` | `CLAUDE.md` | At the start of every session |
 
-The pack is generated with every other instruction pack, from the one source. This adapter has no program and no tests of its own: the pack builder's tests generate it and check it.
+The templates in `pack/` are licensed MIT No Attribution, because they are copied into owners' repositories; this README takes the MPL 2.0, like the rest of the adapter. The pack is generated with every other instruction pack, from the one source. This adapter has no program and no tests of its own: the pack builder's tests generate it and check it.

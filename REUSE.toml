@@ -18,6 +18,14 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 David Billingham (Quorfee)"
 SPDX-License-Identifier = "MIT-0"
 
+# The instruction pack adapters' templates: they are copied into owners' repositories, so what they make
+# carries no conditions (the owner's choice, 15 December 2026, M1-03.T1).
+[[annotations]]
+path = "adapters/ai-tool/*/pack/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 David Billingham (Quorfee)"
+SPDX-License-Identifier = "MIT-0"
+
 # The sample domains: test data people may copy.
 [[annotations]]
 path = "samples/**"

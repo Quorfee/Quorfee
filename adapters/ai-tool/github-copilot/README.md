@@ -8,4 +8,4 @@ GitHub Copilot reads a repository's custom instructions from `.github/copilot-in
 |---|---|---|
 | `pack/.github/copilot-instructions.md` | `.github/copilot-instructions.md` | With chat requests and coding agent tasks in the repository |
 
-The pack is generated with every other instruction pack, from the one source. This adapter has no program and no tests of its own: the pack builder's tests generate it and check it.
+The templates in `pack/` are licensed MIT No Attribution, because they are copied into owners' repositories; this README takes the MPL 2.0, like the rest of the adapter. The pack is generated with every other instruction pack, from the one source. This adapter has no program and no tests of its own: the pack builder's tests generate it and check it.

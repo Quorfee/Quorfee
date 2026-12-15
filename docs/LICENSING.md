@@ -8,6 +8,7 @@
 |---|---|---|
 | Everything not listed below: the engine (`core/`, `adapters/`, `conformance/`, `scripts/`, `spikes/`), the bundle's `contracts/`, `roles/`, `skills/` and `workflows/`, and the repository's own configuration | Mozilla Public License 2.0 | [`LICENSE`](../LICENSE) |
 | `templates/`, the bundle's templates | MIT No Attribution | [`templates/LICENSE`](../templates/LICENSE) |
+| The instruction pack adapters' templates, `adapters/ai-tool/<platform>/pack/` | MIT No Attribution | [`LICENSES/MIT-0.txt`](../LICENSES/MIT-0.txt) |
 | `samples/` | Apache License 2.0 | [`samples/LICENSE`](../samples/LICENSE) |
 | Documentation: the documents at the root, `docs/`, `decisions/`, `changes/` and `backlog/` | Creative Commons Attribution 4.0 International | the `LICENSE` file in each of those folders |
 | A few files in `spikes/` copied unchanged from the .NET Blazor Web App template | MIT, © .NET Foundation and Contributors | [`LICENSES/MIT.txt`](../LICENSES/MIT.txt) |
