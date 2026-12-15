@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 David Billingham (Quorfee)
+#
+# SPDX-License-Identifier: MPL-2.0
+
+# Every text file is checked out with LF line endings, on every OS. A bundle's text files must use LF only
+# (contracts/bundle), and Git on Windows would otherwise check them out with CRLF, so a bundle built there
+# would be refused. Git still finds binary files by itself and leaves them alone.
+* text=auto eol=lf

@@ -18,6 +18,16 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 David Billingham (Quorfee)"
 SPDX-License-Identifier = "MIT-0"
 
+# The instruction packs: the adapters' templates and the one source that fills them are copied into owners'
+# repositories, so what they make carries no conditions (the owner's choice, 15 December 2026, M1-03.T1).
+# The source also has a .license file beside it, which labels it inside the bundle, whose contracts folder
+# is otherwise MPL 2.0.
+[[annotations]]
+path = ["adapters/ai-tool/*/pack/**", "contracts/capabilities/ai-tool/instructions.md"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 David Billingham (Quorfee)"
+SPDX-License-Identifier = "MIT-0"
+
 # The sample domains: test data people may copy.
 [[annotations]]
 path = "samples/**"

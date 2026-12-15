@@ -38,8 +38,22 @@ The registry knows roles only as data: the core names no role or responsibility.
 
 ```bash
 dotnet run --project src/Quorfee.Cli -- --help
-dotnet publish src/Quorfee.Cli -c Release -r linux-x64   # a native binary; M1-02.T2 builds one per OS
+dotnet publish src/Quorfee.Cli -c Release -r linux-x64 -p:RestoreLockedMode=true   # a native binary
 ```
+
+### Native binaries (M1-02.T2)
+
+The tool ships as a native binary for each of six targets, which need no .NET installed (ADR 0001, decision 2): `linux-x64`, `linux-arm64`, `osx-arm64`, `osx-x64`, `win-x64` and `win-arm64`. A native build can only be made on its own OS, and is made on its own architecture too, so CI builds each on a runner of its kind ([`.github/workflows/native.yml`](../.github/workflows/README.md)). The Linux binaries need glibc 2.34 or later.
+
+Each target has its own lock files, `packages.<target>.lock.json`, beside `packages.lock.json` in each project the tool builds from (decision 17). After a package or SDK change, make them again from `core/`:
+
+```bash
+for target in linux-x64 linux-arm64 osx-arm64 osx-x64 win-x64 win-arm64; do
+  dotnet restore src/Quorfee.Cli -p:RuntimeIdentifier=$target --force-evaluate
+done
+```
+
+A new target needs its lock files committed: CI fails a build that writes one.
 
 ## Build and test
 
@@ -85,8 +99,9 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 14. **A failed `init` removes what it made**: the folder if it made it, the installation, `suite.md`, the folders it made and the placeholder profile. It never touches a file that was already there.
 15. **The placeholder profile has no front matter**, so nothing reads it as a profile, and `status` reports the profile as not set up until a `profile.md` with front matter replaces it.
 16. **The tests reference the command line project** and run it in-process through `CliApp.Run`, with their own input, output and bundle folder. The conformance tests run the built program instead.
-17. **The registry reads every document before it checks any.** A document it can't read is reported and left out, and the rest are still read and checked, so one run reports every problem. Only the `.md` files directly in each folder are read; `README.md` describes the folder.
-18. **Informed choices are passed in.** `Load` and `Check` take the pairs the owner has recorded as informed choices; reading them from the profile comes with the profile (M2-02) and the later Task of M3-01.
-19. **An incompatible pair is reported once per role**, under the role's file, naming both responsibilities in id order.
-20. **The roles are checked as they will be: defaults and the suite's own together.** A suite file replaces the default with the same id; `Replaced` lists those files so `quorfee upgrade` can report them (ADR 0009).
-21. **A retired role is not checked further.** Its responsibilities aren't counted as held, its pairs aren't checked, and an unknown responsibility in it isn't reported: it is kept only so its id stays taken ([Change 0007](../changes/0007-retired-roles-and-responsibilities.md)). Pairs naming a retired responsibility are still checked on both sides, so retiring one doesn't loosen the others.
+17. **One lock file per target.** A native build pulls in the ahead-of-time compiler for its target, about 14 MB each. With every target in `packages.lock.json`, every restore would fetch all six, the everyday build and tests included. So `Directory.Build.props` points a restore for a target at `packages.<target>.lock.json`, and `packages.lock.json` stays as it was. Every package is still pinned and hash-checked (ADR 0001, rule 6).
+18. **The registry reads every document before it checks any.** A document it can't read is reported and left out, and the rest are still read and checked, so one run reports every problem. Only the `.md` files directly in each folder are read; `README.md` describes the folder.
+19. **Informed choices are passed in.** `Load` and `Check` take the pairs the owner has recorded as informed choices; reading them from the profile comes with the profile (M2-02) and the later Task of M3-01.
+20. **An incompatible pair is reported once per role**, under the role's file, naming both responsibilities in id order.
+21. **The roles are checked as they will be: defaults and the suite's own together.** A suite file replaces the default with the same id; `Replaced` lists those files so `quorfee upgrade` can report them (ADR 0009).
+22. **A retired role is not checked further.** Its responsibilities aren't counted as held, its pairs aren't checked, and an unknown responsibility in it isn't reported: it is kept only so its id stays taken ([Change 0007](../changes/0007-retired-roles-and-responsibilities.md)). Pairs naming a retired responsibility are still checked on both sides, so retiring one doesn't loosen the others.
