@@ -1,0 +1,100 @@
+# SPDX-FileCopyrightText: 2026 David Billingham (Quorfee)
+#
+# SPDX-License-Identifier: MPL-2.0
+
+# When an issue gets the "in progress" label, set its status on the project to
+# "In progress" and take the label off again. See .github/workflows/README.md
+# for the settings it needs and the decisions behind it.
+
+name: In progress
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: in-progress-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  move:
+    name: Set status to In progress
+    if: github.event.label.name == 'in progress'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      PROJECT_OWNER: ${{ github.repository_owner }}
+      PROJECT_NUMBER: ${{ vars.PROJECT_NUMBER }}
+      STATUS_FIELD: ${{ vars.PROJECT_STATUS_FIELD || 'Status' }}
+      STATUS_VALUE: ${{ vars.PROJECT_IN_PROGRESS_VALUE || 'In progress' }}
+      ISSUE_NODE_ID: ${{ github.event.issue.node_id }}
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+      REPOSITORY: ${{ github.repository }}
+      PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+    steps:
+      - name: Check the settings
+        run: |
+          missing=""
+          [ -n "$PROJECT_NUMBER" ] || missing="$missing variable PROJECT_NUMBER"
+          [ -n "$PROJECT_TOKEN" ] || missing="$missing secret PROJECT_TOKEN"
+          if [ -n "$missing" ]; then
+            echo "::error::Not set up:$missing. See .github/workflows/README.md, 'In progress'. The label was left on the issue."
+            exit 1
+          fi
+
+      - name: Find the project, its status field and the In progress option
+        id: project
+        env:
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+        run: |
+          query='query($owner:String!,$number:Int!,$field:String!){
+            repositoryOwner(login:$owner){
+              ... on ProjectV2Owner {
+                projectV2(number:$number){
+                  id
+                  field(name:$field){ ... on ProjectV2SingleSelectField { id options { id name } } }
+                }
+              }
+            }
+          }'
+          gh api graphql -f query="$query" -f owner="$PROJECT_OWNER" -F number="$PROJECT_NUMBER" -f field="$STATUS_FIELD" > project.json
+          project_id=$(jq -r '.data.repositoryOwner.projectV2.id // empty' project.json)
+          field_id=$(jq -r '.data.repositoryOwner.projectV2.field.id // empty' project.json)
+          option_id=$(jq -r --arg v "$STATUS_VALUE" \
+            '[.data.repositoryOwner.projectV2.field.options[]? | select(.name | ascii_downcase == ($v | ascii_downcase))][0].id // empty' project.json)
+          if [ -z "$project_id" ] || [ -z "$field_id" ] || [ -z "$option_id" ]; then
+            echo "::error::Could not find project $PROJECT_NUMBER, its '$STATUS_FIELD' field, or the '$STATUS_VALUE' option, with the PROJECT_TOKEN given. The label was left on the issue."
+            exit 1
+          fi
+          echo "project_id=$project_id" >> "$GITHUB_OUTPUT"
+          echo "field_id=$field_id" >> "$GITHUB_OUTPUT"
+          echo "option_id=$option_id" >> "$GITHUB_OUTPUT"
+
+      - name: Add the issue to the project, if it isn't there, and set its status
+        env:
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          PROJECT_ID: ${{ steps.project.outputs.project_id }}
+          FIELD_ID: ${{ steps.project.outputs.field_id }}
+          OPTION_ID: ${{ steps.project.outputs.option_id }}
+        run: |
+          # Adding an issue that is already on the project returns its existing item.
+          item_id=$(gh api graphql \
+            -f query='mutation($project:ID!,$content:ID!){addProjectV2ItemById(input:{projectId:$project,contentId:$content}){item{id}}}' \
+            -f project="$PROJECT_ID" -f content="$ISSUE_NODE_ID" \
+            --jq '.data.addProjectV2ItemById.item.id')
+          gh api graphql \
+            -f query='mutation($project:ID!,$item:ID!,$field:ID!,$option:String!){updateProjectV2ItemFieldValue(input:{projectId:$project,itemId:$item,fieldId:$field,value:{singleSelectOptionId:$option}}){projectV2Item{id}}}' \
+            -f project="$PROJECT_ID" -f item="$item_id" -f field="$FIELD_ID" -f option="$OPTION_ID" > /dev/null
+          echo "Issue #$ISSUE_NUMBER is now '$STATUS_VALUE' on project $PROJECT_NUMBER."
+
+      # Last, so a failure above leaves the label visible instead of losing the request.
+      - name: Remove the label
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue edit "$ISSUE_NUMBER" --repo "$REPOSITORY" --remove-label "in progress"
