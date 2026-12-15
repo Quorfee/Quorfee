@@ -36,6 +36,7 @@ Each fact has one home, so nothing has to be kept in step.
 | **Test** | A bullet under the Requirement it verifies, in the same spec file | Given / when / then, or the review checklist | It passes, and the result is recorded in the pull request that closes the Task |
 | **Task** | A GitHub issue labelled `task`, a sub-issue of its Feature | What to produce, and "done when" | Its pull request is merged |
 | **Iteration** | The issue's milestone | | |
+| **Idea** | A file in [backlog/ideas/](backlog/ideas/README.md), outside the plan: no iteration, role, priority or commitment | In plain words, as freely as the conversation it came from | Never: it is firmed into a Feature, or set aside, when the owner chooses |
 
 Only Features and Tasks are issues. Requirements and Tests are versioned with the code and change by pull request, through the same gate as any other backlog change.
 
@@ -53,6 +54,7 @@ Only Features and Tasks are issues. Requirements and Tests are versioned with th
 - **A new Task:** open an issue labelled `task` and `role:<id>`, set the milestone, make it a sub-issue of its Feature, and name the Requirements it implements. Nothing else changes.
 - **A new or changed Requirement or Test:** a pull request to the Feature's spec file.
 - **A new Feature:** a pull request adding `backlog/features/<ID>.md` and a row in [backlog/README.md](backlog/README.md), then an issue labelled `feature`.
+- **An idea** for beyond the plan, which needs no decision now: a pull request adding a file to [backlog/ideas/](backlog/ideas/README.md). An idea that comes up during a Task is noted in its pull request, marked **Idea**, not added there.
 
 ### Milestones and phases
 
