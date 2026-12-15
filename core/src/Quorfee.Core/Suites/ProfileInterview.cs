@@ -60,6 +60,8 @@ public sealed class PlaceholderProfileInterview : IProfileInterview
             return ProfileState.Missing;
         }
 
-        return FrontMatter.StartsWithFence(File.ReadAllText(path)) ? ProfileState.SetUp : ProfileState.NotSetUp;
+        // The folder is the suite repository the person running Quorfee chose, and the file name is fixed, so
+        // this isn't traversal.
+        return FrontMatter.StartsWithFence(File.ReadAllText(path)) ? ProfileState.SetUp : ProfileState.NotSetUp; // nosemgrep
     }
 }

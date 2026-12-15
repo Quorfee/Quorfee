@@ -109,8 +109,13 @@ class TheCommandLine(unittest.TestCase):
         self._tmp.cleanup()
 
     def run_cli(self, *args: str) -> subprocess.CompletedProcess:
-        result = subprocess.run(
-            [*COMMAND, *args],
+        # The command is the program under test, which the person running these tests names in QUORFEE_CLI, and
+        # the arguments are this file's own. It runs from an argument list with no shell, so nothing is injected.
+        result = subprocess.run(  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
+            [  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args
+                *COMMAND,
+                *args,
+            ],
             cwd=self.base,
             stdin=subprocess.DEVNULL,
             capture_output=True,
