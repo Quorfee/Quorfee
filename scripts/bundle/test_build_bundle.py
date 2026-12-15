@@ -13,7 +13,6 @@ import hashlib
 import importlib.util
 import json
 import os
-import re
 import shutil
 import tempfile
 import unittest
@@ -25,6 +24,10 @@ REPO = HERE.parents[1]
 _spec = importlib.util.spec_from_file_location("build_bundle", HERE / "build_bundle.py")
 build_bundle = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(build_bundle)
+
+# Terms the golf society sample is described with in EXAMPLES.md, so V2's scan checks something before any
+# samples/<domain>/terms.txt exists (M1-01.T4). Test input only: they are scanned for, never shipped.
+NAMED_SAMPLE_TERMS = ["golf", "golfer", "golf society", "golfer age", "nickname"]
 
 
 def fake_repo(base: Path) -> Path:
@@ -142,11 +145,146 @@ class TheBuilder(unittest.TestCase):
             self.build()
         self.assertIn("isn't urn:quorfee:contract", caught.exception.problems[0])
 
+    def test_refuses_a_version_or_an_id_over_the_schemas_length_limit(self):
+        schema = build_bundle.schema_of(self.root)
+        too_long_version = "1.0.0-" + "a" * (schema["properties"]["version"]["maxLength"] - 5)
+        too_long_id = "q" * (schema["$defs"]["id"]["maxLength"] + 1)
+        self.assertRegex(too_long_version, schema["properties"]["version"]["pattern"])
+        with self.assertRaises(build_bundle.Refused) as caught:
+            build_bundle.build(self.root, self.out, "quorfee", too_long_version)
+        self.assertIn(
+            f"at most {schema['properties']['version']['maxLength']} characters", caught.exception.problems[0]
+        )
+        with self.assertRaises(build_bundle.Refused):
+            build_bundle.build(self.root, self.out, too_long_id, "1.0.0")
+        self.assertFalse(self.out.exists())
+        for args in (["--version", too_long_version], ["--version", "1.0.0", "--id", too_long_id]):
+            self.assertEqual(build_bundle.main(["--root", str(self.root), "--out", str(self.out), *args]), 2, args)
+
+    def test_builds_at_the_schemas_length_limits(self):
+        schema = build_bundle.schema_of(self.root)
+        version = "1.0.0-" + "a" * (schema["properties"]["version"]["maxLength"] - 6)
+        bundle_id = "q" * schema["$defs"]["id"]["maxLength"]
+        name = "templates/" + "t" * (schema["$defs"]["file"]["properties"]["path"]["maxLength"] - len("templates/"))
+        (self.root / name).write_text("# At the limit\n")
+        manifest = build_bundle.build(self.root, self.out, bundle_id, version)
+        self.assertIn(name, [f["path"] for f in manifest["files"]])
+
+    def test_refuses_a_path_over_the_schemas_length_limit(self):
+        limit = build_bundle.schema_of(self.root)["$defs"]["file"]["properties"]["path"]["maxLength"]
+        name = "templates/" + "t" * (limit + 1 - len("templates/"))
+        (self.root / name).write_text("# Too long\n")
+        with self.assertRaises(build_bundle.Refused) as caught:
+            self.build()
+        self.assertIn(f"{name}: isn't a path a bundle may hold", caught.exception.problems[0])
+
+    def test_refuses_a_contract_kind_over_the_schemas_length_limit(self):
+        kind = "k" * (build_bundle.schema_of(self.root)["$defs"]["id"]["maxLength"] + 1)
+        (self.root / "contracts" / "other").mkdir()
+        (self.root / "contracts" / "other" / "other.schema.json").write_text(
+            json.dumps({"$id": f"urn:quorfee:contract:{kind}/1"}) + "\n"
+        )
+        with self.assertRaises(build_bundle.Refused) as caught:
+            self.build()
+        self.assertIn(f"its kind `{kind}` is longer than", caught.exception.problems[0])
+
+    def test_refuses_a_sample_domain_term_in_a_path(self):
+        (self.root / "templates" / "widget-list.md").write_text("# A list\n")
+        with self.assertRaises(build_bundle.Refused) as caught:
+            self.build()
+        self.assertIn(
+            "templates/widget-list.md: its path names the sample-domain term `widget`", caught.exception.problems[0]
+        )
+
+    def test_the_manifest_on_disk_is_what_build_returns(self):
+        manifest = self.build()
+        self.assertEqual(json.loads((self.out / "bundle.json").read_text(encoding="utf-8")), manifest)
+
     def test_main_refuses_a_bad_version_or_a_used_folder(self):
         self.assertEqual(build_bundle.main(["--root", str(self.root), "--out", str(self.out), "--version", "1.0"]), 2)
         self.out.mkdir()
         (self.out / "x").write_text("x")
         self.assertEqual(build_bundle.main(["--root", str(self.root), "--out", str(self.out), "--version", "1.0.0"]), 2)
+
+
+class TheSampleTermScan(unittest.TestCase):
+    """A sample-domain term is found in any letter case, as a plural, and inside hyphenated or underscored words."""
+
+    def finds(self, term: str, text: str) -> bool:
+        return build_bundle.term_pattern(term).search(text) is not None
+
+    def test_finds_the_term_in_any_letter_case(self):
+        self.assertTrue(self.finds("widget", "Count every Widget."))
+        self.assertTrue(self.finds("widget", "WIDGET"))
+
+    def test_finds_plurals(self):
+        self.assertTrue(self.finds("widget", "two widgets"))
+        self.assertTrue(self.finds("box", "the boxes"))
+        self.assertTrue(self.finds("society", "two societies"))
+        self.assertTrue(self.finds("society", "one society"))
+        self.assertTrue(self.finds("day", "on days off"))
+
+    def test_finds_hyphenated_and_underscored_forms(self):
+        self.assertTrue(self.finds("widget", "a widget-based screen"))
+        self.assertTrue(self.finds("widget", "a super-widget"))
+        self.assertTrue(self.finds("widget", "templates/widget_list.md"))
+        self.assertTrue(self.finds("widget", "skills/widgets/skill.md"))
+
+    def test_finds_a_term_of_several_words_however_its_words_are_joined(self):
+        for text in ("Golf Society", "golf-society", "golf_society", "golf  societies", "golf-societies.md"):
+            self.assertTrue(self.finds("golf society", text), text)
+        self.assertTrue(self.finds("golf-society", "the golf society"))
+
+    def test_leaves_other_words_alone(self):
+        self.assertFalse(self.finds("widget", "widgetry"))
+        self.assertFalse(self.finds("widget", "a gadget"))
+        self.assertFalse(self.finds("box", "boxer"))
+        self.assertFalse(self.finds("age", "a page or an agent"))
+        self.assertFalse(self.finds("golf society", "golf and society"))
+
+
+class TheCanonicalJson(unittest.TestCase):
+    """The builder's canonical JSON, checked against values worked out without it: RFC 8785's own examples and the
+    bundle contract's worked example."""
+
+    def test_rfc_8785_section_3_2_2_without_its_numbers(self):
+        # The manifest holds no floating-point numbers, so the builder doesn't encode them; the rest is the RFC's.
+        value = json.loads(r"""{
+          "string": "\u20ac$\u000F\u000aA'\u0042\u0022\u005c\\\"\/",
+          "literals": [null, true, false]
+        }""")
+        expected = r"""{"literals":[null,true,false],"string":"€$\u000f\nA'B\"\\\\\"/"}"""
+        self.assertEqual(build_bundle.canonical_json(value), expected.encode("utf-8"))
+
+    def test_rfc_8785_section_3_2_3_sorts_keys_by_utf_16_code_units(self):
+        value = json.loads(r"""{
+          "\u20ac": "Euro Sign",
+          "\r": "Carriage Return",
+          "\ufb33": "Hebrew Letter Dalet With Dagesh",
+          "1": "One",
+          "\ud83d\ude00": "Emoji: Grinning Face",
+          "\u0080": "Control",
+          "\u00f6": "Latin Small Letter O With Diaeresis"
+        }""")
+        expected = (
+            '{"\\r":"Carriage Return","1":"One","\u0080":"Control",'
+            '"\u00f6":"Latin Small Letter O With Diaeresis","\u20ac":"Euro Sign",'
+            '"\U0001f600":"Emoji: Grinning Face","\ufb33":"Hebrew Letter Dalet With Dagesh"}'
+        )
+        self.assertEqual(build_bundle.canonical_json(value), expected.encode("utf-8"))
+
+    def test_keeps_non_ascii_text_as_utf_8_and_escapes_only_control_characters(self):
+        value = {"note": "Grüße, 日本, \U0001f600, tab\there, \u001f, \u007f"}
+        expected = '{"note":"Grüße, 日本, \U0001f600, tab\\there, \\u001f, \u007f"}'
+        self.assertEqual(build_bundle.canonical_json(value), expected.encode("utf-8"))
+
+    def test_the_contracts_worked_example(self):
+        example = json.loads((REPO / "contracts" / "bundle" / "examples" / "bundle.json").read_text(encoding="utf-8"))
+        self.assertEqual(build_bundle.integrity_of(example), example["integrity"]["sha256"])
+        self.assertEqual(
+            [f["sha256"] for f in example["files"]],
+            [hashlib.sha256(b"# Bundle\n").hexdigest(), hashlib.sha256(b"{}\n").hexdigest()],
+        )
 
 
 class ThisRepositorysBundle(unittest.TestCase):
@@ -157,7 +295,8 @@ class ThisRepositorysBundle(unittest.TestCase):
     def setUpClass(cls):
         cls._tmp = tempfile.TemporaryDirectory()
         cls.out = Path(cls._tmp.name) / "bundle"
-        cls.manifest = build_bundle.build(REPO, cls.out, "quorfee", "0.0.0-test")
+        cls.terms = build_bundle.sample_terms(REPO) + NAMED_SAMPLE_TERMS
+        cls.manifest = build_bundle.build(REPO, cls.out, "quorfee", "0.0.0-test", terms=cls.terms)
 
     @classmethod
     def tearDownClass(cls):
@@ -174,7 +313,8 @@ class ThisRepositorysBundle(unittest.TestCase):
                 self.fail("jsonschema is not installed, and CI needs this test to run")
             self.skipTest("jsonschema is not installed")
         schema = json.loads((REPO / "contracts" / "bundle" / "bundle.schema.json").read_text(encoding="utf-8"))
-        jsonschema.Draft202012Validator(schema).validate(self.manifest)
+        written = json.loads((self.out / "bundle.json").read_text(encoding="utf-8"))
+        jsonschema.Draft202012Validator(schema).validate(written)
 
     def test_contains_no_adapter(self):
         for f in self.manifest["files"]:
@@ -182,13 +322,13 @@ class ThisRepositorysBundle(unittest.TestCase):
             self.assertNotIn("adapters", f["path"].split("/"))
 
     def test_holds_no_sample_domain_term(self):
-        terms = build_bundle.sample_terms(REPO)
+        self.assertTrue(self.terms, "the scan has no terms to look for")
         for f in self.manifest["files"]:
             text = (self.out / f["path"]).read_text(encoding="utf-8", errors="replace")
-            for term in terms:
-                self.assertIsNone(
-                    re.search(r"(?<![\w-])" + re.escape(term) + r"(?![\w-])", text, re.IGNORECASE), (f["path"], term)
-                )
+            for term in self.terms:
+                pattern = build_bundle.term_pattern(term)
+                self.assertIsNone(pattern.search(f["path"]), (f["path"], term))
+                self.assertIsNone(pattern.search(text), (f["path"], term))
 
     def test_carries_the_bundle_contract(self):
         self.assertEqual(self.manifest["formats"].get("bundle"), 1)
