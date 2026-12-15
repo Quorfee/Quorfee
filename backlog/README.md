@@ -9,6 +9,7 @@ How Quorfee's own work is planned and tracked ([Change 0004](../changes/0004-lig
 | **Iteration** | The issue's milestone | GitHub |
 | **Requirement** | A `###` section of the Feature's spec file | The repository, changed by pull request |
 | **Test** | A bullet under the Requirement it verifies | The repository; results go in the pull request |
+| **Idea** | A file in [`ideas/`](ideas/README.md), outside the plan | None: no iteration, role or commitment |
 
 Each fact has one home, so nothing is synced. Only Features and Tasks are issues.
 
