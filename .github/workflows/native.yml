@@ -152,7 +152,9 @@ jobs:
           QUORFEE_REQUIRE_CLI: "1"
           QUORFEE_REQUIRE_JSONSCHEMA: "1"
         run: |
-          mapfile -t tests < <(find conformance -name 'test_*.py' | sort)
+          # macOS ships bash 3.2, which has no mapfile.
+          tests=()
+          while IFS= read -r test; do tests+=("$test"); done < <(find conformance -name 'test_*.py' | sort)
           python -m unittest "${tests[@]}"
       - name: Make a suite repository with the bundle shipped beside the binary
         env:
