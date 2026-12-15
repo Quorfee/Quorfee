@@ -16,13 +16,15 @@ internal sealed class CommandLine
         ["init"] = ["name", "id", "bundle", "app"],
         ["status"] = [],
         ["upgrade"] = ["bundle", "roll-back", "reinstall"],
+        ["serve"] = ["http", "port", "bundle"],
+        ["token"] = ["name", "list", "revoke"],
         ["chat"] = [],
     };
 
     /// <summary>Flags every command takes.</summary>
     public static readonly IReadOnlyList<string> Global = ["help", "version", "json", "non-interactive", "repository"];
 
-    private static readonly HashSet<string> TakesValue = new(StringComparer.Ordinal) { "repository", "name", "id", "bundle" };
+    private static readonly HashSet<string> TakesValue = new(StringComparer.Ordinal) { "repository", "name", "id", "bundle", "port", "revoke" };
 
     private static readonly HashSet<string> Known = new(Global.Concat(Commands.Values.SelectMany(f => f)), StringComparer.Ordinal);
 
@@ -123,7 +125,7 @@ internal sealed class CommandLine
     {
         if (!Commands.TryGetValue(Command!, out var own))
         {
-            Fail($"`{Command}` isn't a command quorfee knows. The commands are init, status, upgrade and chat.");
+            Fail($"`{Command}` isn't a command quorfee knows. The commands are init, status, upgrade, serve, token and chat.");
             return;
         }
 
@@ -140,6 +142,24 @@ internal sealed class CommandLine
         if (Has("roll-back") && Has("bundle"))
         {
             Fail("`--roll-back` restores the installation kept by the last upgrade, so it takes no `--bundle`.");
+        }
+
+        if (Command == "serve" && Has("port") && !Has("http"))
+        {
+            Fail("`--port` is for the HTTP endpoint, so it needs `--http`.");
+        }
+
+        if (Command == "token")
+        {
+            if (new[] { "name", "list", "revoke" }.Count(Has) != 1)
+            {
+                Fail("`token` needs exactly one of `--name <name>`, `--list` or `--revoke <name>`.");
+            }
+
+            if (Has("repository"))
+            {
+                Fail("`token` works in Quorfee's folder for this account, not in a repository, so it takes no `--repository`.");
+            }
         }
     }
 

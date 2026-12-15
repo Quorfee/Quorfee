@@ -12,7 +12,7 @@
     },
     "command": {
       "description": "The command that ran. `quorfee` alone, or a command line that names no command, is `none`.",
-      "enum": ["init", "status", "upgrade", "chat", "none"]
+      "enum": ["init", "status", "upgrade", "serve", "token", "chat", "none"]
     },
     "outcome": {
       "description": "What happened, matching the exit code (README.md, Exit codes).",
@@ -44,6 +44,20 @@
       "description": "Whether the suite's profile is set up: `missing` when there is no profile.md, `not-set-up` when it is the placeholder `quorfee init` writes, `set-up` otherwise.",
       "enum": ["missing", "not-set-up", "set-up"]
     },
+    "caller": {
+      "description": "From `token --name` or `token --revoke`: the caller made or withdrawn.",
+      "$ref": "#/$defs/caller"
+    },
+    "token": {
+      "description": "From `token --name`: the new caller's token. Shown this once; only its hash is kept.",
+      "type": "string",
+      "pattern": "^qft_[A-Za-z0-9_-]{43}$"
+    },
+    "callers": {
+      "description": "From `token --list`: every caller, in the order they were made.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/caller" }
+    },
     "problems": {
       "description": "What stopped the command, or what `status` found wrong. Empty when there is nothing wrong.",
       "type": "array",
@@ -61,6 +75,18 @@
       "description": "Things the person should know that aren't problems, in plain words.",
       "type": "array",
       "items": { "type": "string" }
+    }
+  },
+  "$defs": {
+    "caller": {
+      "description": "Someone who may call the tool server, by the name their token was made for.",
+      "type": "object",
+      "required": ["name", "owner", "created"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "owner": { "description": "Whether this caller is the owner: made when there was no owner on this machine.", "type": "boolean" },
+        "created": { "description": "When the token was made, in UTC.", "type": "string", "format": "date-time" }
+      }
     }
   }
 }

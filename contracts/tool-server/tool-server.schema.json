@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:quorfee:contract:tool-server/1",
+  "title": "Quorfee tool server result",
+  "description": "What a call to one of Quorfee's tools returns, as one JSON object. Format tool-server/1. Each tool's input, the arguments a caller gives it as one JSON object, is under $defs/inputs, keyed by the tool's name; every tool works on the one suite repository the server was started for. The tools, how callers reach them and how they are authorised are in this contract's README.md.",
+  "$ref": "#/$defs/result",
+  "$defs": {
+    "result": {
+      "description": "The result of one tool call.",
+      "type": "object",
+      "required": ["format", "tool", "outcome", "problems", "notices"],
+      "properties": {
+        "format": {
+          "description": "The result's own format and major version.",
+          "const": "tool-server/1"
+        },
+        "tool": {
+          "description": "The tool that was called. A request that names no tool Quorfee has is `none`.",
+          "enum": ["status", "project.create", "profile.get", "profile.set", "requirements.draft", "change.request", "none"]
+        },
+        "outcome": {
+          "description": "What happened (README.md, Outcomes).",
+          "enum": ["done", "problems", "refused", "usage", "failed", "not-available", "unauthenticated", "forbidden", "error"]
+        },
+        "suite": {
+          "description": "The suite, as its suite.md describes it, when it could be read.",
+          "type": "object",
+          "required": ["id", "name", "version"],
+          "properties": {
+            "id": { "type": "string" },
+            "name": { "type": "string" },
+            "version": { "type": "string" }
+          }
+        },
+        "bundle": {
+          "description": "The installed bundle, when one is installed and its manifest could be read.",
+          "type": "object",
+          "required": ["id", "version", "integrity", "valid", "canRollBack"],
+          "properties": {
+            "id": { "type": "string" },
+            "version": { "type": "string" },
+            "integrity": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+            "valid": { "description": "Whether the installation is valid, as the bundle contract defines it.", "type": "boolean" },
+            "canRollBack": { "description": "Whether an earlier installation is kept that an upgrade's roll back would restore.", "type": "boolean" }
+          }
+        },
+        "profile": {
+          "description": "Whether the suite's profile is set up: `missing` when there is no profile.md, `not-set-up` when it is the placeholder `quorfee init` writes, `set-up` otherwise.",
+          "enum": ["missing", "not-set-up", "set-up"]
+        },
+        "profileText": {
+          "description": "From `profile.get`: the text of the suite's profile.md, when there is one.",
+          "type": "string"
+        },
+        "problems": {
+          "description": "What stopped the call, or what `status` found wrong. Empty when there is nothing wrong.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "description": "A stable, machine-readable code, such as not-authorised.", "type": "string", "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$" },
+              "path": { "description": "The file it concerns, when there is one.", "type": "string" },
+              "message": { "description": "What is wrong, in plain words.", "type": "string" }
+            }
+          }
+        },
+        "notices": {
+          "description": "Things the caller should know that aren't problems, in plain words.",
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "inputs": {
+      "status": {
+        "title": "Status",
+        "description": "Say what is in the suite repository and whether it is valid: the suite, the installed bundle, whether a roll back is possible, and whether the profile is set up. Changes nothing.",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "project.create": {
+        "title": "Create a project",
+        "description": "Make the server's folder a suite repository: install the bundle that ships with Quorfee, write suite.md, make the suite's folders and start the profile interview. Making an app repository from a suite comes with suite-to-app inheritance.",
+        "type": "object",
+        "properties": {
+          "name": { "description": "The suite's name. Default: the folder's name.", "type": "string", "minLength": 1, "maxLength": 200 },
+          "id": { "description": "The suite's id. Default: made from the name.", "type": "string", "minLength": 1, "maxLength": 64 },
+          "app": { "description": "Make an app repository from an existing suite instead. Not available in this version.", "type": "boolean" }
+        },
+        "additionalProperties": false
+      },
+      "profile.get": {
+        "title": "Get the profile",
+        "description": "Say whether the suite's profile is set up, and give its text. The profile's own format comes with the profile Feature.",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "profile.set": {
+        "title": "Set the profile",
+        "description": "Change the suite's profile. Not available in this version: it comes with the profile's format and the setup interview, which define its input.",
+        "type": "object"
+      },
+      "requirements.draft": {
+        "title": "Draft requirements",
+        "description": "Draft requirements for an app, from a conversation, a document or an example. Not available in this version: it comes with requirements drafting, which defines its input.",
+        "type": "object"
+      },
+      "change.request": {
+        "title": "Request a change",
+        "description": "Ask for a change to the suite or an app, recorded as a Change. Not available in this version: it comes with the change record, which defines its input.",
+        "type": "object"
+      }
+    }
+  }
+}

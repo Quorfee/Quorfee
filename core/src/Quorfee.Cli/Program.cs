@@ -6,6 +6,18 @@ using System.Text;
 using Quorfee.Cli;
 
 Console.OutputEncoding = new UTF8Encoding(false);
+
+// Ctrl+C stops `serve --http` cleanly. Elsewhere it ends the tool as it always would.
+using var stop = new CancellationTokenSource();
+Console.CancelKeyPress += (_, e) =>
+{
+    if (!stop.IsCancellationRequested)
+    {
+        e.Cancel = true;
+        stop.Cancel();
+    }
+};
+
 return CliApp.Run(args, new CliEnvironment(
     Console.Out,
     Console.Error,
@@ -13,4 +25,7 @@ return CliApp.Run(args, new CliEnvironment(
     InputIsTerminal: !Console.IsInputRedirected,
     CurrentDirectory: Environment.CurrentDirectory,
     DefaultBundle: Path.Combine(AppContext.BaseDirectory, CliApp.BundleFolder),
-    LogDirectory: Path.Combine(Path.GetTempPath(), "quorfee")));
+    LogDirectory: Path.Combine(Path.GetTempPath(), "quorfee"))
+{
+    Stop = stop.Token,
+});

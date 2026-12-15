@@ -1,7 +1,7 @@
 # The command line contract (`cli/1`)
 
 - **Status:** Proposed, with the pull request that adds it. Changed only through a Change, like every contract.
-- **Feature / Task:** M1-02 / M1-02.T1 (Quorfee/Quorfee#98)
+- **Feature / Task:** M1-02 / M1-02.T1 (Quorfee/Quorfee#98); `serve` and `token` added by M1-04 / M1-04.T1 (Quorfee/Quorfee#101)
 - **Implements:** [M1-02.R1](../../backlog/features/M1-02.md#m1-02r1-a-project-can-be-initialised-inspected-and-upgraded-from-the-command-line-on-every-major-desktop-os), [M1-02.R2](../../backlog/features/M1-02.md#m1-02r2-every-command-can-be-automated)
 - **Drafted by:** an AI agent session, acting for the application developer role (`build-app`)
 - **Schema:** [`cli.schema.json`](cli.schema.json) (JSON Schema, draft 2020-12), for what `--json` writes. **Worked example:** [`examples/status.json`](examples/status.json)
@@ -21,7 +21,9 @@ quorfee --version
 | `init` | Makes a folder a suite repository: installs the bundle under `.quorfee/`, writes `suite.md`, makes the suite's empty folders, and starts the profile interview |
 | `status` | Says what is in a suite repository: the suite, the installed bundle and whether it is valid, whether a roll back is possible, and whether the profile is set up |
 | `upgrade` | Moves the installed bundle to a newer release, or rolls back the last upgrade, or repairs a damaged installation |
-| `chat` | The chat way in. Not available in this version: it comes with the tool server (M1-04) |
+| `serve` | Runs the tool server for chat clients, bots and scripts ([tool server contract](../tool-server/README.md)) |
+| `token` | Makes, lists and withdraws the caller tokens the tool server checks |
+| `chat` | A chat in the terminal. Not available in this version: chat clients reach Quorfee through `serve` |
 
 ### Flags every command takes
 
@@ -73,9 +75,33 @@ The outcome is `done` (exit 0) when there is a readable `suite.md` and a valid i
 
 An upgrade is meant to go through the suite's gate as a Change ([SUITE_REPOSITORY.md](../../SUITE_REPOSITORY.md)). Until the workflow and gate engine lands (M3-03), `upgrade` applies the release directly and says so in its notices.
 
+### `serve`
+
+| Flag | Meaning |
+|---|---|
+| `--http` | Serve the JSON endpoint over HTTP on this machine, instead of the Model Context Protocol over standard input and output |
+| `--port <number>` | With `--http`, the port to listen on, from 1024 to 65535. Default: 47100 |
+| `--bundle <folder>` | The bundle release the `project.create` tool installs. Default: the `bundle` folder beside the executable, as for `init` |
+
+Runs the tool server for the repository, as the [tool server contract](../tool-server/README.md) says, until its standard input closes (the default) or it is stopped (`--http`). Over standard input and output, the caller's token is the `QUORFEE_TOKEN` environment variable. The repository needn't be a suite yet: the `project.create` tool makes it one.
+
+It refuses, with nothing served, when `--port` is given without `--http` or isn't a number in range, or when the port can't be listened on. Otherwise, when it stops, it exits 0. `--json` applies only to a refusal, since a running server writes its messages, not a result.
+
+### `token`
+
+Exactly one of:
+
+| Flag | Meaning |
+|---|---|
+| `--name <text>` | Makes a token for a new caller with that name, and shows it once. A caller made when there is no owner becomes the owner: the first one, or the first after the owner's token is withdrawn. Withdrawing it never makes an existing caller the owner |
+| `--list` | Lists the callers, with the owner marked. Never shows a token |
+| `--revoke <text>` | Withdraws the token of the caller with that name |
+
+A name is 1 to 100 characters, with no line breaks. `token` refuses a name another caller already has, and a `--revoke` of a name no caller has. It works in Quorfee's folder for this account, never in the repository ([tool server contract](../tool-server/README.md), **Where Quorfee keeps its files**), so it takes no `--repository`.
+
 ### `chat`
 
-Not available in this version. It says so, and that it comes with the tool server (M1-04). Exit 4.
+Not available in this version. It says so, and that chat clients reach Quorfee through `quorfee serve`. Exit 4.
 
 ## Output
 
@@ -105,3 +131,5 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 4. **`--non-interactive` is taken by every command**, so a script can always pass it, even to a command that asks nothing today.
 5. **Exit code 4 for what this version doesn't have yet**, so a script can tell "not yet" from "refused".
 6. **Field names in the JSON are camel case** (`canRollBack`), where a name needs more than one word.
+7. **`chat` stays a stub; the chat way in is `serve`** (the owner's choice for M1-04, 15 December 2026). Nothing in Quorfee can understand free text yet (M3-04), so the chat endpoint takes tool calls, over HTTP, rather than being a conversation in the terminal.
+8. **`token` shows a token once, in its output**, and in `--json` as `token`. It is never shown again, and only its hash is kept.

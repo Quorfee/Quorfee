@@ -14,8 +14,8 @@ The rule is [ADR 0008](../decisions/0008-quorfee-repository-layout.md)'s, and `s
 | `global.json` | The pinned .NET SDK (ADR 0001), and the test platform the tests run on |
 | `Directory.Build.props`, `Directory.Packages.props` | Settings every project shares, and the exact version of every package |
 | `Quorfee.slnx` | The solution CI builds |
-| `src/Quorfee.Core/` | The engine. So far: the bundle (M1-01), in `Bundles/`, suite repositories (M1-02), in `Suites/`, and the role registry (M3-01), in `Roles/` |
-| `src/Quorfee.Cli/` | The `quorfee` command line tool (M1-02), built as the executable `quorfee` |
+| `src/Quorfee.Core/` | The engine. So far: the bundle (M1-01), in `Bundles/`, suite repositories (M1-02), in `Suites/`, the role registry (M3-01), in `Roles/`, and the tool server (M1-04), in `Tools/` |
+| `src/Quorfee.Cli/` | The `quorfee` command line tool (M1-02), built as the executable `quorfee`, with `serve` and `token` (M1-04) |
 | `tests/Quorfee.Core.Tests/` | The unit tests of both |
 
 ### The bundle (M1-01)
@@ -28,7 +28,7 @@ The core installs bundles but doesn't build them: building reads `roles/`, `skil
 
 `SuiteRepository` makes a folder a suite repository (`Init`) and reports on one (`Status`), as the [command line contract](../contracts/cli/README.md) says. `SuiteDescription` reads and writes `suite.md` ([suite contract](../contracts/suite/README.md)). `IProfileInterview` is the hook `init` starts the profile interview through; until M2-01, `PlaceholderProfileInterview` writes a placeholder `profile.md`.
 
-`Quorfee.Cli` reads the command line, runs `init`, `status`, `upgrade` and `chat`, and writes text or `--json`, with the contract's exit codes. It finds the bundle release in a `bundle` folder beside the executable, unless `--bundle` names one. The conformance tests in [`conformance/`](../conformance/README.md) drive the built tool through its contract alone.
+`Quorfee.Cli` reads the command line, runs `init`, `status`, `upgrade`, `serve`, `token` and `chat`, and writes text or `--json`, with the contract's exit codes. It finds the bundle release in a `bundle` folder beside the executable, unless `--bundle` names one. The conformance tests in [`conformance/`](../conformance/README.md) drive the built tool through its contract alone.
 
 ### The role registry (M3-01)
 
@@ -40,6 +40,12 @@ The registry knows roles only as data: the core names no role or responsibility.
 dotnet run --project src/Quorfee.Cli -- --help
 dotnet publish src/Quorfee.Cli -c Release -r linux-x64 -p:RestoreLockedMode=true   # a native binary
 ```
+
+### The tool server (M1-04)
+
+`ToolServer` runs the tools the [tool server contract](../contracts/tool-server/README.md) lists, for the two ways in: `McpServer`, the Model Context Protocol as JSON-RPC lines on standard input and output, and `HttpToolServer`, a JSON endpoint on `localhost` that answers this machine's loopback address only. Both pass every request through `Admit`, which authenticates the caller's token against `CallerStore` (`callers.json`), asks the single authorisation hook, `ToolAuthorisation.Decide`, and writes the decision to `AccessLog` (`access.log`). Until roles exist only the owner is allowed; M3-01.T5 extends the hook to responsibility checks. `ToolContract` reads the tools, their input schemas and the result schema from the contract built into the core, and `InputCheck` checks a call's input against them. `status`, `project.create` and `profile.get` run on `SuiteRepository`; the others say they aren't available yet.
+
+`quorfee serve` starts either way in, and `quorfee token` makes, lists and withdraws callers. The conformance tests in [`conformance/tools/`](../conformance/README.md) drive both ways in through the built program.
 
 ### Native binaries (M1-02.T2)
 
@@ -105,3 +111,8 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 20. **An incompatible pair is reported once per role**, under the role's file, naming both responsibilities in id order.
 21. **The roles are checked as they will be: defaults and the suite's own together.** A suite file replaces the default with the same id; `Replaced` lists those files so `quorfee upgrade` can report them (ADR 0009).
 22. **A retired role is not checked further.** Its responsibilities aren't counted as held, its pairs aren't checked, and an unknown responsibility in it isn't reported: it is kept only so its id stays taken ([Change 0007](../changes/0007-retired-roles-and-responsibilities.md)). Pairs naming a retired responsibility are still checked on both sides, so retiring one doesn't loosen the others.
+23. **The tool server uses no packages either.** MCP's JSON-RPC lines are read and written with .NET's own JSON reader and writer, and HTTP is served by the listener .NET itself has, so nothing stops the tool compiling ahead of time (decision 12).
+24. **The tools, their input schemas and the result schema are read from the contract built into the core** (decision 11), so `tools/list` publishes exactly the contract's schemas. `InputCheck` checks only what those input schemas use: an object, its properties' types, unknown properties when the schema closes them, and string lengths in characters. A schema that uses more must extend it.
+25. **A caller token is kept only as its SHA-256 hash**, and a token is checked against every caller's hash with a fixed-time comparison, so neither the file nor the time taken gives a token away. `callers.json` is written to a new file and then moved into place, so a failed write leaves it as it was, and both it and `access.log` are made readable by their owner only where the system has file permissions.
+26. **The HTTP endpoint handles one request at a time.** It serves one person's bots and scripts on one machine, and a tool changes the repository, so one at a time keeps two calls from changing it at once. A failure while handling one request answers it with `500` and writes a failure log; the server carries on.
+27. **The HTTP endpoint checks the request's own address as well as its `Host`.** Some systems' listeners match a request to `localhost` by its `Host` header alone, so a request from another machine could otherwise reach it.
