@@ -18,6 +18,9 @@ SPDX-License-Identifier: MPL-2.0
     <!-- Every package is pinned, with a lock file that CI restores from (ADR 0001, rule 6). -->
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- A native build for one target has its own lock file, so other restores don't fetch every target's
+         compiler (README.md, decision 17). -->
+    <NuGetLockFilePath Condition="'$(RuntimeIdentifier)' != ''">packages.$(RuntimeIdentifier).lock.json</NuGetLockFilePath>
     <!-- Packages come from nuget.org only (nuget.config). Some builds of the SDK, such as Ubuntu's, also add a
          folder of their own copies of packages, which are not byte for byte nuget.org's and so break the lock file. -->
     <DisableImplicitLibraryPacksFolder>true</DisableImplicitLibraryPacksFolder>
