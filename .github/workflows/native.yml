@@ -1,0 +1,176 @@
+# SPDX-FileCopyrightText: 2026 David Billingham (Quorfee)
+#
+# SPDX-License-Identifier: MPL-2.0
+
+# The native `quorfee` binaries (M1-02.T2, ADR 0001 decision 2): one per OS and
+# architecture, each built on a runner of its own kind, since native
+# ahead-of-time builds can't be fully cross-compiled. Each runner then removes
+# every copy of .NET it has, and runs M1-02.V1 against the binary it built: the
+# conformance tests, and a first run with the bundle shipped beside it.
+#
+# See .github/workflows/README.md for why it runs only when the tool could have
+# changed, and how to update a pin.
+
+name: Native builds
+
+on:
+  pull_request:
+    paths:
+      - core/**
+      - conformance/**
+      - contracts/**
+      - scripts/bundle/**
+      - .github/workflows/native.yml
+  push:
+    branches: [main]
+    paths:
+      - core/**
+      - conformance/**
+      - contracts/**
+      - scripts/bundle/**
+      - .github/workflows/native.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PYTHON_VERSION: "3.13"
+  JSONSCHEMA_VERSION: "4.26.0"
+  # The oldest glibc the Linux binaries may need: Ubuntu 22.04, Debian 12 and RHEL 9 have it.
+  GLIBC_FLOOR: "2.34"
+  # Nothing Quorfee runs reports usage anywhere, its build and test tools included (docs/PRIVACY.md).
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  native:
+    name: ${{ matrix.rid }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: linux-x64, runner: ubuntu-24.04, exe: quorfee }
+          - { rid: linux-arm64, runner: ubuntu-24.04-arm, exe: quorfee }
+          - { rid: osx-arm64, runner: macos-15, exe: quorfee }
+          - { rid: osx-x64, runner: macos-15-intel, exe: quorfee }
+          - { rid: win-x64, runner: windows-2025, exe: quorfee.exe }
+          - { rid: win-arm64, runner: windows-11-arm, exe: quorfee.exe }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Name the folders, in a form both the shell and Python read on every OS
+        run: |
+          native() { if command -v cygpath >/dev/null; then cygpath -m "$1"; else printf '%s\n' "$1"; fi; }
+          echo "PACKAGE=$(native "$PWD/dist/quorfee-${{ matrix.rid }}")" >> "$GITHUB_ENV"
+          echo "WORK=$(native "$RUNNER_TEMP")" >> "$GITHUB_ENV"
+      - name: Install the native toolchain ahead-of-time builds need on Linux
+        if: runner.os == 'Linux'
+        run: |
+          if ! command -v clang >/dev/null || ! dpkg -s zlib1g-dev >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq clang zlib1g-dev
+          fi
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: core/global.json
+      - name: Build the native binary, from its own lock file, with warnings as errors
+        working-directory: core
+        run: >
+          dotnet publish src/Quorfee.Cli --configuration Release --runtime "${{ matrix.rid }}"
+          -p:RestoreLockedMode=true -warnaserror --disable-build-servers --output "$WORK/publish"
+      - name: Check the build used committed lock files and changed none
+        # Locked mode refuses a lock file that doesn't match, but writes one quietly when it is missing.
+        run: |
+          changed=$(git status --porcelain -- 'core/**/packages*.lock.json')
+          if [ -n "$changed" ]; then
+            echo "$changed"
+            echo "::error title=Lock file missing or changed::Restore for ${{ matrix.rid }} wrote a lock file. Commit it from a restore with -p:RuntimeIdentifier=${{ matrix.rid }} (core/README.md)."
+            exit 1
+          fi
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Package the binary with the bundle beside it
+        run: |
+          mkdir -p "$PACKAGE"
+          cp "$WORK/publish/${{ matrix.exe }}" "$PACKAGE/"
+          python scripts/bundle/build_bundle.py --version 0.0.0-dev --out "$PACKAGE/bundle"
+      - name: Check the Linux binary needs no newer glibc than the floor
+        if: runner.os == 'Linux'
+        run: |
+          needed=$(objdump -T "$PACKAGE/quorfee" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -n 1)
+          echo "The binary needs glibc ${needed}; the floor is ${GLIBC_FLOOR}."
+          if [ "$(printf '%s\n' "$needed" "$GLIBC_FLOOR" | sort -V | tail -n 1)" != "$GLIBC_FLOOR" ]; then
+            echo "::error title=glibc too new::The binary needs glibc ${needed}, newer than the floor of ${GLIBC_FLOOR}."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quorfee-${{ matrix.rid }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Remove every copy of .NET from the runner
+        run: |
+          # Windows runners already run as an administrator, and Windows 11's own sudo is switched off.
+          as_admin() { if [ "$RUNNER_OS" = "Windows" ]; then "$@"; else sudo "$@"; fi; }
+          # A build server still running would hold files open, which Windows can't then delete.
+          dotnet build-server shutdown || true
+          folders=(/usr/share/dotnet /usr/lib/dotnet /usr/local/share/dotnet /opt/dotnet "$HOME/.dotnet"
+                   "/c/Program Files/dotnet" "/c/Program Files (x86)/dotnet")
+          [ -n "${DOTNET_ROOT:-}" ] && folders+=("$DOTNET_ROOT")
+          for f in /etc/dotnet/install_location*; do [ -f "$f" ] && folders+=("$(cat "$f")"); done
+          for folder in "${folders[@]}"; do
+            if [ -e "$folder" ]; then echo "Removing $folder"; as_admin rm -rf "$folder"; fi
+          done
+          as_admin rm -rf /etc/dotnet
+      - name: Check .NET is gone
+        env:
+          DOTNET_ROOT: ""
+        run: |
+          if command -v dotnet; then
+            echo "::error title=.NET still installed::dotnet is still on the PATH, so the tests below would prove nothing."
+            exit 1
+          fi
+          chmod +x "$PACKAGE/${{ matrix.exe }}"
+          "$PACKAGE/${{ matrix.exe }}" --version
+      - name: Install jsonschema, for the conformance tests' schema checks
+        run: python -m pip install --disable-pip-version-check "jsonschema==${JSONSCHEMA_VERSION}"
+      - name: Run the conformance tests against the native binary (M1-02.V1)
+        env:
+          DOTNET_ROOT: ""
+          QUORFEE_CLI: ${{ env.PACKAGE }}/${{ matrix.exe }}
+          QUORFEE_REQUIRE_CLI: "1"
+          QUORFEE_REQUIRE_JSONSCHEMA: "1"
+        run: |
+          # macOS ships bash 3.2, which has no mapfile.
+          tests=()
+          while IFS= read -r test; do tests+=("$test"); done < <(find conformance -name 'test_*.py' | sort)
+          python -m unittest "${tests[@]}"
+      - name: Make a suite repository with the bundle shipped beside the binary
+        env:
+          DOTNET_ROOT: ""
+        run: |
+          quorfee="$PACKAGE/${{ matrix.exe }}"
+          "$quorfee" --non-interactive init --repository "$WORK/suite" --name "First suite"
+          "$quorfee" status --repository "$WORK/suite"
+          "$quorfee" --json status --repository "$WORK/suite" > "$WORK/status.json"
+          python - "$WORK/status.json" <<'EOF'
+          import json, sys
+          status = json.load(open(sys.argv[1], encoding="utf-8"))
+          assert status["outcome"] == "done" and status["bundle"]["valid"], status
+          assert status["bundle"]["version"] == "0.0.0-dev", status
+          print("A valid suite repository, with the bundle that shipped beside the binary.")
+          EOF

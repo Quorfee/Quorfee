@@ -1,6 +1,6 @@
 # Quorfee's CI
 
-`ci.yml` builds, tests and scans every pull request and every push to `main` (M0-03.R2). Feature M0-03, Task M0-03.T2. Owned by the Release Engineer role (`maintain-pipeline`).
+`ci.yml` builds, tests and scans every pull request and every push to `main` (M0-03.R2). Feature M0-03, Task M0-03.T2. `native.yml` builds and tests the native `quorfee` binaries (M1-02.T2, [below](#native-builds)). Both are owned by the Release Engineer role (`maintain-pipeline`).
 
 | Job | What it does | Tool |
 |---|---|---|
@@ -8,7 +8,7 @@
 | **Licences** | Fails when any file has no licence or copyright line, or names a licence whose text isn't in `LICENSES/` ([ADR 0012](../../decisions/0012-licensing-and-embedding.md); the map is [`REUSE.toml`](../../REUSE.toml)) | `reuse lint` ([REUSE](https://reuse.software)) |
 | **Lint and format** | Lints the repository's Python for bugs, and checks its formatting | ruff (MIT), configured in [`ruff.toml`](../../ruff.toml) |
 | **Test** | Runs every `test_*.py` under `scripts/`. The tests that validate against the contracts' schemas must run, not be skipped | Python's `unittest`, and `jsonschema` for those tests |
-| **Build and test the core** | Restores from lock files, builds with warnings as errors, tests, and checks formatting. Then runs the conformance tests in `conformance/` against the `quorfee` tool it built, driving it only through its contract. It fails if `core/global.json` doesn't pin the SDK. If `core/` ever has no solution, it says so and passes | The .NET SDK pinned in `core/global.json` ([ADR 0001](../../decisions/0001-core-and-cli-language.md)) |
+| **Build and test the core** | Restores from lock files, builds with warnings as errors, tests, and checks formatting. Then runs the conformance tests in `conformance/` against the `quorfee` tool it built, driving it only through its contract. `native.yml` runs them again against each native binary. It fails if `core/global.json` doesn't pin the SDK. If `core/` ever has no solution, it says so and passes | The .NET SDK pinned in `core/global.json` ([ADR 0001](../../decisions/0001-core-and-cli-language.md)) |
 | **Secret scan** | Scans the whole history, not just the change | gitleaks (MIT) |
 | **Dependency scan** | Checks every lock file outside `spikes/` against the open OSV vulnerability database | OSV-Scanner (Apache 2.0) |
 | **Static security analysis** | Runs the security rules for every language, pinned to one commit of the rules, so an adapter in any language is covered | Semgrep Community Edition (LGPL 2.1), with the Semgrep rules (Semgrep Rules License v1.0) |
@@ -25,7 +25,38 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 5. **The finished backlog scripts keep their formatting.** `scripts/backlog/` was one-off tooling, already run ([Change 0004](../../changes/0004-lightweight-backlog.md)). It is linted, with three style rules switched off for it, but not reformatted ([`ruff.toml`](../../ruff.toml)).
 6. **Lint finds bugs, not style.** ruff runs pycodestyle's error rules, pyflakes and bugbear (`E4`, `E7`, `E9`, `F`, `B`), with 120-character lines.
 7. **No telemetry from the tools.** The .NET SDK and its test platform would otherwise report usage to their maker. CI switches both off, in keeping with [docs/PRIVACY.md](../../docs/PRIVACY.md) (M1-01.T2).
-8. **Not yet covered:** adapters' own builds and tests, added by the Feature that writes their first code (M4-03). The conformance runner was added by M1-02.T1, in the core's job, since it needs the tool that job builds; M1-02.T2 runs it on each operating system against the native binaries.
+8. **Not yet covered:** adapters' own builds and tests, added by the Feature that writes their first code (M4-03). The conformance runner was added by M1-02.T1, in the core's job, since it needs the tool that job builds; `native.yml` runs it on each operating system against the native binaries (M1-02.T2).
+
+## Native builds
+
+`native.yml` builds the `quorfee` tool as a native binary for each of the six targets ADR 0001 names, and runs M1-02.V1 against each one on a machine without .NET. Feature M1-02, Task M1-02.T2.
+
+| Target | Runner |
+|---|---|
+| `linux-x64` | `ubuntu-24.04` |
+| `linux-arm64` | `ubuntu-24.04-arm` |
+| `osx-arm64` | `macos-15` |
+| `osx-x64` | `macos-15-intel` |
+| `win-x64` | `windows-2025` |
+| `win-arm64` | `windows-11-arm` |
+
+Each target's job:
+
+1. builds the binary from the target's own lock files, with warnings as errors, and fails if the build wrote or changed a lock file;
+2. packages it with a bundle built from this repository in a `bundle` folder beside it, as the tool expects, and keeps the package as a build artifact, `quorfee-<target>`, for 14 days;
+3. on Linux, fails if the binary needs a glibc newer than 2.34;
+4. removes every copy of .NET from the runner, and checks that none is left;
+5. runs the conformance tests in `conformance/` against the binary;
+6. makes a suite repository with the bundle shipped beside the binary, and checks its status.
+
+### Decisions made beyond the requirements
+
+9. **Each target is built on a runner of its own OS and architecture.** A native build can't be made for another OS. Building for another architecture on the same OS needs extra toolchains, and its binary still has to run somewhere to be tested. A runner of the target's own kind does both.
+10. **.NET is removed, not just left off the PATH.** The runners come with .NET installed, and a binary that wrongly needed it could find it by its default install folders. Removing every copy makes "without .NET" true, not assumed.
+11. **It runs only when the tool could have changed**: a change to `core/`, `conformance/`, `contracts/`, `scripts/bundle/` or this workflow, on a pull request or on `main`. It can also be run by hand. On a private repository, macOS minutes count ten times and Windows minutes twice against the plan's free minutes, so running it on every change would use them up for nothing (decision 1). The owner chose this on 15 December 2026, from the informer in the pull request that added `native.yml` (Quorfee/Quorfee#233), over running it on every change or only on `main`.
+12. **The artifacts are builds, not releases.** They are for testing a change on a real machine. Signing, checksums, a software bill of materials and licence notices come with releases (M10-03), which wrap these same binaries.
+13. **The Linux binaries need glibc 2.34 or later**, which Ubuntu 22.04, Debian 12 and RHEL 9 have. CI fails if that rises, so a newer runner image can't quietly drop those systems. Linux systems without glibc, such as Alpine, aren't covered yet.
+14. **Every text file is checked out with LF line endings, on every OS** ([`.gitattributes`](../../.gitattributes)). A bundle's text files must use LF only, and Git on Windows checks files out with CRLF unless told otherwise, so the Windows jobs, and any Windows contributor, would build a bundle the builder refuses.
 
 ## Updating a pin
 
@@ -37,4 +68,4 @@ A new tool needs a reason, and a licence that allows Quorfee's ([ADR 0001](../..
 
 ## Settings only the owner can change
 
-CI reports results, but doesn't block merging on its own. To make every job required, protect `main` in the repository's settings and mark the jobs above as required checks. That is the owner's setting, not this file's.
+CI reports results, but doesn't block merging on its own. To make every job required, protect `main` in the repository's settings and mark the jobs above as required checks. That is the owner's setting, not this file's. `native.yml` runs only on some changes (decision 11), so a pull request that doesn't touch them never reports its jobs; GitHub would wait for them forever if they were required.
