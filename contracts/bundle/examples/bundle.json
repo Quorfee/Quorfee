@@ -1,0 +1,21 @@
+{
+  "format": "bundle/1",
+  "id": "quorfee",
+  "version": "0.1.0",
+  "formats": {
+    "bundle": 1
+  },
+  "files": [
+    {
+      "path": "contracts/bundle/README.md",
+      "sha256": "6711975b8c8f15fadf1a347208c59197f59eebac1fb2c267024c064e8a221961"
+    },
+    {
+      "path": "contracts/bundle/bundle.schema.json",
+      "sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+    }
+  ],
+  "integrity": {
+    "sha256": "3186c97cb3e00656fd3486a5886c60d4e4b12a153af45accbc0dfe2de9d280dc"
+  }
+}
