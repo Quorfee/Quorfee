@@ -1,0 +1,11 @@
+# Only Features and Tasks are issues (Change 0004). Requirements and Tests live in
+# the Features' spec files and change by pull request, and the Vision and idea
+# documents change only through a Change. See CONTRIBUTING.md.
+blank_issues_enabled: false
+contact_links:
+  - name: Add or change a Requirement or Test
+    url: https://github.com/Quorfee/Quorfee/blob/main/CONTRIBUTING.md#requirements-and-tests
+    about: Requirements and Tests are not issues. Open a pull request to the Feature's spec file in backlog/features/.
+  - name: Propose a change to the Vision, an idea document or Quorfee's own suite
+    url: https://github.com/Quorfee/Quorfee/blob/main/CONTRIBUTING.md#changes-informers-and-challenges
+    about: Raised as a Change record in changes/, by pull request, for the owner's approval.
