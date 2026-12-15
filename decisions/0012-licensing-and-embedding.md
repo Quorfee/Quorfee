@@ -1,6 +1,6 @@
 # ADR 0012: Licensing and the embedding model
 
-- **Status:** Proposed. Accepted when the owner approves the pull request that adds it. Must be accepted or changed before Iteration 5 starts, and before the repository is made public (M0-04.R3).
+- **Status:** Accepted by the owner on 15 December 2026, with the changes recorded in [Owner's decisions](#owners-decisions), when the owner approves the pull request that records them. The owner chose in conversation, from the questions at the end of this record.
 - **Feature / Task:** M0-04 / M0-04.T1 (Quorfee/Quorfee#92)
 - **Implements:** [M0-04.R1](../backlog/features/M0-04.md#m0-04r1-every-point-of-the-licensing-intent-is-shown-as-delivered), [M0-04.R2](../backlog/features/M0-04.md#m0-04r2-generated-app-code-belongs-entirely-to-the-app-owner), [M0-04.R3](../backlog/features/M0-04.md#m0-04r3-the-owner-can-decide-with-options-trade-offs-and-open-questions-in-plain-english)
 - **Drafted by:** an AI agent session, acting for the project manager role (`plan-work`)
@@ -12,13 +12,16 @@
 
 ## In plain English
 
-- **Quorfee's engine** (its core, CLI and reference adapters) is licensed so that anyone can use it, fork it and sell things built with it, but **changes to Quorfee's own files must stay open** when they are passed on. That is the Mozilla Public License 2.0 (MPL 2.0), as the owner proposed.
-- **Everything Quorfee puts into an owner's own repositories** (the schemas, default roles, skills, workflows and templates of the bundle) and any **Quorfee code that ships inside an app** is licensed permissively (Apache 2.0), so owners can change it for themselves and keep their apps closed if they want.
-- **Code generated for an app belongs to the app's owner.** Quorfee claims nothing in it. Anything Quorfee copies into that code is licensed so that it carries no conditions at all (MIT No Attribution, MIT-0).
+As the owner decided ([Owner's decisions](#owners-decisions)):
+
+- **Quorfee's engine and its bundle** (the core, CLI, reference adapters, and the schemas, default roles, skills and workflows installed into owners' repositories) are licensed so that anyone can use them, fork them and sell things built with them, but **changes to Quorfee's own files must stay open** when they are passed on. That is the Mozilla Public License 2.0 (MPL 2.0). It works file by file: an owner's own new files, their suite and their apps stay theirs, and can be closed.
+- **The bundle's templates**, from which owners make their own documents such as their profile and Change records, carry no conditions at all (MIT No Attribution, MIT-0), so those documents are wholly the owner's.
+- **Code generated for an app belongs to the app's owner.** Quorfee claims nothing in it. Anything Quorfee copies into that code is MIT-0 too. Any **Quorfee code that ships inside an app**, only where the owner approves it, is licensed permissively (Apache 2.0).
+- **Documentation** is Creative Commons Attribution 4.0 (CC BY 4.0): free to reuse, with credit.
 - **What a licence can't do** (keep the Quorfee name meaning the original, keep relicensing possible, encourage funding) is done by a trademark policy, a charter, contribution terms and a funding file (Task M0-04.T2).
 - All options give **no warranty and no liability**.
 
-This refines the owner's proposed direction (b): it confirms MPL 2.0 for the engine and Apache 2.0 for runtime code, and adds two things the proposal didn't cover: the bundle content installed into owners' repositories, and code copied into generated apps.
+The record as proposed refined the owner's direction (b): it confirmed MPL 2.0 for the engine and Apache 2.0 for runtime code, and added two things the proposal didn't cover, the bundle content installed into owners' repositories and code copied into generated apps. The owner then chose MPL 2.0 for the bundle too, with MIT-0 for its templates. The sections below keep the options and the recommendation as proposed, so the choice can be read against them.
 
 ## Context
 
@@ -113,17 +116,43 @@ In **every** option, generated app code carries no Quorfee obligation (M0-04.R2)
 - A `LICENSE` file at the root (MPL 2.0) states the default, and a `LICENSE` file in each area with a different licence states that area's.
 - Every source file carries a one-line licence identifier in the standard format (`SPDX-License-Identifier: MPL-2.0`). Documentation carries it in a footer or a folder-level file.
 - The repository follows the REUSE specification, an open, tool-checkable way of recording every file's licence. M0-03's CI checks it, so a file with no licence, or the wrong one for its area, fails.
-- The bundle build (M1-01) includes only Apache 2.0 areas, and checks it.
+- The bundle build (M1-01) includes only the bundle's areas, each file with its area's licence, and checks it.
 
 **Contribution terms** (detail in M0-04.T2): a Contributor Licence Agreement that grants Quorfee a broad licence (not an assignment), so the owner keeps the freedom to relicense later, which is easiest to set up now. The alternative is the lighter Developer Certificate of Origin sign-off, which keeps contributors' friction low but makes relicensing need every contributor's consent.
 
+## Owner's decisions
+
+Recorded on 15 December 2026, in conversation, from the questions below. Where they differ from the recommendation, they replace it.
+
+1. **Licences: option (b), with the bundle under MPL 2.0.** The roles, skills, workflows and contracts of the bundle are MPL 2.0, like the engine, rather than Apache 2.0. Owners who pass on Quorfee's files that they have changed share those changed files under MPL 2.0; their own new files, their suites and their apps carry no duty.
+2. **The bundle's templates are MIT-0.** A document made from an MPL 2.0 template could count as a changed copy of it, which would put a sharing duty on owners' own profiles and Change records. MIT-0 keeps those wholly the owner's ([ETHOS.md](../ETHOS.md), Open: "The owner of an app stack sets their own terms").
+3. **The hosted-service gap is accepted.** Someone running a changed Quorfee only as a hosted service needn't share their changes. AGPL is not used, so organisations whose policies forbid it can still use Quorfee.
+4. **Contribution terms: a Contributor Licence Agreement**, granting Quorfee a broad licence (not an assignment), so the owner keeps the freedom to relicense.
+5. **Documentation: CC BY 4.0.**
+6. **The embedding model: C**, as recommended. No Quorfee runtime library in apps by default; one ships only with the owner's approval, pinned and Apache 2.0.
+7. **The questions for the lawyer stand**, with one added: whether documents made from MIT-0 templates are fully free, and how MPL 2.0 applies to bundle files that owners change in their own repositories.
+
+**The licences by area, as decided:**
+
+| Area ([ADR 0008](0008-quorfee-repository-layout.md)) | Licence |
+|---|---|
+| `core/`, `adapters/` (reference adapters), `conformance/`, `scripts/`, `spikes/` | MPL 2.0 (the default, in the root `LICENSE`) |
+| `contracts/`, `roles/`, `skills/`, `workflows/` (the bundle, apart from its templates) | MPL 2.0 |
+| `templates/` (the bundle's templates) | MIT-0 |
+| Adapter templates whose output is copied into generated app code | MIT-0 |
+| Any Quorfee runtime library shipped in apps (only with the owner's approval) | Apache 2.0 |
+| `samples/` | Apache 2.0 |
+| Documentation (`docs/`, the Vision and idea documents, `decisions/`, `changes/`, `backlog/`) | CC BY 4.0 |
+
+Generated app code carries no Quorfee obligation under this choice (M0-04.R2): no engine or bundle code goes into apps, and anything copied in is MIT-0.
+
 ## Consequences
 
-- **M0-04.T2** drafts NOTICE, TRADEMARKS.md, the contribution terms and a funding file for this option. **M0-04.T3** drafts the licence files as a pull request that stays unmerged until the owner accepts this record. **M0-04.T4** writes the privacy statement.
+- **M0-04.T2** drafts NOTICE, TRADEMARKS.md, the Contributor Licence Agreement and a funding file for the option chosen. **M0-04.T3** drafts the licence files for the areas in [Owner's decisions](#owners-decisions), as a pull request that stays unmerged until the owner approves it. **M0-04.T4** writes the privacy statement.
 - **M0-03** adds the REUSE check to CI.
 - **M4-03, M4-04, M4-05 and M4-06** follow the embedding model: no Quorfee runtime library in apps unless approved, and adapter templates licensed MIT-0.
 - **M10-03** keeps licence and notice files in every release, the bundle and the starter.
-- The glossary's provisional entry for framework libraries is updated to match, once this is accepted.
+- The glossary's entry for framework libraries is updated to match (done with this record's acceptance).
 
 ## Questions for the owner
 

@@ -17,4 +17,4 @@ Quorfee's own architecture decisions (ADRs), written for Features [M0-02](../bac
 | [0009](0009-suite-and-app-repository-layouts.md) | Suite and app repository layouts, and how apps inherit | M0-02.T3 | Accepted |
 | [0010](0010-repository-capability.md) | The repository capability contract | M0-02.T3 | Accepted |
 | [0011](0011-reference-technology-profiles.md) | The two reference technology profiles | M0-02.T4 | Accepted |
-| [0012](0012-licensing-and-embedding.md) | Licensing and the embedding model | M0-04.T1 | Proposed |
+| [0012](0012-licensing-and-embedding.md) | Licensing and the embedding model | M0-04.T1 | Accepted |

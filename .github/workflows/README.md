@@ -24,7 +24,7 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 5. **The finished backlog scripts keep their formatting.** `scripts/backlog/` was one-off tooling, already run ([Change 0004](../../changes/0004-lightweight-backlog.md)). It is linted, with three style rules switched off for it, but not reformatted ([`ruff.toml`](../../ruff.toml)).
 6. **Lint finds bugs, not style.** ruff runs pycodestyle's error rules, pyflakes and bugbear (`E4`, `E7`, `E9`, `F`, `B`), with 120-character lines.
 7. **No telemetry from the tools.** The .NET SDK and its test platform would otherwise report usage to their maker. CI switches both off, in keeping with [docs/PRIVACY.md](../../docs/PRIVACY.md) (M1-01.T2).
-8. **Not yet covered:** adapters' own builds and tests, and the conformance suite. Each is added to CI by the Feature that writes its first code (M4-03 for adapters; M1-02 for the conformance runner). The REUSE licence check waits for [ADR 0012](../../decisions/0012-licensing-and-embedding.md) to be accepted.
+8. **Not yet covered:** adapters' own builds and tests, and the conformance suite. Each is added to CI by the Feature that writes its first code (M4-03 for adapters; M1-02 for the conformance runner). The REUSE licence check comes with the licence files ([ADR 0012](../../decisions/0012-licensing-and-embedding.md), M0-04.T3).
 
 ## Updating a pin
 
