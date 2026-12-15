@@ -61,6 +61,30 @@ osx-arm64 is retried once, then skipped with a warning, when GitHub has no runne
 14. **Every text file is checked out with LF line endings, on every OS** ([`.gitattributes`](../../.gitattributes)). A bundle's text files must use LF only, and Git on Windows checks files out with CRLF unless told otherwise, so the Windows jobs, and any Windows contributor, would build a bundle the builder refuses.
 15. **osx-arm64 is retried once, then skipped, when GitHub has no runner for it.** GitHub is often short of macOS arm64 runners, and gives up on a job it can't place after about 15 minutes ("The job was not acquired by Runner of type hosted even after multiple attempts"). That says nothing about the code, and waiting longer would only hold the pipeline up. So three small jobs decide: `osx-arm64 runner check` reads, from GitHub's API, whether the job ran (a job never given a runner has no steps and no runner name); `osx-arm64 retry` runs the same steps once more if it didn't; and `osx-arm64 result` passes, fails if the build or its tests ran and failed, or, if the retry got no runner either, passes with a warning in the run's summary that osx-arm64 was skipped. It also fails if the retry should have run and didn't, or can't be found, so a broken retry can't pass as "no runner". A build that ran and failed always fails the run. **`osx-arm64 result` is the job to read.** GitHub records a job it never placed as cancelled, not failed, and `continue-on-error` covers only failures, so a run whose first osx-arm64 job got no runner still shows as failed overall, even when the retry passes (first seen in run 49647736490, and fixed in M1-02.T3, Quorfee/Quorfee#247). The retry's condition starts with `!cancelled()` because of this: without a status function GitHub adds `success()`, which is false once the first job has been cancelled. The retry is named from its matrix (`${{ matrix.rid }} retry`) so GitHub doesn't add the matrix's values to its name, and the result job can find it by name. Only osx-arm64 is treated this way: the other targets haven't been short of runners so far. When a skipped target's output is needed, build it by hand: run Native builds from the Actions tab (it can be started by hand, decision 11), or build on an Apple silicon Mac with the steps in `native.yml`. The owner chose this on 15 December 2026, over waiting, failing, or GitHub's paid larger runners (decision 1). Mac support costs extra on every hosted CI service, which is why some projects support Macs only in part; if runners stay short, osx-arm64 could become an experimental target, or move to a later phase.
 
+## In progress
+
+`in-progress.yml` runs when an issue gets the label `in progress`. It adds the issue to the owner's project if it isn't there, sets its status to "In progress", then removes the label. Removing the label raises an `unlabeled` event, not `labeled`, so it doesn't run again.
+
+It needs three settings, which only the owner can make:
+
+| Setting | What |
+|---|---|
+| Secret `PROJECT_TOKEN` | A personal access token (classic) with the `project` scope, and `repo` while the repository is private. The repository is owned by a user, and GitHub's own `GITHUB_TOKEN` can't edit a user's project. Fine-grained tokens can't reach a user's project either |
+| Variable `PROJECT_NUMBER` | The number in the project's URL (`github.com/users/<owner>/projects/<number>`) |
+| Label `in progress` | Must exist in the repository. The workflow doesn't create it |
+
+Two optional variables, `PROJECT_STATUS_FIELD` (default `Status`) and `PROJECT_IN_PROGRESS_VALUE` (default `In progress`), cover a project that names them differently.
+
+If a setting is missing, or the project, field or option can't be found, the job fails with a message saying which, and leaves the label on the issue.
+
+### Decisions made beyond the requirements
+
+16. **Not a Task of the backlog.** It was asked for in conversation, so there is no Feature or Task ID for it. The owner can raise one if the backlog should carry it.
+17. **The project is found at run time, by number, field name and option name**, not by stored node IDs, so a renamed or rebuilt option fails loudly instead of using a stale ID.
+18. **The label comes off last.** If setting the status fails, the label stays, so the request isn't lost.
+19. **No third-party actions.** It uses the `gh` tool already on the runner, so there is nothing new to pin.
+20. **The token is the owner's choice.** A classic personal access token is the only kind that can edit a user's project, and it is broad. The owner sets it up and can switch to a GitHub App token if the repository moves to an organisation.
+
 ## Updating a pin
 
 - **An action:** find the release's commit (`git ls-remote --tags https://github.com/<owner>/<action> 'v*'`; for an annotated tag, use the `^{}` line), and replace both the commit and the version comment.
