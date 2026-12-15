@@ -78,6 +78,8 @@ Keeps requirements free of technology, and challenges anything that creeps in.
 - `quorfee check` refuses a change that leaves a responsibility held by no role, or a profile that assigns a role that no longer exists (M3-01.R2).
 - No workflow changes in any of these, because gates name responsibilities.
 
+> Amended by the owner on 15 December 2026 ([Change 0007](../changes/0007-retired-roles-and-responsibilities.md)). A retired role or responsibility keeps its file, marked `retired: true`, so its id stays taken. It is out of use: a retired role holds nothing, and a role in use may not hold a retired responsibility.
+
 ### Id rules
 
 *Alternatives:* none worth an owner's choice: these follow from [ADR 0004](0004-document-formats.md) and keep the ids the backlog already uses.

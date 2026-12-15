@@ -47,6 +47,8 @@
 
 **Bundle defaults and the suite.** Defaults in `.quorfee/` are used unless the suite's own folder has a file with the same id, which replaces the default for this suite. That is the owner's right over their own suite, made through a Change. `quorfee upgrade` reports any replaced default that changed in the new bundle, so the owner can choose again.
 
+> Amended by the owner on 15 December 2026 ([Change 0007](../changes/0007-retired-roles-and-responsibilities.md)). A suite retires a default role or responsibility with a file of the same id in its own folder, marked `retired: true`.
+
 ## The app layout
 
 The same inside a suite (`apps/<app-id>/`) and at the root of a standalone app repository.
