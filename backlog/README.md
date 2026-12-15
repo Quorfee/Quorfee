@@ -35,7 +35,7 @@ Each fact has one home, so nothing is synced. Only Features and Tasks are issues
 | [M2-06: Minimal change record and decision log](features/M2-06.md) | 2 | M1-01, M1-04 | 3 | 3 | 2 |
 | [M2-07: Suite repository and app inheritance](features/M2-07.md) | 2 | M1-02, M2-06 | 5 | 4 | 3 |
 | [M2-08: Starting points: the starter repository and pinned technology](features/M2-08.md) | 2 | M1-01, M1-02, M2-02, M2-07 | 3 | 3 | 4 |
-| [M3-01: Role definition model and registry](features/M3-01.md) | 3 | M1-01 | 4 | 3 | 4 |
+| [M3-01: Role definition model and registry](features/M3-01.md) | 3 | M1-01, M2-02, M2-06, M1-04 | 4 | 3 | 4 |
 | [M3-02: Skill packs](features/M3-02.md) | 3 | M3-01 | 2 | 2 | 2 |
 | [M3-03: Workflow and gate engine for the development process](features/M3-03.md) | 3 | M3-01, M2-06 | 3 | 2 | 2 |
 | [M3-04: AI provider abstraction](features/M3-04.md) | 3 | M3-01, M3-09 | 3 | 2 | 1 |
