@@ -89,7 +89,7 @@ jobs:
         working-directory: core
         run: >
           dotnet publish src/Quorfee.Cli --configuration Release --runtime "${{ matrix.rid }}"
-          -p:RestoreLockedMode=true -warnaserror --output "$WORK/publish"
+          -p:RestoreLockedMode=true -warnaserror --disable-build-servers --output "$WORK/publish"
       - name: Check the build used committed lock files and changed none
         # Locked mode refuses a lock file that doesn't match, but writes one quietly when it is missing.
         run: |
@@ -126,6 +126,8 @@ jobs:
         run: |
           # Windows runners already run as an administrator, and Windows 11's own sudo is switched off.
           as_admin() { if [ "$RUNNER_OS" = "Windows" ]; then "$@"; else sudo "$@"; fi; }
+          # A build server still running would hold files open, which Windows can't then delete.
+          dotnet build-server shutdown || true
           folders=(/usr/share/dotnet /usr/lib/dotnet /usr/local/share/dotnet /opt/dotnet "$HOME/.dotnet"
                    "/c/Program Files/dotnet" "/c/Program Files (x86)/dotnet")
           [ -n "${DOTNET_ROOT:-}" ] && folders+=("$DOTNET_ROOT")
