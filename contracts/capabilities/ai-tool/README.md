@@ -1,0 +1,57 @@
+# The AI tool capability: instruction packs
+
+- **Status:** Proposed, with the pull request that adds it. Changed only through a Change, like every contract.
+- **Feature / Task:** M1-03 / M1-03.T1 (Quorfee/Quorfee#100)
+- **Implements:** [M1-03.R1](../../../backlog/features/M1-03.md#m1-03r1-one-prompt-configures-a-repository-on-at-least-two-ai-platforms), [M1-03.R2](../../../backlog/features/M1-03.md#m1-03r2-supporting-a-new-ai-platform-needs-only-a-new-adapter), [M1-03.R3](../../../backlog/features/M1-03.md#m1-03r3-every-instruction-pack-starts-with-the-two-rules)
+- **Drafted by:** an AI agent session, acting for the application developer role (`build-app`)
+- **The single source:** [`instructions.md`](instructions.md)
+
+The **AI tool** is the tool the owner switches Quorfee on from: a chat app, a command-line agent or a bot ([ADR 0007](../../../decisions/0007-ai-provider-abstraction.md)). It is a capability like any other, so each AI development platform is met by an adapter. That adapter is an **instruction pack**: the platform's own instruction files, at the paths where the platform looks for them, telling it to use the Quorfee stack and where the bundle is.
+
+This document is the contract every instruction pack meets: what the packs say, and how a pack for one platform is made from that one source. It is how an AI tool finds Quorfee, not how Quorfee calls a model, which is the AI provider capability ([ADR 0007](../../../decisions/0007-ai-provider-abstraction.md)).
+
+## One source, thin adapters
+
+What every pack says is written once, in [`instructions.md`](instructions.md). It names no AI platform and no technology, only Quorfee's own command line tool ([`cli/1`](../../cli/README.md)) and the installed bundle ([`bundle/1`](../../bundle/README.md)). It covers:
+
+1. **The two rules, first:** examples are not specifications, and requirements stay free of technology (M1-03.R3).
+2. **Pulling in the Quorfee stack:** what to do when the person asks, so one prompt configures the repository (M1-03.R1).
+3. **Working in the repository:** where the suite's own choices are, what never to edit, and the rules every role keeps.
+
+An **instruction pack adapter** adds only what its platform needs: a folder of templates, one per file the platform reads, each at the path the platform reads it from, relative to the repository's root. Adding a platform is adding an adapter with its templates, and nothing else changes (M1-03.R2).
+
+## A template
+
+- **A template is a UTF-8 text file with `LF` line endings.** No links, and no binary files.
+- **The placeholder** `{{quorfee:instructions}}` marks where the source goes. Every pack has at least one template that holds it. A template that holds it holds it once.
+- **Nothing comes before the placeholder** except, optionally, front matter: a block that opens with a `---` line on the template's first line and closes with the next `---` line, for platforms that read settings from one. Whitespace between them is allowed. So every instruction file in a pack starts with the two rules.
+- **A template without the placeholder** is copied as it is, for a platform that needs a further file, such as a settings file.
+
+## A generated pack
+
+Generating a pack copies every template to the same path, replacing the placeholder with the source. When the placeholder is alone on its line, the line is replaced by the source, which ends with one line break. Otherwise, the placeholder is replaced by the source without its final line break.
+
+A pack is valid when:
+
+1. it has a file for every template of its adapter, and no other file;
+2. every file that came from a template holding the placeholder starts, after any front matter, with the source's title and then the two rules, as the source's first two list items;
+3. every file is UTF-8 with `LF` line endings.
+
+Generation is all or nothing: if any adapter's templates break a rule, no pack is generated, and every problem is named.
+
+## Using a pack
+
+The owner, or whoever sets up the suite, gives their AI tool one prompt, such as "pull in the Quorfee stack", with where the pack for their platform is. The tool reads the pack's instructions and follows **Pulling in the Quorfee stack**: it checks Quorfee's command line tool is there, runs `quorfee init`, copies the pack's files into the repository without overwriting any, and reports `quorfee status`. From then on, the platform reads the instructions from the repository by itself.
+
+The pack's files sit at the fixed paths their platform needs, outside `.quorfee/`, as [ADR 0009](../../../decisions/0009-suite-and-app-repository-layouts.md) allows for "files a tool needs at its own fixed path, placed by their adapters".
+
+## Decisions made beyond the requirements
+
+Recorded so the next change reads them rather than re-deciding them ([CONSISTENCY.md](../../../CONSISTENCY.md)):
+
+1. **The single source is a contract.** Each adapter may depend only on itself and on contracts ([ADR 0008](../../../decisions/0008-quorfee-repository-layout.md)), so the text every pack shares lives here, as what the AI tool capability must convey. Because it is under contracts, the bundle carries it too.
+2. **No manifest for an instruction pack adapter yet.** The adapter manifest is M4-03's to define ([ADR 0003](../../../decisions/0003-adapter-mechanism.md)). Until then an instruction pack adapter is its folder of templates, found by convention, and its id is its folder's name.
+3. **"Starts with the two rules" allows the source's title and front matter before them.** The title names the two rules ("two rules first"), and some platforms read settings from front matter, which must come first. Nothing else may come before the rules.
+4. **Pulling in asks before overwriting.** An existing instruction file is the owner's, so the pack never replaces it quietly: the AI tool asks the person, with the three choices.
+5. **Pulling in never installs `quorfee` by itself.** If the command line tool is missing, the AI tool stops and says so, rather than installing or substituting something without the person's say ([INFORMED_CHOICE.md](../../../INFORMED_CHOICE.md)).
+6. **`init` runs with `--non-interactive`**, because the AI tool, not the person, is at the command line. The profile interview (M2-01) will need its own way to reach the person through the AI tool.
