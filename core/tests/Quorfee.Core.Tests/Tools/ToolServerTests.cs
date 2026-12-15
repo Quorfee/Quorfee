@@ -395,7 +395,18 @@ public sealed class ToolServerTests : IDisposable
             Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Post, "tools/no.such", owner, "{}")).Status);
             Assert.Equal(HttpStatusCode.MethodNotAllowed, (await Send(HttpMethod.Get, "tools/status", owner)).Status);
             Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, "elsewhere", owner)).Status);
-            Assert.Equal(HttpStatusCode.RequestEntityTooLarge, (await Send(HttpMethod.Post, "tools/status", owner, new string(' ', HttpToolServer.MaxBody + 1))).Status);
+
+            // The server refuses an oversized body from its Content-Length, without reading it, so a client still
+            // sending one can find the connection closed under it. Send the headers alone and read the answer.
+            using (var raw = new TcpClient())
+            {
+                await raw.ConnectAsync("localhost", port, TestContext.Current.CancellationToken);
+                var stream = raw.GetStream();
+                var head = $"POST /tools/status HTTP/1.1\r\nHost: localhost:{port}\r\nAuthorization: Bearer {owner}\r\nContent-Type: application/json\r\nContent-Length: {HttpToolServer.MaxBody + 1}\r\n\r\n";
+                await stream.WriteAsync(Encoding.ASCII.GetBytes(head), TestContext.Current.CancellationToken);
+                using var reader = new StreamReader(stream, Encoding.ASCII);
+                Assert.StartsWith("HTTP/1.1 413", await reader.ReadLineAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+            }
         }
         finally
         {
