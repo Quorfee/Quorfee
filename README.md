@@ -34,3 +34,5 @@ The [Vision and Ethos](ETHOS.md) document provides further guidance.
 - [Examples](EXAMPLES.md)
 - [Glossary](docs/GLOSSARY.md): one agreed definition for each term
 - [Architecture overview](docs/ARCHITECTURE.md)
+
+Financial contributions to Quorfee's creator and its community are encouraged, and never a condition of using Quorfee. Use the Sponsor button, which [`.github/FUNDING.yml`](.github/FUNDING.yml) sets up.
