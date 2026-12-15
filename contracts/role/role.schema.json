@@ -37,6 +37,10 @@
       "type": "array",
       "items": { "$ref": "#/$defs/id" },
       "uniqueItems": true
+    },
+    "retired": {
+      "description": "True when the role is retired: its file stays, so its id is never reused, but it is out of use and holds nothing. A suite retires a default role with a file of the same id marked retired (Change 0007). Left out, or false, means in use.",
+      "type": "boolean"
     }
   },
   "$defs": {

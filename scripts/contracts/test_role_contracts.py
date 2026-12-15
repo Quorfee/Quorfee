@@ -69,9 +69,14 @@ def rule_problems(responsibilities: dict[str, dict], roles: dict[str, dict], cho
                 problems.append(f"{rid} lists {other}, which doesn't list it back")
     held = set()
     for role_id, role in roles.items():
+        if role.get("retired"):
+            continue
         for rid in role["responsibilities"]:
             if rid not in responsibilities:
                 problems.append(f"{role_id} holds unknown {rid}")
+                continue
+            if responsibilities[rid].get("retired"):
+                problems.append(f"{role_id} holds retired {rid}")
                 continue
             held.add(rid)
             for other in responsibilities[rid].get("incompatible-with", []):
@@ -79,7 +84,8 @@ def rule_problems(responsibilities: dict[str, dict], roles: dict[str, dict], cho
                 if other in role["responsibilities"] and rid < other and pair not in choices:
                     problems.append(f"{role_id} holds the incompatible pair {rid} and {other}")
     for rid in sorted(set(responsibilities) - held):
-        problems.append(f"{rid} is held by no role")
+        if not responsibilities[rid].get("retired"):
+            problems.append(f"{rid} is held by no role")
     return problems
 
 
@@ -188,6 +194,30 @@ class TheRules(unittest.TestCase):
         roles["example-reviewer"]["name"] = "Example Checker"
         self.assertEqual(rule_problems(self.responsibilities, roles), [])
 
+    def test_retiring_the_only_role_holding_a_responsibility_is_refused(self):
+        roles = copy.deepcopy(self.roles)
+        roles["example-reviewer"]["retired"] = True
+        self.assertEqual(rule_problems(self.responsibilities, roles), ["review-example-document is held by no role"])
+
+    def test_splitting_a_role_retires_the_old_one(self):
+        roles = copy.deepcopy(self.roles)
+        roles["example-writer"]["retired"] = True
+        roles["example-drafter"] = {**roles["example-writer"], "id": "example-drafter", "retired": False}
+        roles["example-drafter"]["responsibilities"] = ["draft-example-document"]
+        roles["example-publisher"] = {**roles["example-drafter"], "id": "example-publisher"}
+        roles["example-publisher"]["responsibilities"] = ["publish-example-document"]
+        self.assertEqual(rule_problems(self.responsibilities, roles), [])
+
+    def test_a_retired_responsibility_is_held_by_no_role_in_use(self):
+        responsibilities = copy.deepcopy(self.responsibilities)
+        responsibilities["publish-example-document"]["retired"] = True
+        self.assertEqual(
+            rule_problems(responsibilities, self.roles), ["example-writer holds retired publish-example-document"]
+        )
+        roles = copy.deepcopy(self.roles)
+        roles["example-writer"]["responsibilities"] = ["draft-example-document"]
+        self.assertEqual(rule_problems(responsibilities, roles), [])
+
 
 def _validator():
     try:
@@ -226,6 +256,7 @@ class AgainstTheSchemas(unittest.TestCase):
             lambda d: d.__setitem__("responsibilities", []),
             lambda d: d.__setitem__("responsibilities", ["draft-example-document", "draft-example-document"]),
             lambda d: d.__setitem__("skills", ["Not An Id"]),
+            lambda d: d.__setitem__("retired", "yes"),
             lambda d: d.pop("group"),
             lambda d: d.pop("responsibilities"),
         ):
@@ -240,6 +271,7 @@ class AgainstTheSchemas(unittest.TestCase):
             lambda d: d.__setitem__("id", "-draft"),
             lambda d: d.__setitem__("incompatible-with", "review-example-document"),
             lambda d: d.__setitem__("incompatible-with", ["review-example-document"] * 2),
+            lambda d: d.__setitem__("retired", "true"),
             lambda d: d.pop("name"),
         ):
             doc = copy.deepcopy(good)
@@ -251,6 +283,11 @@ class AgainstTheSchemas(unittest.TestCase):
         self.assertNotIn("skills", role)
         self.role.validate({**role, "later-field": "ignored"})
         self.responsibility.validate({**examples(RESPONSIBILITY)["publish-example-document"], "later-field": 1})
+
+    def test_retired_is_true_or_false(self):
+        for retired in (True, False):
+            self.role.validate({**examples(ROLE)["example-reviewer"], "retired": retired})
+            self.responsibility.validate({**examples(RESPONSIBILITY)["publish-example-document"], "retired": retired})
 
 
 if __name__ == "__main__":
