@@ -26,7 +26,7 @@ Each fact has one home, so nothing is synced. Only Features and Tasks are issues
 | [M1-03: AI-platform adapters (instruction packs)](features/M1-03.md) | 1 | M1-01 | 3 | 2 | 1 |
 | [M1-04: Chat tool server (bot interface)](features/M1-04.md) | 1 | M1-02 | 2 | 2 | 1 |
 | [M1-05: Quick-start documentation and demo script](features/M1-05.md) | 1 | M1-03, M1-04 | 1 | 1 | 1 |
-| [M2-01: Setup interview engine](features/M2-01.md) | 2 | M1-02 | 3 | 2 | 2 |
+| [M2-01: Setup interview engine](features/M2-01.md) | 2 | M1-02 | 4 | 3 | 2 |
 | [M2-02: Profile schema and storage](features/M2-02.md) | 2 | M2-01, M2-06, M2-07 | 3 | 3 | 2 |
 | [M2-03: Document ingestion for rules and requirements](features/M2-03.md) | 2 | M2-02 | 3 | 2 | 1 |
 | [M2-04: Machine-checkable rules engine](features/M2-04.md) | 2 | M2-02, M2-06 | 3 | 2 | 2 |
@@ -63,7 +63,7 @@ Each fact has one home, so nothing is synced. Only Features and Tasks are issues
 | [M5-09: Technology swap proof](features/M5-09.md) | 6 | M5-02, M5-04, M4-03 | 2 | 1 | 1 |
 | [M5-10: Product acceptance gate](features/M5-10.md) | 6 | M5-02, M5-04, M3-03 | 3 | 3 | 2 |
 | [M5-11: Privacy and compliance review gate](features/M5-11.md) | 6 | M5-02, M4-01, M4-04, M3-03, M3-09 | 3 | 3 | 2 |
-| [M6-01: Form-factor abstraction](features/M6-01.md) | 7 | M5-02 | 1 | 1 | 1 |
+| [M6-01: Form-factor abstraction](features/M6-01.md) | 7 | M5-02 | 2 | 2 | 1 |
 | [M6-02: Cross-framework UI generation](features/M6-02.md) | 7 | M6-01, M4-06 | 2 | 1 | 1 |
 | [M6-03: Windows and Linux desktop packaging](features/M6-03.md) | 7 | M6-02 | 1 | 1 | 1 |
 | [M6-04: Android packaging](features/M6-04.md) | 7 | M6-02 | 1 | 1 | 1 |
