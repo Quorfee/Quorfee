@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:quorfee:contract:role/1",
+  "title": "Quorfee role manifest",
+  "description": "The front matter of a role manifest, format role/1: a role's id, name and group, the responsibilities it holds and the process skills it uses. Who fills the role is the profile's, never the manifest's. The rules a schema can't express are in this contract's README.md.",
+  "type": "object",
+  "required": ["format", "id", "name", "group", "responsibilities"],
+  "properties": {
+    "format": {
+      "description": "The document's own format and major version.",
+      "const": "role/1"
+    },
+    "id": {
+      "description": "The role's id, as ADR 0004 shapes shared ids: the role as people would name it. It never changes and is never reused.",
+      "$ref": "#/$defs/id"
+    },
+    "name": {
+      "description": "The role's name, as people see it. Renaming a role changes this, not its id.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]*\\S[^\\u0000-\\u001f\\u007f]*$"
+    },
+    "group": {
+      "description": "The group of roles this one belongs to: not a technical layer.",
+      "enum": ["managerial", "supportive", "operational"]
+    },
+    "responsibilities": {
+      "description": "The ids of the responsibilities the role holds, each from the catalogue.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/id" },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "skills": {
+      "description": "The ids of the process skills the role uses. Technology skills are never listed here: they come from the adapters the profile pins.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/id" },
+      "uniqueItems": true
+    },
+    "retired": {
+      "description": "True when the role is retired: its file stays, so its id is never reused, but it is out of use and holds nothing. A suite retires a default role with a file of the same id marked retired (Change 0007). Left out, or false, means in use.",
+      "type": "boolean"
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$",
+      "maxLength": 64
+    }
+  }
+}

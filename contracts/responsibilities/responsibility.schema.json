@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:quorfee:contract:responsibility/1",
+  "title": "Quorfee responsibility",
+  "description": "The front matter of a responsibility document, format responsibility/1: one entry in a responsibility catalogue, with the responsibilities it must not share a role or an actor with. The rules a schema can't express are in this contract's README.md.",
+  "type": "object",
+  "required": ["format", "id", "name"],
+  "properties": {
+    "format": {
+      "description": "The document's own format and major version.",
+      "const": "responsibility/1"
+    },
+    "id": {
+      "description": "The responsibility's id, as ADR 0004 shapes shared ids: an action, then what it acts on. It never changes and is never reused.",
+      "$ref": "#/$defs/id"
+    },
+    "name": {
+      "description": "The responsibility's name, as people see it.",
+      "$ref": "#/$defs/name"
+    },
+    "incompatible-with": {
+      "description": "The responsibilities this one must not share a role or an actor with. Each pair is listed on both sides.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/id" },
+      "uniqueItems": true
+    },
+    "retired": {
+      "description": "True when the responsibility is retired: its file stays, so its id is never reused, but it is out of use. No role in use may hold it, and no role need hold it. A suite retires a default with a file of the same id marked retired (Change 0007). Left out, or false, means in use.",
+      "type": "boolean"
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$",
+      "maxLength": 64
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]*\\S[^\\u0000-\\u001f\\u007f]*$"
+    }
+  }
+}
