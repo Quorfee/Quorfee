@@ -8,10 +8,12 @@ A bundle is built from the areas `contracts`, `roles`, `skills`, `workflows` and
 else (ADR 0008). Each area's top-level README.md describes Quorfee's own repository, so it is left out. The
 build is refused, with every problem named, when:
 
-  - a path doesn't meet the contract's path rule, or two paths differ only in letter case;
+  - the version or the id doesn't meet the contract's pattern or length limit;
+  - a path doesn't meet the contract's path rule or length limit, or two paths differ only in letter case;
   - a text file isn't UTF-8 or has a CR line ending;
   - a file is a link;
-  - a term from a sample domain's term list (samples/<domain>/terms.txt) appears in any file;
+  - a term from a sample domain's term list (samples/<domain>/terms.txt) appears in any file or path, in any
+    letter case, as a plural, or as part of a hyphenated or underscored word;
   - a contract's schema has no `$id` of the form urn:quorfee:contract:<kind>/<major>.
 
 The same inputs always give the same bytes, so a release can be rebuilt and compared.
@@ -70,9 +72,62 @@ def integrity_of(manifest: dict) -> str:
     return hashlib.sha256(canonical_json({k: v for k, v in manifest.items() if k != "integrity"})).hexdigest()
 
 
-def path_rule(root: Path) -> re.Pattern[str]:
-    schema = json.loads((root / "contracts" / "bundle" / "bundle.schema.json").read_text(encoding="utf-8"))
-    return re.compile(schema["$defs"]["file"]["properties"]["path"]["pattern"])
+class Rule:
+    """A string rule from the contract's schema: its pattern, matched against the whole value, and its maxLength."""
+
+    def __init__(self, definition: dict):
+        self.pattern = re.compile(definition["pattern"])
+        self.max_length = definition["maxLength"]
+
+    def allows(self, value: str) -> bool:
+        # JSON Schema's maxLength counts Unicode code points, as len() does.
+        return len(value) <= self.max_length and self.pattern.fullmatch(value) is not None
+
+
+def schema_of(root: Path) -> dict:
+    return json.loads((root / "contracts" / "bundle" / "bundle.schema.json").read_text(encoding="utf-8"))
+
+
+def rules(root: Path) -> dict[str, Rule]:
+    """The contract's rules for a version, an id and a path, read from its schema so they can't drift from it."""
+    schema = schema_of(root)
+    return {
+        "version": Rule(schema["properties"]["version"]),
+        "id": Rule(schema["$defs"]["id"]),
+        "path": Rule(schema["$defs"]["file"]["properties"]["path"]),
+    }
+
+
+def release_problems(root: Path, bundle_id: str, version: str) -> list[str]:
+    """What is wrong with a release's id and version, as the contract's schema says. Empty when both are fine."""
+    rule = rules(root)
+    problems: list[str] = []
+    if not rule["version"].allows(version):
+        problems.append(
+            f"`{version}` isn't a version the bundle contract allows: semantic versioning, such as 1.2.0, "
+            f"of at most {rule['version'].max_length} characters"
+        )
+    if not rule["id"].allows(bundle_id):
+        problems.append(
+            f"`{bundle_id}` isn't an id the bundle contract allows: lower case, such as quorfee, "
+            f"of at most {rule['id'].max_length} characters"
+        )
+    return problems
+
+
+def term_pattern(term: str) -> re.Pattern[str]:
+    """Finds a sample-domain term as a word of its own, whatever its letter case, also as a plural (widgets,
+    boxes, societies) and as part of a hyphenated or underscored word (widget-list, super_widget). A term of
+    several words, written with spaces, hyphens or underscores, matches with any of them between its words."""
+    words = re.split(r"[\s_-]+", term.strip())
+    last = words[-1]
+    if re.search(r"[^aeiou]y$", last, re.IGNORECASE):
+        last_form = re.escape(last[:-1]) + r"(?:y|ies)"
+    else:
+        last_form = re.escape(last) + r"(?:e?s)?"
+    body = r"[\s_-]+".join([*(re.escape(w) for w in words[:-1]), last_form])
+    # A boundary is anything but a letter or a digit, so a hyphen or an underscore ends a word too.
+    return re.compile(r"(?<![^\W_])" + body + r"(?![^\W_])", re.IGNORECASE)
 
 
 def sample_terms(root: Path) -> list[str]:
@@ -107,14 +162,16 @@ def collect(root: Path) -> list[str]:
     return sorted(paths, key=lambda p: p.encode("utf-8"))
 
 
-def check(root: Path, paths: list[str]) -> None:
-    rule = path_rule(root)
-    terms = [(t, re.compile(r"(?<![\w-])" + re.escape(t) + r"(?![\w-])", re.IGNORECASE)) for t in sample_terms(root)]
+def check(root: Path, paths: list[str], terms: list[str] | None = None) -> None:
+    rule = rules(root)["path"]
+    patterns = [(t, term_pattern(t)) for t in (sample_terms(root) if terms is None else terms)]
     problems: list[str] = []
     seen: dict[str, str] = {}
     for rel in paths:
-        if not rule.fullmatch(rel):
-            problems.append(f"{rel}: isn't a path a bundle may hold (contracts/bundle, rule 1)")
+        if not rule.allows(rel):
+            problems.append(
+                f"{rel}: isn't a path a bundle may hold (contracts/bundle, rule 1, at most {rule.max_length} characters)"
+            )
         if rel.casefold() in seen:
             problems.append(f"{rel}: differs from {seen[rel.casefold()]} only in letter case")
         seen.setdefault(rel.casefold(), rel)
@@ -128,7 +185,9 @@ def check(root: Path, paths: list[str]) -> None:
             text = data.decode("utf-8", errors="replace")
         if is_text and b"\r" in data:
             problems.append(f"{rel}: has a CR line ending; bundle text files use LF only")
-        for term, pattern in terms:
+        for term, pattern in patterns:
+            if pattern.search(rel):
+                problems.append(f"{rel}: its path names the sample-domain term `{term}`; the bundle holds none")
             for n, line in enumerate(text.splitlines(), 1):
                 if pattern.search(line):
                     problems.append(f"{rel}:{n}: names the sample-domain term `{term}`; the bundle holds none")
@@ -137,6 +196,7 @@ def check(root: Path, paths: list[str]) -> None:
 
 
 def formats(root: Path) -> dict[str, int]:
+    kind_rule = rules(root)["id"]
     found: dict[str, int] = {}
     problems: list[str] = []
     for schema_file in sorted((root / "contracts").glob("*/*.schema.json")):
@@ -147,6 +207,11 @@ def formats(root: Path) -> dict[str, int]:
             problems.append(f"{rel}: its $id `{schema_id}` isn't urn:quorfee:contract:<kind>/<major>")
             continue
         kind, major = m.group(1), int(m.group(2))
+        if not kind_rule.allows(kind):
+            problems.append(
+                f"{rel}: its kind `{kind}` is longer than the {kind_rule.max_length} characters a kind may be"
+            )
+            continue
         if found.get(kind, major) != major:
             problems.append(f"{rel}: a second major version of `{kind}`; a bundle carries one")
         found[kind] = major
@@ -155,9 +220,13 @@ def formats(root: Path) -> dict[str, int]:
     return found
 
 
-def build(root: Path, out: Path, bundle_id: str, version: str) -> dict:
+def build(root: Path, out: Path, bundle_id: str, version: str, terms: list[str] | None = None) -> dict:
+    """Builds a release into `out`. `terms` replaces the sample domains' term lists, for tests."""
+    problems = release_problems(root, bundle_id, version)
+    if problems:
+        raise Refused(problems)
     paths = collect(root)
-    check(root, paths)
+    check(root, paths, terms)
     manifest = {
         "format": FORMAT,
         "id": bundle_id,
@@ -185,12 +254,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", default=Path(__file__).resolve().parents[2], type=Path, help="the repository root")
     args = parser.parse_args(argv)
 
-    schema = json.loads((args.root / "contracts" / "bundle" / "bundle.schema.json").read_text(encoding="utf-8"))
-    if not re.fullmatch(schema["properties"]["version"]["pattern"], args.version):
-        print(f"`{args.version}` isn't a semantic version the bundle contract allows, such as 1.2.0.", file=sys.stderr)
-        return 2
-    if not re.fullmatch(schema["$defs"]["id"]["pattern"], args.id):
-        print(f"`{args.id}` isn't a lower-case id such as quorfee.", file=sys.stderr)
+    problems = release_problems(args.root, args.id, args.version)
+    if problems:
+        for problem in problems:
+            print(f"{problem}.", file=sys.stderr)
         return 2
     if args.out.exists() and (not args.out.is_dir() or any(args.out.iterdir())):
         print(f"{args.out} must be a new or empty folder.", file=sys.stderr)

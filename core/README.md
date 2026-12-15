@@ -33,6 +33,20 @@ dotnet format Quorfee.slnx --verify-no-changes
 
 Set `DOTNET_CLI_TELEMETRY_OPTOUT=1` and `TESTINGPLATFORM_TELEMETRY_OPTOUT=1` first, as CI does: otherwise the SDK and its test platform report usage to their maker.
 
+### If the locked restore fails with NU1403
+
+CI restores with `dotnet restore Quorfee.slnx --locked-mode`, which checks every package against the hash in the lock files. If it fails with **NU1403** for `Microsoft.NET.ILLink.Tasks`, your machine's package cache, `~/.nuget/packages`, already holds a copy that isn't byte for byte nuget.org's: Ubuntu's .NET packages bring their own (decision 10). The lock files are right; the cache is not. Either:
+
+- delete that one package from the cache, then restore again:
+
+  ```bash
+  rm -rf ~/.nuget/packages/microsoft.net.illink.tasks
+  ```
+
+- or restore into a fresh cache of your own, by setting `NUGET_PACKAGES` to an empty folder first, for example `export NUGET_PACKAGES="$HOME/.nuget/quorfee-packages"`.
+
+Don't regenerate the lock files to make the error go away: that would record the wrong copy's hash, and CI's locked restore would then fail.
+
 ## Decisions made beyond the requirements
 
 Recorded so the next change reads them rather than re-deciding them ([CONSISTENCY.md](../CONSISTENCY.md)):
@@ -40,7 +54,7 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 1. **The library uses no packages.** Everything it needs is in .NET itself. The tests use one: xUnit v3 (Apache 2.0), on Microsoft's test platform, which the .NET 10 SDK runs with `dotnet test --solution`.
 2. **The manifest's patterns are read from the contract's schema**, which is built into the core, so the schema stays the source of truth (ADR 0001, rule 1). A pattern must match the whole value, so .NET's `$` can't let a trailing line break through.
 3. **Roll back restores from a kept copy in `.quorfee/previous/`.** An upgrade moves the installation it replaces there, and a roll back moves it back and removes it. Only the last upgrade can be rolled back. This needs nothing outside the repository, and no repository capability, which comes in M2-07. The contract left this choice to M1-01.T2.
-4. **Each step stages the release in `.quorfee/.staging/`, checks the copy, then swaps it in.** If the swap fails part-way, what was moved out is moved back. If an upgrade fails part-way, the copy kept by the upgrade before it is lost, and the installation is as it was.
+4. **Each step stages the release in `.quorfee/.staging/`, checks the copy, then swaps it in.** What it replaces is moved to `.quorfee/.outgoing/`, and if the swap fails part-way, it is moved back. An upgrade makes it the new `previous/` only once the swap has succeeded, renaming the earlier copy aside first and putting it back if that fails. So a failed upgrade leaves both the installation and the earlier rollback copy as they were (M1-01.T4).
 5. **Only files the manifest lists are copied**, so nothing else in a release folder comes along.
 6. **Links are refused anywhere in a release or an installation**, even links that point nowhere, so a bundle can never reach outside itself.
 7. **The SDK's source-link step is off.** It reads the repository's version control, which ties the build to one kind of repository (ADR 0010), and it can't read this repository's SHA-256 object format.
