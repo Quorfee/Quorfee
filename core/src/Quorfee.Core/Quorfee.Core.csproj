@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Quorfee.Core</RootNamespace>
+    <!-- The CLI ships as native ahead-of-time compiled binaries (ADR 0001, decision 2). -->
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The bundle contract's schema is the source of truth for the manifest's patterns (ADR 0001, rule 1). -->
+    <EmbeddedResource Include="../../../contracts/bundle/bundle.schema.json" LogicalName="contracts/bundle/bundle.schema.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Quorfee.Core.Tests" />
+  </ItemGroup>
+
+</Project>

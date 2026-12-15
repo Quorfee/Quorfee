@@ -1,0 +1,7 @@
+<Project>
+  <!-- Exact versions of every package the core uses. The library itself uses none; this is for its tests.
+       A new package needs a reason and a licence that allows Quorfee's (ADR 0001, rule 6). -->
+  <ItemGroup>
+    <PackageVersion Include="xunit.v3" Version="[4.0.4]" />
+  </ItemGroup>
+</Project>

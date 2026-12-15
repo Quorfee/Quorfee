@@ -1,0 +1,23 @@
+<Project>
+  <!-- Settings every project in the core shares (ADR 0001). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- Every package is pinned, with a lock file that CI restores from (ADR 0001, rule 6). -->
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- Packages come from nuget.org only (nuget.config). Some builds of the SDK, such as Ubuntu's, also add a
+         folder of their own copies of packages, which are not byte for byte nuget.org's and so break the lock file. -->
+    <DisableImplicitLibraryPacksFolder>true</DisableImplicitLibraryPacksFolder>
+    <!-- The SDK's source-link step reads the repository's version control, which ties the build to one kind of
+         repository and can't read this one's (ADR 0010: the core never assumes a version control system). -->
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <EnableSourceLink>false</EnableSourceLink>
+  </PropertyGroup>
+</Project>
