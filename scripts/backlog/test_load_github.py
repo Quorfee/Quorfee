@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Quorfee contributors
+#
+# SPDX-License-Identifier: MPL-2.0
+
 """Tests for load_github.py against an in-memory fake of the GitHub REST API.
 
 Run: python -m unittest scripts/backlog/test_load_github.py   (standard library only)

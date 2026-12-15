@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Quorfee contributors
+#
+# SPDX-License-Identifier: MPL-2.0
+
 """Build a Quorfee bundle release from this repository (M1-01.T2; the contract is contracts/bundle/).
 
 A bundle is built from the areas `contracts`, `roles`, `skills`, `workflows` and `templates`, and nothing

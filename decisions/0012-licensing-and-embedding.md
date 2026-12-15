@@ -114,7 +114,9 @@ In **every** option, generated app code carries no Quorfee obligation (M0-04.R2)
 
 **Keeping them apart in the repository.**
 - A `LICENSE` file at the root (MPL 2.0) states the default, and a `LICENSE` file in each area with a different licence states that area's.
+<!-- REUSE-IgnoreStart: the line below shows an identifier as an example; it declares nothing. -->
 - Every source file carries a one-line licence identifier in the standard format (`SPDX-License-Identifier: MPL-2.0`). Documentation carries it in a footer or a folder-level file.
+<!-- REUSE-IgnoreEnd -->
 - The repository follows the REUSE specification, an open, tool-checkable way of recording every file's licence. M0-03's CI checks it, so a file with no licence, or the wrong one for its area, fails.
 - The bundle build (M1-01) includes only the bundle's areas, each file with its area's licence, and checks it.
 

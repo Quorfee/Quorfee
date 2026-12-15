@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Quorfee contributors
+#
+# SPDX-License-Identifier: MPL-2.0
+
 """Tests for the bundle contract, contracts/bundle/ (M1-01.T1).
 
 Checks that the schema is a well-formed JSON Schema document, and that the

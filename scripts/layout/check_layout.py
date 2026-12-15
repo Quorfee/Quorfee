@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Quorfee contributors
+#
+# SPDX-License-Identifier: MPL-2.0
+
 """Check Quorfee's repository against its layout's dependency rule (M0-03.T1).
 
 The rule is ADR 0008's (decisions/0008-quorfee-repository-layout.md), with the

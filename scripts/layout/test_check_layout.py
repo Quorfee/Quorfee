@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Quorfee contributors
+#
+# SPDX-License-Identifier: MPL-2.0
+
 """Tests for the dependency-rule check (M0-03.T1, for M0-03.V1).
 
 Run: python -m unittest scripts/layout/test_check_layout.py   (standard library only)

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Quorfee contributors
+//
+// SPDX-License-Identifier: MPL-2.0
+
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Quorfee contributors
+//
+// SPDX-License-Identifier: MPL-2.0
+
 using System.Security.Cryptography;
 
 namespace Quorfee.Core.Bundles;

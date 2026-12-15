@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Quorfee contributors
+#
+# SPDX-License-Identifier: MPL-2.0
+
 """Load the lightweight backlog into GitHub issues (Change 0004).
 
 Creates one issue per Feature and one per Task, makes each Task a sub-issue of
