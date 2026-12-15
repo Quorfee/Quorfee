@@ -45,6 +45,8 @@ The owner, or whoever sets up the suite, gives their AI tool one prompt, such as
 
 The pack's files sit at the fixed paths their platform needs, outside `.quorfee/`, as [ADR 0009](../../../decisions/0009-suite-and-app-repository-layouts.md) allows for "files a tool needs at its own fixed path, placed by their adapters".
 
+**Where the packs come from.** Every release of Quorfee ships the instruction packs beside the bundle, generated from the same source at the same time (M10-03). The starter (M2-08) stays free of adapters, so the packs are offered beside it, never inside it, and the starter says where they are. The owner takes the pack for the AI tool they use.
+
 ## Decisions made beyond the requirements
 
 Recorded so the next change reads them rather than re-deciding them ([CONSISTENCY.md](../../../CONSISTENCY.md)):
@@ -56,3 +58,4 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 5. **Pulling in never installs `quorfee` by itself.** If the command line tool is missing, the AI tool stops and says so, rather than installing or substituting something without the person's say ([INFORMED_CHOICE.md](../../../INFORMED_CHOICE.md)).
 6. **`init` runs with `--non-interactive`**, because the AI tool, not the person, is at the command line. The profile interview (M2-01) will need its own way to reach the person through the AI tool.
 7. **The packs are MIT No Attribution** (the owner's choice, 15 December 2026). The source and every adapter's templates are copied into owners' repositories, so what they make carries no conditions, as with the bundle's templates ([ADR 0012](../../../decisions/0012-licensing-and-embedding.md)). The source is the one file under contracts with a licence other than MPL 2.0, so it has an `instructions.md.license` file beside it that says so, which the bundle carries with it.
+8. **The packs ship beside the bundle and the starter, never inside them** (the owner's choice, 15 December 2026). Both hold no adapter (M1-01.R3, M2-08.R1), and an instruction pack is an adapter, so it is offered next to them in each release.

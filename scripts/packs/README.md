@@ -19,6 +19,6 @@ The tests include **M1-03.V2**: every pack generated from this repository starts
 Recorded so the next change reads them rather than re-deciding them ([CONSISTENCY.md](../../CONSISTENCY.md)):
 
 1. **The builder is here, not in an adapter.** It reads the contract and every instruction pack adapter, and an adapter may depend only on itself and on contracts ([ADR 0008](../../decisions/0008-quorfee-repository-layout.md)). It is Python, like the bundle builder.
-2. **Generated packs aren't committed.** They are made from the source whenever they are needed, so they can't drift from it. Where they are published for owners is a release concern (M10-03), raised with the owner in the pull request that adds this builder.
+2. **Generated packs aren't committed.** They are made from the source whenever they are needed, so they can't drift from it. Each release ships them beside the bundle and beside the starter, never inside either (the owner's choice, 15 December 2026; M10-03 and M2-08 build it).
 3. **The instruction pack adapters have no tests of their own.** They are templates with no program; these tests generate and check every one of them.
 4. **The rules are found by their wording.** A pack starts with the two rules when, after any front matter and the title, its first two lines are list items 1 and 2 that start with "**Examples are not specifications.**" and "**Requirements stay free of technology.**". Rewording either rule in the source needs the same change here.
