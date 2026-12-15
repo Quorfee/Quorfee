@@ -115,17 +115,35 @@ class TheToolServer(unittest.TestCase):
     def input_schema(self, tool: str) -> dict:
         return {"$schema": self.contract["$schema"], "$defs": self.contract["$defs"], "$ref": f"#/$defs/inputs/{tool}"}
 
-    def make_token(self, name: str, owner: bool) -> str:
-        done = subprocess.run(
-            [*COMMAND, "--json", "token", "--name", name],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            env=self.environment(),
-            timeout=60,
+    def start(self, *args: str, token: str | None = None, stdin=subprocess.PIPE) -> subprocess.Popen:
+        """Starts the program under test, the only place these tests do."""
+        # The command is the program under test, which the person running these tests names in QUORFEE_CLI, and
+        # the arguments are this file's own. It runs from an argument list with no shell, so nothing is injected.
+        return subprocess.Popen(  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
+            [  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args
+                *COMMAND,
+                *args,
+            ],
+            stdin=stdin,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env=self.environment(token),
         )
-        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        output = json.loads(done.stdout)
+
+    def run_to_end(self, *args: str, token: str | None = None, input_text: str = "") -> tuple[int, str, str]:
+        process = self.start(*args, token=token)
+        try:
+            out, err = process.communicate(input_text.encode("utf-8"), timeout=60)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.communicate()
+            self.fail(f"quorfee {' '.join(args)} didn't finish within 60 seconds")
+        return process.returncode, out.decode("utf-8"), err.decode("utf-8")
+
+    def make_token(self, name: str, owner: bool) -> str:
+        code, out, err = self.run_to_end("--json", "token", "--name", name)
+        self.assertEqual(code, 0, out + err)
+        output = json.loads(out)
         self.validate(output, self.cli_schema)
         self.assertEqual(output["caller"]["owner"], owner)
         self.assertRegex(output["token"], r"^qft_[A-Za-z0-9_-]{43}$")
@@ -141,18 +159,18 @@ class TheToolServer(unittest.TestCase):
 
     def mcp(self, token: str | None, *messages: dict, repository: Path | None = None) -> list[dict]:
         lines = "".join(json.dumps(m) + "\n" for m in messages)
-        done = subprocess.run(
-            [*COMMAND, "serve", "--repository", str(repository or self.work / "suite"), "--bundle", str(self.bundle)],
-            input=lines,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            env=self.environment(token),
-            timeout=60,
+        code, out, err = self.run_to_end(
+            "serve",
+            "--repository",
+            str(repository or self.work / "suite"),
+            "--bundle",
+            str(self.bundle),
+            token=token,
+            input_text=lines,
         )
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertNotRegex(done.stdout, RUNTIME_TERMS)
-        return [json.loads(line) for line in done.stdout.splitlines() if line]
+        self.assertEqual(code, 0, err)
+        self.assertNotRegex(out, RUNTIME_TERMS)
+        return [json.loads(line) for line in out.splitlines() if line]
 
     @staticmethod
     def initialize(version: str = "2025-06-18") -> dict:
@@ -259,35 +277,37 @@ class TheToolServer(unittest.TestCase):
 
     def serve_http(self) -> tuple[subprocess.Popen, str]:
         port = free_port()
-        process = subprocess.Popen(
-            [
-                *COMMAND,
-                "serve",
-                "--http",
-                "--port",
-                str(port),
-                "--repository",
-                str(self.work / "suite"),
-                "--bundle",
-                str(self.bundle),
-            ],
+        process = self.start(
+            "serve",
+            "--http",
+            "--port",
+            str(port),
+            "--repository",
+            str(self.work / "suite"),
+            "--bundle",
+            str(self.bundle),
             stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            env=self.environment(),
         )
         self.addCleanup(self.stop, process)
         base = f"http://localhost:{port}/"
+        # Ready once it answers, at localhost as a client finds it: the listener may have taken localhost's IPv6
+        # address, its IPv4 one, or both, so probing one address of our own choosing could wait forever.
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
             if process.poll() is not None:
                 self.fail(f"quorfee serve --http ended early: {process.stderr.read().decode('utf-8', 'replace')}")
             try:
-                with socket.create_connection(("127.0.0.1", port), timeout=1):
-                    return process, base
+                LOCAL.open(base + "tools", timeout=2).close()
+                return process, base
+            except urllib.error.HTTPError:
+                return process, base
             except OSError:
                 time.sleep(0.2)
-        self.fail("quorfee serve --http didn't start listening within 30 seconds")
+        process.kill()
+        _, err = process.communicate()
+        self.fail(
+            "quorfee serve --http didn't answer at localhost within 30 seconds: " + err.decode("utf-8", "replace")
+        )
 
     @staticmethod
     def stop(process: subprocess.Popen) -> None:
