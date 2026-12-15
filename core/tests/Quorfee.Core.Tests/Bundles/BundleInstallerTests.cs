@@ -167,6 +167,19 @@ public sealed class BundleInstallerTests : IDisposable
     }
 
     [Fact]
+    public void Reinstalling_a_valid_installation_changes_nothing_not_even_a_timestamp()
+    {
+        var release = TestRelease.Write(scratch.Make("r1"), "1.0.0");
+        installer.Install(release);
+        var before = TestRelease.Freeze(installer.Root);
+
+        var result = installer.Reinstall(release);
+
+        Assert.Equal(BundleOutcome.Unchanged, result.Outcome);
+        Assert.Equal(before, TestRelease.Snapshot(installer.Root));
+    }
+
+    [Fact]
     public void Reinstalling_a_different_release_is_refused()
     {
         installer.Install(TestRelease.Write(scratch.Make("r1"), "1.0.0"));
@@ -287,6 +300,50 @@ public sealed class BundleInstallerTests : IDisposable
     }
 
     [Fact]
+    public void A_failed_upgrade_leaves_the_installation_and_keeps_the_earlier_rollback_copy()
+    {
+        installer.Install(TestRelease.Write(scratch.Make("r1"), "1.0.0"));
+        installer.Upgrade(TestRelease.Write(scratch.Make("r2"), "1.1.0"));
+        var before = Hashes(installer.Root);
+
+        // The swap fails part-way: the manifest and the contracts folder are already in place when the roles folder fails.
+        var failing = new BundleInstaller(repository)
+        {
+            BeforeMoveIn = target =>
+            {
+                if (Path.GetFileName(target) == "roles")
+                {
+                    throw new IOException("the disk is full");
+                }
+            },
+        };
+        var result = failing.Upgrade(TestRelease.Write(scratch.Make("r3"), "1.2.0"));
+
+        Assert.Equal(BundleOutcome.Failed, result.Outcome);
+        Assert.Contains(result.Problems, p => p.Code == "step-failed");
+        Assert.Equal(before, Hashes(installer.Root));
+        Assert.Equal("1.1.0", installer.Check().Manifest!.Version.Text);
+        Assert.True(installer.CanRollBack);
+
+        Assert.Equal(BundleOutcome.RolledBack, installer.RollBack().Outcome);
+        Assert.Equal("1.0.0", installer.Check().Manifest!.Version.Text);
+    }
+
+    [Fact]
+    public void Each_upgrade_keeps_the_installation_it_replaced()
+    {
+        installer.Install(TestRelease.Write(scratch.Make("r1"), "1.0.0"));
+        installer.Upgrade(TestRelease.Write(scratch.Make("r2"), "1.1.0"));
+        installer.Upgrade(TestRelease.Write(scratch.Make("r3"), "1.2.0"));
+
+        Assert.Equal(BundleOutcome.RolledBack, installer.RollBack().Outcome);
+        Assert.Equal("1.1.0", installer.Check().Manifest!.Version.Text);
+        Assert.True(installer.Check().IsValid);
+        string[] expected = [BundleContract.ManifestName, .. BundleContract.Folders];
+        Assert.Equal(expected.Order(StringComparer.Ordinal), Directory.EnumerateFileSystemEntries(installer.Root).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void A_stale_staging_folder_from_an_interrupted_step_is_cleared()
     {
         var staging = Path.Combine(installer.Root, ".staging", "roles");
@@ -297,6 +354,9 @@ public sealed class BundleInstallerTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(installer.Root, ".staging")));
         Assert.True(installer.Check().IsValid);
     }
+
+    private static Dictionary<string, string> Hashes(string directory) =>
+        TestRelease.Snapshot(directory).ToDictionary(e => e.Key, e => e.Value.Hash);
 
     private static void Tamper(string release, string tampering)
     {

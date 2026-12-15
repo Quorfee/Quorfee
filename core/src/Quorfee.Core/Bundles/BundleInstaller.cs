@@ -43,7 +43,7 @@ public sealed record BundleResult(BundleOutcome Outcome, BundleManifest? Install
 /// </summary>
 /// <remarks>
 /// The installation an upgrade replaces is kept in <c>.quorfee/previous/</c> until the next upgrade or a roll back,
-/// so rolling back needs nothing outside the repository.
+/// so rolling back needs nothing outside the repository. An upgrade that fails keeps the copy that was there.
 /// </remarks>
 public sealed class BundleInstaller
 {
@@ -52,6 +52,7 @@ public sealed class BundleInstaller
 
     private const string StagingFolder = ".staging";
     private const string OutgoingFolder = ".outgoing";
+    private const string RetiringFolder = ".retiring";
 
     public BundleInstaller(string repositoryRoot)
     {
@@ -60,6 +61,12 @@ public sealed class BundleInstaller
 
     /// <summary>The installation's folder, <c>.quorfee/</c> in the repository.</summary>
     public string Root { get; }
+
+    /// <summary>
+    /// For tests only: called with each entry's target just before it is moved into place, so a test can make a
+    /// step fail part-way through the swap.
+    /// </summary>
+    internal Action<string>? BeforeMoveIn { get; init; }
 
     private string Previous => Path.Combine(Root, PreviousFolder);
 
@@ -200,11 +207,12 @@ public sealed class BundleInstaller
     }
 
     // Copies the source into a staging folder and checks the copy, then swaps it in. If the swap fails part-way,
-    // the entries moved out are moved back, so the installation is never left half of each.
+    // the entries moved out are moved back, so the installation is never left half of each. An upgrade keeps what it
+    // replaced as the new rollback copy only once the swap has succeeded, so a failed upgrade keeps the earlier one.
     private BundleResult Replace(string source, BundleManifest manifest, bool keepPrevious, BundleOutcome outcome)
     {
         var staging = Path.Combine(Root, StagingFolder);
-        var outgoing = keepPrevious ? Previous : Path.Combine(Root, OutgoingFolder);
+        var outgoing = Path.Combine(Root, OutgoingFolder);
         var movedOut = new List<(string From, string To)>();
         var movedIn = new List<string>();
         try
@@ -219,12 +227,8 @@ public sealed class BundleInstaller
                 return new(BundleOutcome.Failed, null, [.. staged.Problems, new("copy-failed", null, "The release didn't copy intact. Nothing was changed.")]);
             }
 
-            if (keepPrevious)
-            {
-                DeleteIfPresent(Previous);
-            }
-
             DeleteIfPresent(outgoing);
+            DeleteIfPresent(Path.Combine(Root, RetiringFolder));
             Directory.CreateDirectory(outgoing);
             foreach (var entry in Entries(Root))
             {
@@ -238,18 +242,21 @@ public sealed class BundleInstaller
             foreach (var entry in Entries(staging))
             {
                 var target = Path.Combine(Root, Path.GetFileName(entry));
+                BeforeMoveIn?.Invoke(target);
                 if (Move(entry, target))
                 {
                     movedIn.Add(target);
                 }
             }
 
-            DeleteIfPresent(staging);
-            if (!keepPrevious)
+            if (keepPrevious)
             {
-                DeleteIfPresent(outgoing);
+                KeepAsPrevious(outgoing);
             }
 
+            // The step has succeeded. What is left is tidying up, which a later step does again if it fails here.
+            TryDelete(staging);
+            TryDelete(outgoing);
             return new(outcome, manifest, []);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -259,19 +266,43 @@ public sealed class BundleInstaller
                 TryDelete(entry);
             }
 
+            var allBack = true;
             foreach (var (from, to) in movedOut)
             {
-                TryMove(to, from);
+                allBack &= TryMove(to, from);
             }
 
             TryDelete(staging);
-            if (!keepPrevious)
+            if (allBack)
             {
                 TryDelete(outgoing);
             }
 
             return new(BundleOutcome.Failed, null, [new("step-failed", null, $"The step failed part-way and the installation was put back as it was: {e.Message}")]);
         }
+    }
+
+    // Makes the installation just replaced the rollback copy. The earlier copy is renamed aside first, and is put
+    // back if the new one can't take its place, so there is always one rollback copy whatever fails.
+    private void KeepAsPrevious(string outgoing)
+    {
+        var retiring = Path.Combine(Root, RetiringFolder);
+        var hadPrevious = Move(Previous, retiring);
+        try
+        {
+            Directory.Move(outgoing, Previous);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            if (hadPrevious)
+            {
+                TryMove(retiring, Previous);
+            }
+
+            throw;
+        }
+
+        TryDelete(retiring);
     }
 
     // Copies only what the manifest lists, so nothing else can come along with a release.
@@ -331,15 +362,17 @@ public sealed class BundleInstaller
         }
     }
 
-    private static void TryMove(string from, string to)
+    private static bool TryMove(string from, string to)
     {
         try
         {
             Move(from, to);
+            return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // Best effort; a later check reports anything left out of place.
+            return false;
         }
     }
 
