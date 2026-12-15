@@ -199,16 +199,21 @@ jobs:
         run: |
           outcome=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" --jq '
             [.jobs[] | select(.name == "osx-arm64")][0]
-            | if .conclusion == "success" then "passed"
+            | if . == null then "missing"
+              elif .conclusion == "success" then "passed"
               elif (.steps | length) == 0 and ((.runner_name // "") == "") then "no-runner"
               else "failed" end')
           echo "osx-arm64, first attempt: ${outcome}"
           echo "outcome=${outcome}" >> "$GITHUB_OUTPUT"
 
   osx-arm64-retry:
-    name: osx-arm64 retry
+    # Named from the matrix, so GitHub doesn't add the matrix's values to the
+    # name, and the result job finds it by exactly "osx-arm64 retry".
+    name: ${{ matrix.rid }} retry
     needs: osx-arm64-check
-    if: needs.osx-arm64-check.outputs.outcome == 'no-runner'
+    # !cancelled() replaces the success() GitHub would otherwise add, which is
+    # false whenever the osx-arm64 job it follows got no runner (decision 15).
+    if: ${{ !cancelled() && needs.osx-arm64-check.outputs.outcome == 'no-runner' }}
     runs-on: macos-15
     timeout-minutes: 30
     continue-on-error: true
@@ -229,6 +234,7 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           FIRST: ${{ needs.osx-arm64-check.outputs.outcome }}
+          RETRY: ${{ needs.osx-arm64-retry.result }}
         run: |
           case "$FIRST" in
             passed) echo "osx-arm64 passed."; exit 0 ;;
@@ -237,12 +243,17 @@ jobs:
               exit 1 ;;
             no-runner) ;;
             *)
-              echo "::error title=osx-arm64 unknown::The runner check reported no outcome. See the osx-arm64 runner check job."
+              echo "::error title=osx-arm64 unknown::The runner check reported no outcome (${FIRST:-none}). See the osx-arm64 runner check job."
               exit 1 ;;
           esac
+          if [ "$RETRY" = "skipped" ]; then
+            echo "::error title=osx-arm64 not retried::The first osx-arm64 job got no runner, but its retry didn't run. See the osx-arm64 retry job's condition."
+            exit 1
+          fi
           retry=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" --jq '
             [.jobs[] | select(.name == "osx-arm64 retry")][0]
-            | if .conclusion == "success" then "passed"
+            | if . == null then "missing"
+              elif .conclusion == "success" then "passed"
               elif (.steps | length) == 0 and ((.runner_name // "") == "") then "no-runner"
               else "failed" end')
           echo "osx-arm64, retry: ${retry}"
@@ -253,6 +264,9 @@ jobs:
               echo "::warning title=osx-arm64 skipped::${message}"
               echo "### osx-arm64 skipped" >> "$GITHUB_STEP_SUMMARY"
               echo "${message}" >> "$GITHUB_STEP_SUMMARY" ;;
+            missing)
+              echo "::error title=osx-arm64 retry not found::No job named \"osx-arm64 retry\" is in this run, so the retry can't be checked."
+              exit 1 ;;
             *)
               echo "::error title=osx-arm64 failed::The osx-arm64 retry ran and failed. See the osx-arm64 retry job."
               exit 1 ;;
