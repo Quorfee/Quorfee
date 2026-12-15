@@ -1,0 +1,41 @@
+# Which licence covers each file in this repository (ADR 0012, Owner's decisions), in the
+# REUSE format (https://reuse.software). CI checks it with `reuse lint`: a file with no licence fails.
+# The full licence texts are in LICENSES/. When several entries match a file, the last one wins.
+version = 1
+
+# The default: the engine and the bundle (core, adapters, conformance, scripts, spikes, contracts,
+# roles, skills, workflows, and the repository's own configuration).
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 David Billingham (Quorfee)"
+SPDX-License-Identifier = "MPL-2.0"
+
+# The bundle's templates: owners' own documents made from them carry no conditions.
+[[annotations]]
+path = "templates/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 David Billingham (Quorfee)"
+SPDX-License-Identifier = "MIT-0"
+
+# The sample domains: test data people may copy.
+[[annotations]]
+path = "samples/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 David Billingham (Quorfee)"
+SPDX-License-Identifier = "Apache-2.0"
+
+# Documentation: the Vision and idea documents and the working documents at the root, and the
+# documentation areas. A README inside a code or bundle area takes that area's licence.
+[[annotations]]
+path = ["*.md", "docs/**", "decisions/**", "changes/**", "backlog/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 David Billingham (Quorfee)"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# Files copied unchanged from the .NET Blazor Web App template into the feasibility spike.
+[[annotations]]
+path = ["spikes/**/Components/Layout/ReconnectModal.razor", "spikes/**/Components/Layout/ReconnectModal.razor.css", "spikes/**/Components/Layout/ReconnectModal.razor.js", "spikes/**/Components/Pages/Error.razor"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = ".NET Foundation and Contributors"
+SPDX-License-Identifier = "MIT"

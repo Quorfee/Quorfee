@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 David Billingham (Quorfee)
+#
+# SPDX-License-Identifier: MPL-2.0
+
 """Split the old ISSUES.md backlog into the lightweight layout (Change 0004).
 
 One-off conversion. Reads the Feature / Requirement / Task / Test backlog in

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 David Billingham (Quorfee)
+//
+// SPDX-License-Identifier: MPL-2.0
+
 namespace Quorfee.Core.Bundles;
 
 /// <summary>What a step did.</summary>

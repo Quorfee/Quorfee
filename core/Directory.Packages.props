@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 David Billingham (Quorfee)
+
+SPDX-License-Identifier: MPL-2.0
+-->
+
 <Project>
   <!-- Exact versions of every package the core uses. The library itself uses none; this is for its tests.
        A new package needs a reason and a licence that allows Quorfee's (ADR 0001, rule 6). -->

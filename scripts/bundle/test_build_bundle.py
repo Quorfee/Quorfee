@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 David Billingham (Quorfee)
+#
+# SPDX-License-Identifier: MPL-2.0
+
 """Tests for the bundle builder, and M1-01.V2 on a bundle built from this repository.
 
 Run: python -m unittest scripts/bundle/test_build_bundle.py

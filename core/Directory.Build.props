@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 David Billingham (Quorfee)
+
+SPDX-License-Identifier: MPL-2.0
+-->
+
 <Project>
   <!-- Settings every project in the core shares (ADR 0001). -->
   <PropertyGroup>
