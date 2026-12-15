@@ -8,7 +8,7 @@
 | **Licences** | Fails when any file has no licence or copyright line, or names a licence whose text isn't in `LICENSES/` ([ADR 0012](../../decisions/0012-licensing-and-embedding.md); the map is [`REUSE.toml`](../../REUSE.toml)) | `reuse lint` ([REUSE](https://reuse.software)) |
 | **Lint and format** | Lints the repository's Python for bugs, and checks its formatting | ruff (MIT), configured in [`ruff.toml`](../../ruff.toml) |
 | **Test** | Runs every `test_*.py` under `scripts/`. The tests that validate against the contracts' schemas must run, not be skipped | Python's `unittest`, and `jsonschema` for those tests |
-| **Build and test the core** | Restores from lock files, builds with warnings as errors, tests, and checks formatting. It fails if `core/global.json` doesn't pin the SDK. If `core/` ever has no solution, it says so and passes | The .NET SDK pinned in `core/global.json` ([ADR 0001](../../decisions/0001-core-and-cli-language.md)) |
+| **Build and test the core** | Restores from lock files, builds with warnings as errors, tests, and checks formatting. Then runs the conformance tests in `conformance/` against the `quorfee` tool it built, driving it only through its contract. It fails if `core/global.json` doesn't pin the SDK. If `core/` ever has no solution, it says so and passes | The .NET SDK pinned in `core/global.json` ([ADR 0001](../../decisions/0001-core-and-cli-language.md)) |
 | **Secret scan** | Scans the whole history, not just the change | gitleaks (MIT) |
 | **Dependency scan** | Checks every lock file outside `spikes/` against the open OSV vulnerability database | OSV-Scanner (Apache 2.0) |
 | **Static security analysis** | Runs the security rules for every language, pinned to one commit of the rules, so an adapter in any language is covered | Semgrep Community Edition (LGPL 2.1), with the Semgrep rules (Semgrep Rules License v1.0) |
@@ -25,7 +25,7 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 5. **The finished backlog scripts keep their formatting.** `scripts/backlog/` was one-off tooling, already run ([Change 0004](../../changes/0004-lightweight-backlog.md)). It is linted, with three style rules switched off for it, but not reformatted ([`ruff.toml`](../../ruff.toml)).
 6. **Lint finds bugs, not style.** ruff runs pycodestyle's error rules, pyflakes and bugbear (`E4`, `E7`, `E9`, `F`, `B`), with 120-character lines.
 7. **No telemetry from the tools.** The .NET SDK and its test platform would otherwise report usage to their maker. CI switches both off, in keeping with [docs/PRIVACY.md](../../docs/PRIVACY.md) (M1-01.T2).
-8. **Not yet covered:** adapters' own builds and tests, and the conformance suite. Each is added to CI by the Feature that writes its first code (M4-03 for adapters; M1-02 for the conformance runner).
+8. **Not yet covered:** adapters' own builds and tests, added by the Feature that writes their first code (M4-03). The conformance runner was added by M1-02.T1, in the core's job, since it needs the tool that job builds; M1-02.T2 runs it on each operating system against the native binaries.
 
 ## Updating a pin
 
