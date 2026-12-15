@@ -51,3 +51,4 @@ around a limit quietly, and never default to a paid option. Write "none" if ther
 - [ ] **Secrets:** none. No secret or owner's live data is in the change.
 - [ ] **No leaks between layers:** each change sits in the layer whose job it is ([LAYERS.md](https://github.com/Quorfee/Quorfee/blob/main/LAYERS.md)), and any leak that seemed necessary is raised above as a challenge or an informer.
 - [ ] **Security note:** written above, where security is touched.
+- [ ] **Contributor Licence Agreement:** I accept the [Quorfee Contributor Licence Agreement](https://github.com/Quorfee/Quorfee/blob/main/CLA.md) for this contribution and any later ones. *(Not needed for the maintainer's own work, or for agent sessions working for the maintainer: tick it or delete it.)*
