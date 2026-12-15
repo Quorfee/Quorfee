@@ -124,7 +124,8 @@ jobs:
           retention-days: 14
       - name: Remove every copy of .NET from the runner
         run: |
-          as_admin() { if command -v sudo >/dev/null; then sudo "$@"; else "$@"; fi; }
+          # Windows runners already run as an administrator, and Windows 11's own sudo is switched off.
+          as_admin() { if [ "$RUNNER_OS" = "Windows" ]; then "$@"; else sudo "$@"; fi; }
           folders=(/usr/share/dotnet /usr/lib/dotnet /usr/local/share/dotnet /opt/dotnet "$HOME/.dotnet"
                    "/c/Program Files/dotnet" "/c/Program Files (x86)/dotnet")
           [ -n "${DOTNET_ROOT:-}" ] && folders+=("$DOTNET_ROOT")
