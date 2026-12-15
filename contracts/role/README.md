@@ -23,6 +23,7 @@ Markdown with a front matter block ([ADR 0004](../../decisions/0004-document-for
 | `group` | `managerial`, `supportive` or `operational`: a group of roles, not a technical layer ([MANAGERIAL.md](../../MANAGERIAL.md), [SUPPORTIVE.md](../../SUPPORTIVE.md), [OPERATIONAL.md](../../OPERATIONAL.md)) |
 | `responsibilities` | The ids of the responsibilities the role holds, at least one, each from the catalogue ([responsibility contract](../responsibilities/README.md)) |
 | `skills` | *Optional.* The ids of the process skills the role uses (M3-02). None if left out. Technology skills are never listed: they come from the adapters the profile pins, and load only in building steps (M3-02.R2) |
+| `retired` | *Optional.* `true` when the role is retired ([Change 0007](../../changes/0007-retired-roles-and-responsibilities.md)). Left out, or `false`, means in use |
 
 The body is for people, and for the AI roles that read it: what the role is for and how it works with the others. Nothing in it is read by a machine.
 
@@ -34,7 +35,7 @@ The body is for people, and for the AI roles that read it: what the role is for 
 
 1. **The file is named after its id**: `<id>.md`.
 2. **Ids are unique** among the roles a suite or app uses: Quorfee's defaults, the suite's own, and an app's additions. A suite's manifest with the same id as a default **replaces** the default for that suite, through a Change ([ADR 0009](../../decisions/0009-suite-and-app-repository-layouts.md)). An app never replaces one; it may only add roles of its own.
-3. **An id never changes, and is never reused** for something else, even once retired. Renaming a role changes `name`.
+3. **An id never changes, and is never reused** for something else, even once retired. Renaming a role changes `name`. A retired role keeps its manifest, marked `retired: true`, so its id stays taken; it is out of use, and holds nothing for rules 5 and 6 ([Change 0007](../../changes/0007-retired-roles-and-responsibilities.md)). A suite retires a default role with a manifest of the same id in its own folder, marked retired (rule 2).
 4. **Every responsibility is in the catalogue** the suite or app uses. A manifest naming an unknown responsibility is refused.
 5. **A role never holds an incompatible pair** ([responsibility contract](../responsibilities/README.md), rule 6) unless the profile records an informed choice naming the pair, who decided and why (M3-01.R2).
 6. **Every responsibility in the catalogue is held by at least one role.** Retiring, splitting or merging roles in a way that leaves one with no role is refused.
@@ -51,8 +52,8 @@ All through a Change, and none of them touches the core or a workflow:
 
 - **Add** a role: add a manifest.
 - **Rename** a role: change its `name`. The id stays.
-- **Split** a role: add a manifest for each new role, sharing out the old role's responsibilities, and retire the old one.
-- **Merge** roles: add one manifest holding the responsibilities of both, and retire the old ones. A merge that brings an incompatible pair together needs an informed choice (rule 5).
+- **Split** a role: add a manifest for each new role, sharing out the old role's responsibilities, and mark the old one `retired: true`.
+- **Merge** roles: add one manifest holding the responsibilities of both, and mark the old ones `retired: true`. A merge that brings an incompatible pair together needs an informed choice (rule 5).
 - **Move a responsibility**: edit both manifests in the same Change, so it is never left with no role (rule 6).
 
 ## Worked examples
@@ -66,5 +67,5 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 1. **A role holds at least one responsibility.** A role with none can do nothing a gate or a tool permission asks for, so it is refused rather than allowed to exist unused.
 2. **`skills` is optional**, and left out means none, so a role can be written before its skills exist (M3-02).
 3. **The file is named after its id**, as for responsibilities.
-4. **No field marks a retired role**, as for responsibilities: raised with the owner in the pull request that adds this contract.
+4. **`retired` marks a retired role**, as for responsibilities, added by the owner's decision in [Change 0007](../../changes/0007-retired-roles-and-responsibilities.md). It is optional, so `role/1` stays and every manifest valid before is valid still.
 5. **Strings are quoted in the examples**, and `format` and `group` are left unquoted: neither can be read as anything else.
