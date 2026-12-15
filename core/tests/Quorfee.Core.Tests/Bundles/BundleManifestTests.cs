@@ -57,6 +57,56 @@ public sealed class BundleManifestTests
         Assert.Contains(Problems(json), p => p.Code == "format-unknown");
     }
 
+    [Fact]
+    public void Knows_the_format_versions_of_the_contracts_built_into_it()
+    {
+        Assert.Equal(1, BundleContract.KnownFormats["bundle"]);
+    }
+
+    [Theory]
+    [InlineData("bundle", 2)] // A kind the core knows, at a version it doesn't.
+    [InlineData("not-a-contract", 1)] // A kind the core doesn't know at all.
+    public void A_bundle_carrying_a_format_version_the_core_does_not_know_is_refused(string kind, int major)
+    {
+        // The bundle contract's rule 7: refused, never guessed at.
+        var json = Valid();
+        json["formats"]![kind] = major;
+        Reseal(json);
+
+        Assert.Contains(Problems(json), p => p.Code == "format-unknown" && p.Message.Contains(kind, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("id", 64)]
+    [InlineData("version", 64)]
+    public void Refuses_an_id_or_version_longer_than_the_schema_allows(string field, int limit)
+    {
+        var atLimit = field == "id" ? new string('a', limit) : "1.0.0-" + new string('a', limit - 6);
+        var json = Valid();
+        json[field] = atLimit;
+        Reseal(json);
+        Assert.Empty(Problems(json));
+
+        json[field] = atLimit + "a";
+        Reseal(json);
+        Assert.Contains(Problems(json), p => p.Code == "manifest-invalid" && p.Message.Contains($"\"{field}\"", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Refuses_a_path_longer_than_the_schema_allows()
+    {
+        // "contracts/" and 230 more characters is 240, the limit.
+        var atLimit = "contracts/" + new string('a', 230);
+        var json = Valid();
+        json["files"] = new JsonArray(new JsonObject { ["path"] = atLimit, ["sha256"] = new string('0', 64) });
+        Reseal(json);
+        Assert.DoesNotContain(Problems(json), p => p.Code == "path-invalid");
+
+        json["files"]![0]!["path"] = atLimit + "a";
+        Reseal(json);
+        Assert.Contains(Problems(json), p => p.Code == "path-invalid");
+    }
+
     [Theory]
     [InlineData("adapters" + "/storage/example/manifest.json")] // Not in a bundle: an adapter path, which must be refused.
     [InlineData("core/Engine.cs")]

@@ -81,14 +81,14 @@ public sealed class BundleManifest
         var id = String(root, "id");
         if (id is null || !BundleContract.IsId(id))
         {
-            Problem("manifest-invalid", "The manifest's \"id\" is missing, or isn't a lower-case id such as \"quorfee\".");
+            Problem("manifest-invalid", $"The manifest's \"id\" is missing, or isn't a lower-case id such as \"quorfee\" of at most {BundleContract.IdMaxLength} characters.");
         }
 
         SemanticVersion? version = null;
         var versionText = String(root, "version");
         if (versionText is null || !SemanticVersion.TryParse(versionText, out version))
         {
-            Problem("manifest-invalid", "The manifest's \"version\" is missing, or isn't a semantic version such as \"1.2.0\".");
+            Problem("manifest-invalid", $"The manifest's \"version\" is missing, or isn't a semantic version such as \"1.2.0\" of at most {BundleContract.VersionMaxLength} characters.");
         }
 
         var formats = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -104,6 +104,14 @@ public sealed class BundleManifest
                     || !entry.Value.TryGetInt32(out var major) || major < 1)
                 {
                     Problem("manifest-invalid", $"The format version for \"{entry.Name}\" must be a whole number from 1.");
+                }
+                else if (!BundleContract.KnownFormats.TryGetValue(entry.Name, out var known) || known != major)
+                {
+                    // A format version this core doesn't know is refused, never guessed at (the bundle contract's
+                    // rule 7, ADR 0004, decision 5).
+                    Problem("format-unknown", known == 0
+                        ? $"The bundle carries the \"{entry.Name}\" format, version {major}, and this version of Quorfee doesn't know that format."
+                        : $"The bundle carries the \"{entry.Name}\" format, version {major}, and this version of Quorfee reads only version {known}.");
                 }
                 else
                 {
@@ -125,7 +133,7 @@ public sealed class BundleManifest
                 var sha256 = item.ValueKind == JsonValueKind.Object ? String(item, "sha256") : null;
                 if (path is null || !BundleContract.IsPath(path))
                 {
-                    Problem("path-invalid", $"\"{path}\" isn't a path a bundle may hold: it must start with one of {string.Join(", ", BundleContract.Folders)}, use \"/\", and have no empty, \".\" or \"..\" part.");
+                    Problem("path-invalid", $"\"{path}\" isn't a path a bundle may hold: it must start with one of {string.Join(", ", BundleContract.Folders)}, use \"/\", have no empty, \".\" or \"..\" part, and be at most {BundleContract.PathMaxLength} characters.");
                 }
                 else if (sha256 is null || !BundleContract.IsSha256(sha256))
                 {

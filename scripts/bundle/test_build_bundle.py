@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -165,6 +166,8 @@ class ThisRepositorysBundle(unittest.TestCase):
         try:
             import jsonschema
         except ImportError:
+            if os.environ.get("QUORFEE_REQUIRE_JSONSCHEMA") == "1":
+                self.fail("jsonschema is not installed, and CI needs this test to run")
             self.skipTest("jsonschema is not installed")
         schema = json.loads((REPO / "contracts" / "bundle" / "bundle.schema.json").read_text(encoding="utf-8"))
         jsonschema.Draft202012Validator(schema).validate(self.manifest)
