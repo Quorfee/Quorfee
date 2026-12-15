@@ -6,6 +6,7 @@ SPDX-License-Identifier: MPL-2.0
 
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Quorfee.Cli/Quorfee.Cli.csproj" />
     <Project Path="src/Quorfee.Core/Quorfee.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
