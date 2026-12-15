@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:quorfee:contract:suite/1",
+  "title": "Quorfee suite description",
+  "description": "The front matter of a suite repository's suite.md, format suite/1: which suite this is, its name, and its current suite version. The rules a schema can't express are in this contract's README.md.",
+  "type": "object",
+  "required": ["format", "id", "name", "version"],
+  "properties": {
+    "format": {
+      "description": "The document's own format and major version.",
+      "const": "suite/1"
+    },
+    "id": {
+      "description": "The suite's id, as ADR 0004 shapes shared ids. It never changes once the suite is made.",
+      "type": "string",
+      "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$",
+      "maxLength": 64
+    },
+    "name": {
+      "description": "The suite's name, as people see it.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]*\\S[^\\u0000-\\u001f\\u007f]*$"
+    },
+    "version": {
+      "description": "The current suite version, in semantic versioning 2.0.0. Apps record which suite version they are on (ADR 0009).",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?$",
+      "maxLength": 64
+    }
+  }
+}

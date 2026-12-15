@@ -1,0 +1,16 @@
+{
+  "format": "cli/1",
+  "command": "status",
+  "outcome": "done",
+  "suite": { "id": "example-suite", "name": "Example Suite", "version": "0.1.0" },
+  "bundle": {
+    "id": "quorfee",
+    "version": "0.1.0",
+    "integrity": "3186c97cb3e00656fd3486a5886c60d4e4b12a153af45accbc0dfe2de9d280dc",
+    "valid": true,
+    "canRollBack": false
+  },
+  "profile": "not-set-up",
+  "problems": [],
+  "notices": ["The profile isn't set up yet. Quorfee's setup interview will write it."]
+}
