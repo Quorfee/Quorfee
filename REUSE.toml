@@ -8,21 +8,21 @@ version = 1
 [[annotations]]
 path = "**"
 precedence = "aggregate"
-SPDX-FileCopyrightText = "2026 Quorfee contributors"
+SPDX-FileCopyrightText = "2026 David Billingham (Quorfee)"
 SPDX-License-Identifier = "MPL-2.0"
 
 # The bundle's templates: owners' own documents made from them carry no conditions.
 [[annotations]]
 path = "templates/**"
 precedence = "aggregate"
-SPDX-FileCopyrightText = "2026 Quorfee contributors"
+SPDX-FileCopyrightText = "2026 David Billingham (Quorfee)"
 SPDX-License-Identifier = "MIT-0"
 
 # The sample domains: test data people may copy.
 [[annotations]]
 path = "samples/**"
 precedence = "aggregate"
-SPDX-FileCopyrightText = "2026 Quorfee contributors"
+SPDX-FileCopyrightText = "2026 David Billingham (Quorfee)"
 SPDX-License-Identifier = "Apache-2.0"
 
 # Documentation: the Vision and idea documents and the working documents at the root, and the
@@ -30,7 +30,7 @@ SPDX-License-Identifier = "Apache-2.0"
 [[annotations]]
 path = ["*.md", "docs/**", "decisions/**", "changes/**", "backlog/**"]
 precedence = "aggregate"
-SPDX-FileCopyrightText = "2026 Quorfee contributors"
+SPDX-FileCopyrightText = "2026 David Billingham (Quorfee)"
 SPDX-License-Identifier = "CC-BY-4.0"
 
 # Files copied unchanged from the .NET Blazor Web App template into the feasibility spike.
