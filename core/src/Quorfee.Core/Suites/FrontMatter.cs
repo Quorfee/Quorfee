@@ -10,8 +10,10 @@ using System.Text.RegularExpressions;
 namespace Quorfee.Core.Suites;
 
 /// <summary>
-/// Writes and reads a flat front matter block: one <c>key: value</c> per line, between two <c>---</c> lines, with
-/// string values only (ADR 0004, decision 1). This is all a suite description needs. Nested values, lists and the
+/// Writes and reads a flat front matter block between two <c>---</c> lines (ADR 0004, decision 1): one
+/// <c>key: value</c> per field, each value a string, a list of strings or a boolean. A list is written in brackets
+/// (<c>key: ["a", "b"]</c>) or as indented <c>- item</c> lines under <c>key:</c>. That is all a suite description, a
+/// role manifest and a responsibility need; a suite description is read with strings only. Nested values and the
 /// rest of the safe YAML subset come with <c>quorfee check</c> (M2), which reads every kind of document.
 /// </summary>
 internal static partial class FrontMatter
@@ -34,8 +36,28 @@ internal static partial class FrontMatter
     public static bool StartsWithFence(string document) =>
         document.StartsWith(Fence + "\n", StringComparison.Ordinal) || document.StartsWith(Fence + "\r\n", StringComparison.Ordinal);
 
-    /// <summary>Reads a flat front matter block. Returns null, with the reason, when it can't.</summary>
+    /// <summary>Reads a flat front matter block of string values only. Returns null, with the reason, when it can't.</summary>
     public static Dictionary<string, string>? Read(string document, out string? error)
+    {
+        var fields = ReadFields(document, typed: false, out error);
+        if (fields is null)
+        {
+            return null;
+        }
+
+        // Read untyped, every value is a string.
+        return fields.ToDictionary(field => field.Key, field => field.Value.Text!, StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// Reads a flat front matter block whose values are strings, lists of strings or booleans. Returns null, with the
+    /// reason, when it can't.
+    /// </summary>
+    public static Dictionary<string, Value>? ReadFields(string document, out string? error) =>
+        ReadFields(document, typed: true, out error);
+
+    // With typed false, every value is read as a string, exactly as before lists and booleans could be read.
+    private static Dictionary<string, Value>? ReadFields(string document, bool typed, out string? error)
     {
         error = null;
         if (!StartsWithFence(document))
@@ -45,7 +67,7 @@ internal static partial class FrontMatter
         }
 
         var lines = document.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
-        var fields = new Dictionary<string, string>(StringComparer.Ordinal);
+        var fields = new Dictionary<string, Value>(StringComparer.Ordinal);
         for (var n = 1; n < lines.Length; n++)
         {
             var line = lines[n];
@@ -54,7 +76,7 @@ internal static partial class FrontMatter
                 return fields;
             }
 
-            if (line.Trim().Length == 0 || line.TrimStart().StartsWith('#'))
+            if (IsBlank(line))
             {
                 continue;
             }
@@ -62,7 +84,7 @@ internal static partial class FrontMatter
             var match = Field().Match(line);
             if (!match.Success)
             {
-                error = $"line {n + 1} of its front matter isn't a single key: value line this version of Quorfee can read";
+                error = $"line {n + 1} of its front matter isn't a {(typed ? "" : "single ")}key: value line this version of Quorfee can read";
                 return null;
             }
 
@@ -73,10 +95,30 @@ internal static partial class FrontMatter
                 return null;
             }
 
-            var value = Scalar(match.Groups[2].Value.Trim());
+            var raw = match.Groups[2].Value.Trim();
+            Value? value;
+            if (typed && (raw.Length == 0 || raw.StartsWith('#')))
+            {
+                value = BlockList(lines, ref n);
+            }
+            else if (typed && raw.StartsWith('['))
+            {
+                var items = FlowList(raw);
+                value = items is null ? null : new Value(null, items, n + 1);
+            }
+            else if (typed && Flag(raw) is { } flag)
+            {
+                value = new Value(null, null, n + 1, flag);
+            }
+            else
+            {
+                var text = Scalar(raw);
+                value = text is null ? null : new Value(text, null, n + 1);
+            }
+
             if (value is null)
             {
-                error = $"line {n + 1} of its front matter: the value of `{key}` isn't a string";
+                error = $"line {n + 1} of its front matter: the value of `{key}` isn't a string{(typed ? ", a list of strings or true or false" : "")}";
                 return null;
             }
 
@@ -85,6 +127,118 @@ internal static partial class FrontMatter
 
         error = "its front matter block has no closing --- line";
         return null;
+    }
+
+    /// <summary>
+    /// A field's value: a string (<see cref="Text"/>), a list of strings (<see cref="Items"/>) or a boolean
+    /// (<see cref="Flag"/>).
+    /// </summary>
+    /// <param name="Line">The line of the document the field starts on, counted from 1.</param>
+    public sealed record Value(string? Text, IReadOnlyList<string>? Items, int Line, bool? Flag = null);
+
+    // A plain true or false, in any of the forms YAML 1.2's core schema reads as a boolean, with an optional comment.
+    private static bool? Flag(string raw)
+    {
+        var hash = raw.IndexOf(" #", StringComparison.Ordinal);
+        return (hash >= 0 ? raw[..hash] : raw).Trim() switch
+        {
+            "true" or "True" or "TRUE" => true,
+            "false" or "False" or "FALSE" => false,
+            _ => null,
+        };
+    }
+
+    private static bool IsBlank(string line) => line.Trim().Length == 0 || line.TrimStart().StartsWith('#');
+
+    // The indented "- item" lines after "key:", each item a string. Moves n to the last of them. A key with none is
+    // refused, as YAML would read it as null.
+    private static Value? BlockList(string[] lines, ref int n)
+    {
+        var start = n;
+        var items = new List<string>();
+        while (n + 1 < lines.Length && lines[n + 1] != Fence)
+        {
+            var next = lines[n + 1];
+            if (IsBlank(next))
+            {
+                n++;
+                continue;
+            }
+
+            var item = BlockItem().Match(next);
+            if (!item.Success)
+            {
+                break;
+            }
+
+            var text = Scalar(item.Groups[1].Value.Trim());
+            if (text is null)
+            {
+                return null;
+            }
+
+            items.Add(text);
+            n++;
+        }
+
+        return items.Count == 0 ? null : new Value(null, items, start + 1);
+    }
+
+    // A bracketed list of strings, with an optional comment after it: [], ["a", b, 'c']. Nested lists and maps are
+    // refused.
+    private static List<string>? FlowList(string raw)
+    {
+        var items = new List<string>();
+        var i = 1;
+        while (true)
+        {
+            while (i < raw.Length && raw[i] == ' ')
+            {
+                i++;
+            }
+
+            if (i < raw.Length && raw[i] == ']' && items.Count == 0)
+            {
+                return IsComment(raw[(i + 1)..]) ? items : null;
+            }
+
+            var end = i;
+            if (end < raw.Length && (raw[end] == '"' || raw[end] == '\''))
+            {
+                var close = ClosingQuote(raw[end..]);
+                if (close < 0)
+                {
+                    return null;
+                }
+
+                end += close + 1;
+            }
+
+            while (end < raw.Length && raw[end] != ',' && raw[end] != ']')
+            {
+                end++;
+            }
+
+            if (end >= raw.Length)
+            {
+                return null;
+            }
+
+            var item = raw[i..end].Trim();
+            var text = item.Contains('[') || item.Contains('{') ? null : Scalar(item);
+            if (text is null)
+            {
+                return null;
+            }
+
+            items.Add(text);
+            if (raw[end] == ']')
+            {
+                return IsComment(raw[(end + 1)..]) ? items : null;
+            }
+
+            i = end + 1;
+        }
     }
 
     // A JSON string, which YAML reads as the same double-quoted string. Only the quote, the backslash and control
@@ -171,6 +325,9 @@ internal static partial class FrontMatter
 
     [GeneratedRegex("^([A-Za-z][A-Za-z0-9_-]*):(?: (.*))?$", RegexOptions.CultureInvariant)]
     private static partial Regex Field();
+
+    [GeneratedRegex("^ +- (.*)$", RegexOptions.CultureInvariant)]
+    private static partial Regex BlockItem();
 
     // YAML 1.2's core schema: null, booleans, integers and floats.
     [GeneratedRegex(@"^(?:~|null|Null|NULL|true|True|TRUE|false|False|FALSE|[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+|[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$", RegexOptions.CultureInvariant)]

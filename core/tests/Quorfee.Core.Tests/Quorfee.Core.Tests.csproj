@@ -25,6 +25,8 @@ SPDX-License-Identifier: MPL-2.0
     <!-- The contracts' worked examples, read as test input. -->
     <None Include="../../../contracts/bundle/examples/bundle.json" Link="Contract/bundle.example.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../contracts/suite/examples/suite.md" Link="Contract/suite.example.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../contracts/role/examples/*.md" Link="Contract/roles/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../contracts/responsibilities/examples/*.md" Link="Contract/responsibilities/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
