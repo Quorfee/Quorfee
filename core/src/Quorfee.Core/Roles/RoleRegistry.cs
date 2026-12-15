@@ -69,8 +69,9 @@ public sealed class RoleRegistry
 
     /// <summary>
     /// The rules the schemas can't express, across all the documents: every pair names a catalogued responsibility
-    /// other than itself and is listed on both sides; every role holds only catalogued responsibilities and no
-    /// incompatible pair unless it is an informed choice; and every responsibility is held by a role.
+    /// other than itself and is listed on both sides; every role in use holds only catalogued responsibilities in
+    /// use and no incompatible pair unless it is an informed choice; and every responsibility in use is held by a
+    /// role in use.
     /// </summary>
     public IReadOnlyList<SuiteProblem> Check(IEnumerable<(string, string)>? informedChoices = null)
     {
@@ -96,14 +97,21 @@ public sealed class RoleRegistry
             }
         }
 
+        // A retired role holds nothing, and a retired responsibility is neither held nor needed (Change 0007).
         var held = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var role in Roles.Values.OrderBy(r => r.Id, StringComparer.Ordinal))
+        foreach (var role in Roles.Values.Where(r => !r.Retired).OrderBy(r => r.Id, StringComparer.Ordinal))
         {
             foreach (var id in role.Responsibilities)
             {
                 if (!Responsibilities.TryGetValue(id, out var r))
                 {
                     problems.Add(new("responsibility-unknown", role.Path, $"{role.Path} holds `{id}`, and no responsibility in the catalogue has that id."));
+                    continue;
+                }
+
+                if (r.Retired)
+                {
+                    problems.Add(new("responsibility-retired", role.Path, $"{role.Path} holds `{id}`, which {r.Path} marks as retired. Take it off the role, or give the role the responsibility that replaced it."));
                     continue;
                 }
 
@@ -118,7 +126,7 @@ public sealed class RoleRegistry
             }
         }
 
-        foreach (var r in Responsibilities.Values.Where(r => !held.Contains(r.Id)).OrderBy(r => r.Id, StringComparer.Ordinal))
+        foreach (var r in Responsibilities.Values.Where(r => !r.Retired && !held.Contains(r.Id)).OrderBy(r => r.Id, StringComparer.Ordinal))
         {
             problems.Add(new("responsibility-unheld", r.Path, $"No role holds `{r.Id}`. Give it to a role, so whatever needs it has someone to do it."));
         }

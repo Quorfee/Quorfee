@@ -33,7 +33,28 @@ public sealed class FrontMatterTests
     public void Refuses_a_list_that_isnt_a_flat_list_of_strings(string field)
     {
         Assert.Null(FrontMatter.ReadFields($"---\n{field}\n---\n", out var error));
-        Assert.Contains("isn't a string or a list of strings", error, StringComparison.Ordinal);
+        Assert.Contains("isn't a string, a list of strings or true or false", error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("flag: true", true)]
+    [InlineData("flag: FALSE  # a comment", false)]
+    public void Reads_a_boolean(string field, bool expected)
+    {
+        var fields = FrontMatter.ReadFields($"---\n{field}\n---\n", out var error);
+
+        Assert.Null(error);
+        Assert.Equal(expected, fields!["flag"].Flag);
+        Assert.Null(fields["flag"].Text);
+    }
+
+    [Fact]
+    public void A_quoted_boolean_is_a_string()
+    {
+        var fields = FrontMatter.ReadFields("---\nflag: \"true\"\n---\n", out _);
+
+        Assert.Equal("true", fields!["flag"].Text);
+        Assert.Null(fields["flag"].Flag);
     }
 
     [Fact]
@@ -57,6 +78,7 @@ public sealed class FrontMatterTests
     [Theory]
     [InlineData("name: [a, b]")]
     [InlineData("name:\n  - a")]
+    [InlineData("name: true")]
     public void Reading_strings_only_still_refuses_a_list_as_before(string field)
     {
         Assert.Null(FrontMatter.Read($"---\n{field}\n---\n", out var error));

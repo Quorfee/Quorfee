@@ -11,7 +11,8 @@ namespace Quorfee.Core.Roles;
 /// <param name="Name">Its name, as people see it.</param>
 /// <param name="IncompatibleWith">The responsibilities it must not share a role or an actor with.</param>
 /// <param name="Path">The file it was read from, relative to the repository.</param>
-public sealed record Responsibility(string Id, string Name, IReadOnlyList<string> IncompatibleWith, string Path);
+/// <param name="Retired">True when it is retired: its id stays taken, and it is out of use (Change 0007).</param>
+public sealed record Responsibility(string Id, string Name, IReadOnlyList<string> IncompatibleWith, string Path, bool Retired = false);
 
 /// <summary>A role manifest (contracts/role, format role/1). Who fills the role is the profile's, never the manifest's.</summary>
 /// <param name="Id">Its id, naming the role as people would.</param>
@@ -20,7 +21,8 @@ public sealed record Responsibility(string Id, string Name, IReadOnlyList<string
 /// <param name="Responsibilities">The responsibilities it holds.</param>
 /// <param name="Skills">The process skills it uses.</param>
 /// <param name="Path">The file it was read from, relative to the repository.</param>
-public sealed record Role(string Id, string Name, string Group, IReadOnlyList<string> Responsibilities, IReadOnlyList<string> Skills, string Path);
+/// <param name="Retired">True when it is retired: its id stays taken, and it holds nothing (Change 0007).</param>
+public sealed record Role(string Id, string Name, string Group, IReadOnlyList<string> Responsibilities, IReadOnlyList<string> Skills, string Path, bool Retired = false);
 
 /// <summary>Reads role manifests and responsibilities, checking each against its schema's rules.</summary>
 internal static class RoleDocuments
@@ -38,12 +40,13 @@ internal static class RoleDocuments
         var id = Text(fields, "id", RoleContract.IsId, IdRule, path, problems);
         var name = Text(fields, "name", RoleContract.IsName, NameRule, path, problems);
         var pairs = Ids(fields, "incompatible-with", required: false, minimum: 0, path, problems);
+        var retired = Retired(fields, path, problems);
         if (id is not null)
         {
             FileNamedAfter(id, path, problems);
         }
 
-        return problems.Count == before ? new Responsibility(id!, name!, pairs!, path) : null;
+        return problems.Count == before ? new Responsibility(id!, name!, pairs!, path, retired) : null;
     }
 
     /// <summary>Reads a role manifest. Returns null, with the problems, when it isn't valid.</summary>
@@ -61,12 +64,30 @@ internal static class RoleDocuments
         var group = Text(fields, "group", RoleContract.Groups.Contains, string.Join(", ", RoleContract.Groups), path, problems);
         var responsibilities = Ids(fields, "responsibilities", required: true, minimum: 1, path, problems);
         var skills = Ids(fields, "skills", required: false, minimum: 0, path, problems);
+        var retired = Retired(fields, path, problems);
         if (id is not null)
         {
             FileNamedAfter(id, path, problems);
         }
 
-        return problems.Count == before ? new Role(id!, name!, group!, responsibilities!, skills!, path) : null;
+        return problems.Count == before ? new Role(id!, name!, group!, responsibilities!, skills!, path, retired) : null;
+    }
+
+    // The optional retired field: true or false, and false when left out (Change 0007).
+    private static bool Retired(Dictionary<string, FrontMatter.Value> fields, string path, List<SuiteProblem> problems)
+    {
+        if (!fields.TryGetValue("retired", out var value))
+        {
+            return false;
+        }
+
+        if (value.Flag is not { } flag)
+        {
+            problems.Add(new("retired-invalid", path, $"{path}'s `retired` isn't allowed: it must be true or false, unquoted."));
+            return false;
+        }
+
+        return flag;
     }
 
     private const string IdRule = "lower-case kebab case, such as example-id, of at most 64 characters";

@@ -130,6 +130,81 @@ public sealed class RoleRegistryTests : IDisposable
         Assert.Equal(4, registry.Roles.Count);
     }
 
+    [Fact]
+    public void A_suite_retires_a_default_role_to_split_it()
+    {
+        Write(RoleRegistry.SuiteRoles, "example-writer.md", Retired(Role("example-writer", "draft-example-document", "publish-example-document")));
+        Write(RoleRegistry.SuiteRoles, "example-drafter.md", Role("example-drafter", "draft-example-document"));
+        Write(RoleRegistry.SuiteRoles, "example-publisher.md", Role("example-publisher", "publish-example-document"));
+
+        var problems = new List<SuiteProblem>();
+        var registry = RoleRegistry.Load(repository, problems);
+
+        Assert.Empty(problems);
+        Assert.True(registry.Roles["example-writer"].Retired);
+        Assert.False(registry.Roles["example-drafter"].Retired);
+        Assert.Equal([$"{RoleRegistry.SuiteRoles}/example-writer.md"], registry.Replaced);
+    }
+
+    [Fact]
+    public void Retiring_the_only_role_holding_a_responsibility_is_refused()
+    {
+        Write(RoleRegistry.SuiteRoles, "example-reviewer.md", Retired(Role("example-reviewer", "review-example-document")));
+
+        var problem = Assert.Single(Load());
+
+        Assert.Equal("responsibility-unheld", problem.Code);
+        Assert.Contains("`review-example-document`", problem.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_retired_role_holds_nothing_so_its_pairs_arent_checked()
+    {
+        Write(RoleRegistry.SuiteRoles, "example-solo.md", Retired(Role("example-solo", "draft-example-document", "review-example-document", "retire-example-document")));
+
+        Assert.Empty(Load());
+    }
+
+    [Fact]
+    public void A_role_in_use_may_not_hold_a_retired_responsibility_and_none_need_hold_it()
+    {
+        Write(RoleRegistry.SuiteResponsibilities, "publish-example-document.md", Retired(Responsibility("publish-example-document")));
+
+        var problem = Assert.Single(Load());
+        Assert.Equal("responsibility-retired", problem.Code);
+        Assert.Equal($"{RoleRegistry.DefaultRoles}/example-writer.md", problem.Path);
+
+        Write(RoleRegistry.SuiteRoles, "example-writer.md", Role("example-writer", "draft-example-document"));
+        Assert.Empty(Load());
+    }
+
+    [Theory]
+    [InlineData("retired: yes")]
+    [InlineData("retired: \"true\"")]
+    [InlineData("retired: [\"true\"]")]
+    public void Retired_is_true_or_false_unquoted(string field)
+    {
+        var problems = new List<SuiteProblem>();
+        var document = Role("example-writer", "draft-example-document").Replace("---\n\n", $"{field}\n---\n\n", StringComparison.Ordinal);
+
+        Assert.Null(RoleDocuments.ReadRole(document, $"{RoleRegistry.SuiteRoles}/example-writer.md", problems));
+        Assert.Equal("retired-invalid", Assert.Single(problems).Code);
+    }
+
+    [Theory]
+    [InlineData("retired: false", false)]
+    [InlineData("retired: True  # out of use", true)]
+    public void Reads_retired(string field, bool expected)
+    {
+        var problems = new List<SuiteProblem>();
+        var document = Responsibility("draft-example-document").Replace("---\n\n", $"{field}\n---\n\n", StringComparison.Ordinal);
+
+        var read = RoleDocuments.ReadResponsibility(document, $"{RoleRegistry.SuiteResponsibilities}/draft-example-document.md", problems);
+
+        Assert.Empty(problems);
+        Assert.Equal(expected, read!.Retired);
+    }
+
     [Theory]
     [InlineData("---\nformat: role/2\nid: \"example-writer\"\nname: \"W\"\ngroup: operational\nresponsibilities: [\"draft-example-document\"]\n---\n", "format-unknown")]
     [InlineData("---\nid: \"example-writer\"\nname: \"W\"\ngroup: operational\nresponsibilities: [\"draft-example-document\"]\n---\n", "format-missing")]
@@ -229,6 +304,8 @@ public sealed class RoleRegistryTests : IDisposable
 
     private static string Role(string id, params string[] responsibilities) =>
         $"---\nformat: role/1\nid: \"{id}\"\nname: \"Example Reviewer\"\ngroup: supportive\nresponsibilities: [{string.Join(", ", responsibilities.Select(r => $"\"{r}\""))}]\n---\n\nA role.\n";
+
+    private static string Retired(string document) => document.Replace("---\n\n", "retired: true\n---\n\n", StringComparison.Ordinal);
 
     private static string Responsibility(string id, params string[] pairs) =>
         $"---\nformat: responsibility/1\nid: \"{id}\"\nname: \"Example\"\nincompatible-with: [{string.Join(", ", pairs.Select(r => $"\"{r}\""))}]\n---\n\nA responsibility.\n";

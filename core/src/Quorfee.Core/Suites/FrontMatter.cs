@@ -11,10 +11,10 @@ namespace Quorfee.Core.Suites;
 
 /// <summary>
 /// Writes and reads a flat front matter block between two <c>---</c> lines (ADR 0004, decision 1): one
-/// <c>key: value</c> per field, each value a string or a list of strings. A list is written in brackets
+/// <c>key: value</c> per field, each value a string, a list of strings or a boolean. A list is written in brackets
 /// (<c>key: ["a", "b"]</c>) or as indented <c>- item</c> lines under <c>key:</c>. That is all a suite description, a
-/// role manifest and a responsibility need. Nested values and the rest of the safe YAML subset come with
-/// <c>quorfee check</c> (M2), which reads every kind of document.
+/// role manifest and a responsibility need; a suite description is read with strings only. Nested values and the
+/// rest of the safe YAML subset come with <c>quorfee check</c> (M2), which reads every kind of document.
 /// </summary>
 internal static partial class FrontMatter
 {
@@ -39,25 +39,25 @@ internal static partial class FrontMatter
     /// <summary>Reads a flat front matter block of string values only. Returns null, with the reason, when it can't.</summary>
     public static Dictionary<string, string>? Read(string document, out string? error)
     {
-        var fields = ReadFields(document, lists: false, out error);
+        var fields = ReadFields(document, typed: false, out error);
         if (fields is null)
         {
             return null;
         }
 
-        // Read without lists, every value is a string.
+        // Read untyped, every value is a string.
         return fields.ToDictionary(field => field.Key, field => field.Value.Text!, StringComparer.Ordinal);
     }
 
     /// <summary>
-    /// Reads a flat front matter block whose values are strings or lists of strings. Returns null, with the reason,
-    /// when it can't.
+    /// Reads a flat front matter block whose values are strings, lists of strings or booleans. Returns null, with the
+    /// reason, when it can't.
     /// </summary>
     public static Dictionary<string, Value>? ReadFields(string document, out string? error) =>
-        ReadFields(document, lists: true, out error);
+        ReadFields(document, typed: true, out error);
 
-    // With lists false, every value is read as a string, exactly as before lists could be read.
-    private static Dictionary<string, Value>? ReadFields(string document, bool lists, out string? error)
+    // With typed false, every value is read as a string, exactly as before lists and booleans could be read.
+    private static Dictionary<string, Value>? ReadFields(string document, bool typed, out string? error)
     {
         error = null;
         if (!StartsWithFence(document))
@@ -84,7 +84,7 @@ internal static partial class FrontMatter
             var match = Field().Match(line);
             if (!match.Success)
             {
-                error = $"line {n + 1} of its front matter isn't a {(lists ? "" : "single ")}key: value line this version of Quorfee can read";
+                error = $"line {n + 1} of its front matter isn't a {(typed ? "" : "single ")}key: value line this version of Quorfee can read";
                 return null;
             }
 
@@ -97,14 +97,18 @@ internal static partial class FrontMatter
 
             var raw = match.Groups[2].Value.Trim();
             Value? value;
-            if (lists && (raw.Length == 0 || raw.StartsWith('#')))
+            if (typed && (raw.Length == 0 || raw.StartsWith('#')))
             {
                 value = BlockList(lines, ref n);
             }
-            else if (lists && raw.StartsWith('['))
+            else if (typed && raw.StartsWith('['))
             {
                 var items = FlowList(raw);
                 value = items is null ? null : new Value(null, items, n + 1);
+            }
+            else if (typed && Flag(raw) is { } flag)
+            {
+                value = new Value(null, null, n + 1, flag);
             }
             else
             {
@@ -114,7 +118,7 @@ internal static partial class FrontMatter
 
             if (value is null)
             {
-                error = $"line {n + 1} of its front matter: the value of `{key}` isn't a string{(lists ? " or a list of strings" : "")}";
+                error = $"line {n + 1} of its front matter: the value of `{key}` isn't a string{(typed ? ", a list of strings or true or false" : "")}";
                 return null;
             }
 
@@ -125,9 +129,24 @@ internal static partial class FrontMatter
         return null;
     }
 
-    /// <summary>A field's value: a string (<see cref="Text"/>) or a list of strings (<see cref="Items"/>).</summary>
+    /// <summary>
+    /// A field's value: a string (<see cref="Text"/>), a list of strings (<see cref="Items"/>) or a boolean
+    /// (<see cref="Flag"/>).
+    /// </summary>
     /// <param name="Line">The line of the document the field starts on, counted from 1.</param>
-    public sealed record Value(string? Text, IReadOnlyList<string>? Items, int Line);
+    public sealed record Value(string? Text, IReadOnlyList<string>? Items, int Line, bool? Flag = null);
+
+    // A plain true or false, in any of the forms YAML 1.2's core schema reads as a boolean, with an optional comment.
+    private static bool? Flag(string raw)
+    {
+        var hash = raw.IndexOf(" #", StringComparison.Ordinal);
+        return (hash >= 0 ? raw[..hash] : raw).Trim() switch
+        {
+            "true" or "True" or "TRUE" => true,
+            "false" or "False" or "FALSE" => false,
+            _ => null,
+        };
+    }
 
     private static bool IsBlank(string line) => line.Trim().Length == 0 || line.TrimStart().StartsWith('#');
 
