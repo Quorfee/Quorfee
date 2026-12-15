@@ -7,8 +7,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- The bundle contract's schema is the source of truth for the manifest's patterns (ADR 0001, rule 1). -->
-    <EmbeddedResource Include="../../../contracts/bundle/bundle.schema.json" LogicalName="contracts/bundle/bundle.schema.json" />
+    <!-- Every contract's schema is built in: the bundle contract's is the source of truth for the manifest's patterns,
+         and together their $id values are the format versions this core knows (ADR 0001, rule 1). -->
+    <EmbeddedResource Include="../../../contracts/*/*.schema.json" LogicalName="contracts/$([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName('%(FullPath)'))))/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

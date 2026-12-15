@@ -3,8 +3,9 @@
 Checks that the schema is a well-formed JSON Schema document, and that the
 worked example meets the contract's rules, including its integrity hash,
 recomputed here over canonical JSON (RFC 8785). If the `jsonschema` package
-is installed, the example is also validated against the schema; CI runs with
-the standard library only, so that test is skipped there.
+is installed, the example is also validated against the schema. Without it
+that test is skipped, except where QUORFEE_REQUIRE_JSONSCHEMA=1, as in CI,
+which installs a pinned jsonschema so the test always runs there.
 
 Run: python -m unittest scripts/contracts/test_bundle_contract.py
 """
@@ -14,6 +15,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import os
 import re
 import unittest
 from pathlib import Path
@@ -166,6 +168,8 @@ class TheWorkedExample(unittest.TestCase):
         try:
             import jsonschema
         except ImportError:
+            if os.environ.get("QUORFEE_REQUIRE_JSONSCHEMA") == "1":
+                self.fail("jsonschema is not installed, and CI needs this test to run")
             self.skipTest("jsonschema is not installed")
         jsonschema.Draft202012Validator.check_schema(self.schema)
         jsonschema.Draft202012Validator(self.schema).validate(self.manifest)

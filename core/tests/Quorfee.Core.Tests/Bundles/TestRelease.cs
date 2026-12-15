@@ -67,7 +67,7 @@ internal static class TestRelease
             ["format"] = "bundle/1",
             ["id"] = id,
             ["version"] = version,
-            ["formats"] = new JsonObject { ["role"] = 1 },
+            ["formats"] = new JsonObject { ["bundle"] = 1 },
             ["files"] = list,
         };
         manifest["integrity"] = new JsonObject { ["sha256"] = Integrity(manifest) };
@@ -89,10 +89,43 @@ internal static class TestRelease
         [InBundle.Templates("example-template.md")] = "# Example template\n",
     };
 
-    /// <summary>Every file under a folder, with its bytes and last-written time, for checking that nothing changed.</summary>
+    /// <summary>
+    /// Sets every file and folder under a folder, the folder included, to one old last-written time, then takes a
+    /// <see cref="Snapshot"/>. A step that rewrites a file, even with the same bytes and a copied time, or that
+    /// creates or removes anything in a folder, even for a moment, then shows in the next snapshot.
+    /// </summary>
+    public static SortedDictionary<string, (string Hash, DateTime Written)> Freeze(string directory)
+    {
+        var old = new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
+        {
+            File.SetLastWriteTimeUtc(file, old);
+        }
+
+        // Folders last, deepest first, since setting a file's time doesn't change its folder's.
+        foreach (var folder in Directory.EnumerateDirectories(directory, "*", SearchOption.AllDirectories).OrderByDescending(f => f.Length).Append(directory))
+        {
+            Directory.SetLastWriteTimeUtc(folder, old);
+        }
+
+        return Snapshot(directory);
+    }
+
+    /// <summary>
+    /// Every file and folder under a folder, the folder itself as ".", with each file's bytes and each one's
+    /// last-written time, for checking that nothing changed.
+    /// </summary>
     public static SortedDictionary<string, (string Hash, DateTime Written)> Snapshot(string directory)
     {
-        var snapshot = new SortedDictionary<string, (string, DateTime)>(StringComparer.Ordinal);
+        var snapshot = new SortedDictionary<string, (string, DateTime)>(StringComparer.Ordinal)
+        {
+            ["."] = ("folder", Directory.GetLastWriteTimeUtc(directory)),
+        };
+        foreach (var folder in Directory.EnumerateDirectories(directory, "*", SearchOption.AllDirectories))
+        {
+            snapshot[System.IO.Path.GetRelativePath(directory, folder) + "/"] = ("folder", Directory.GetLastWriteTimeUtc(folder));
+        }
+
         foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
         {
             snapshot[System.IO.Path.GetRelativePath(directory, file)] = (BundleTree.HashFile(file), File.GetLastWriteTimeUtc(file));

@@ -36,8 +36,7 @@ public sealed class BundleInstallerTests : IDisposable
     {
         var release = TestRelease.Write(scratch.Make("r1"), "1.0.0");
         installer.Install(release);
-        var before = TestRelease.Snapshot(installer.Root);
-        Thread.Sleep(20);
+        var before = TestRelease.Freeze(installer.Root);
 
         var result = installer.Install(release);
 
@@ -52,10 +51,12 @@ public sealed class BundleInstallerTests : IDisposable
         var original = TestRelease.Snapshot(installer.Root);
         var originalIntegrity = installer.Check().Manifest!.Integrity;
 
-        var upgrade = installer.Upgrade(TestRelease.Write(scratch.Make("r2"), "1.1.0"));
+        var newer = TestRelease.Write(scratch.Make("r2"), "1.1.0");
+        var upgrade = installer.Upgrade(newer);
 
         Assert.Equal(BundleOutcome.Upgraded, upgrade.Outcome);
         Assert.Equal("1.1.0", installer.Check().Manifest!.Version.Text);
+        Assert.Equal(BundleTree.CheckRelease(newer).Manifest!.Integrity, installer.Check().Manifest!.Integrity);
         Assert.True(installer.Check().IsValid);
         Assert.True(installer.CanRollBack);
 
@@ -103,7 +104,7 @@ public sealed class BundleInstallerTests : IDisposable
     public void A_tampered_upgrade_is_refused_and_the_installation_is_left_as_it_was()
     {
         installer.Install(TestRelease.Write(scratch.Make("r1"), "1.0.0"));
-        var before = TestRelease.Snapshot(installer.Root);
+        var before = TestRelease.Freeze(installer.Root);
         var release = TestRelease.Write(scratch.Make("r2"), "1.1.0");
         Tamper(release, "changed-file");
 
@@ -209,7 +210,7 @@ public sealed class BundleInstallerTests : IDisposable
     {
         var release = TestRelease.Write(scratch.Make("r1"), "1.0.0");
         installer.Install(release);
-        var before = TestRelease.Snapshot(installer.Root);
+        var before = TestRelease.Freeze(installer.Root);
 
         Assert.Equal(BundleOutcome.Unchanged, installer.Upgrade(release).Outcome);
         Assert.Equal(before, TestRelease.Snapshot(installer.Root));
@@ -237,7 +238,7 @@ public sealed class BundleInstallerTests : IDisposable
     {
         installer.Install(TestRelease.Write(scratch.Make("r1"), "1.0.0"));
         installer.Upgrade(TestRelease.Write(scratch.Make("r2"), "1.1.0"));
-        var before = TestRelease.Snapshot(installer.Root);
+        var before = TestRelease.Freeze(installer.Root);
         File.AppendAllText(Path.Combine(installer.Root, BundleInstaller.PreviousFolder, "templates", "example-template.md"), "edited\n");
 
         var result = installer.RollBack();
