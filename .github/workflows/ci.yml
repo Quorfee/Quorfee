@@ -95,7 +95,7 @@ jobs:
       - name: Find the core's solution
         id: find
         run: |
-          solution=$(find core -maxdepth 1 \( -name '*.slnx' -o -name '*.sln' \) | sort | head -n 1)
+          solution=$(find core -maxdepth 1 \( -name '*.slnx' -o -name '*.sln' \) -printf '%f\n' | sort | head -n 1)
           echo "solution=${solution}" >> "$GITHUB_OUTPUT"
           if [ -z "$solution" ]; then
             echo "::notice title=Nothing to build::core/ has no solution yet. The core is built from M1-02 on."
@@ -109,15 +109,19 @@ jobs:
           global-json-file: core/global.json
       - name: Restore from the lock files
         if: steps.find.outputs.solution != ''
+        working-directory: core
         run: dotnet restore "${{ steps.find.outputs.solution }}" --locked-mode
       - name: Build, with warnings as errors
         if: steps.find.outputs.solution != ''
+        working-directory: core
         run: dotnet build "${{ steps.find.outputs.solution }}" --no-restore --configuration Release -warnaserror
       - name: Test
         if: steps.find.outputs.solution != ''
+        working-directory: core
         run: dotnet test --solution "${{ steps.find.outputs.solution }}" --no-build --configuration Release
       - name: Check formatting
         if: steps.find.outputs.solution != ''
+        working-directory: core
         run: dotnet format "${{ steps.find.outputs.solution }}" --no-restore --verify-no-changes
 
   secrets:
