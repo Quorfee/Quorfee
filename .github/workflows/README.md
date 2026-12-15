@@ -49,6 +49,8 @@ Each target's job:
 5. runs the conformance tests in `conformance/` against the binary;
 6. makes a suite repository with the bundle shipped beside the binary, and checks its status.
 
+osx-arm64 is retried once, then skipped with a warning, when GitHub has no runner for it (decision 15).
+
 ### Decisions made beyond the requirements
 
 9. **Each target is built on a runner of its own OS and architecture.** A native build can't be made for another OS. Building for another architecture on the same OS needs extra toolchains, and its binary still has to run somewhere to be tested. A runner of the target's own kind does both.
@@ -57,6 +59,7 @@ Each target's job:
 12. **The artifacts are builds, not releases.** They are for testing a change on a real machine. Signing, checksums, a software bill of materials and licence notices come with releases (M10-03), which wrap these same binaries.
 13. **The Linux binaries need glibc 2.34 or later**, which Ubuntu 22.04, Debian 12 and RHEL 9 have. CI fails if that rises, so a newer runner image can't quietly drop those systems. Linux systems without glibc, such as Alpine, aren't covered yet.
 14. **Every text file is checked out with LF line endings, on every OS** ([`.gitattributes`](../../.gitattributes)). A bundle's text files must use LF only, and Git on Windows checks files out with CRLF unless told otherwise, so the Windows jobs, and any Windows contributor, would build a bundle the builder refuses.
+15. **osx-arm64 is retried once, then skipped, when GitHub has no runner for it.** GitHub is often short of macOS arm64 runners, and gives up on a job it can't place after about 15 minutes ("The job was not acquired by Runner of type hosted even after multiple attempts"). That says nothing about the code, so it shouldn't fail the run, and waiting longer would only hold the pipeline up. So the osx-arm64 job may fail without failing the run, and three small jobs decide: `osx-arm64 runner check` reads, from GitHub's API, whether the job ran (a job never given a runner has no steps and no runner name); `osx-arm64 retry` runs the same steps once more if it didn't; and `osx-arm64 result` passes, fails if the build or its tests ran and failed, or, if the retry got no runner either, passes with a warning in the run's summary that osx-arm64 was skipped. A build that ran and failed always fails the run. Only osx-arm64 is treated this way: the other targets haven't been short of runners so far. When a skipped target's output is needed, build it by hand: run Native builds from the Actions tab (it can be started by hand, decision 11), or build on an Apple silicon Mac with the steps in `native.yml`. The owner chose this on 15 December 2026, over waiting, failing, or GitHub's paid larger runners (decision 1). Mac support costs extra on every hosted CI service, which is why some projects support Macs only in part; if runners stay short, osx-arm64 could become an experimental target, or move to a later phase.
 
 ## Updating a pin
 
