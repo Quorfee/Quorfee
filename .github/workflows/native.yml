@@ -9,7 +9,8 @@
 # conformance tests, and a first run with the bundle shipped beside it.
 #
 # See .github/workflows/README.md for why it runs only when the tool could have
-# changed, and how to update a pin.
+# changed, how to update a pin, and why osx-arm64 is retried once and then
+# skipped when GitHub has no runner for it (decision 15).
 
 name: Native builds
 
@@ -56,6 +57,9 @@ jobs:
     name: ${{ matrix.rid }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    # GitHub is often short of macOS arm64 runners. This job may fail without
+    # failing the run; the osx-arm64 jobs below retry it once and decide.
+    continue-on-error: ${{ matrix.rid == 'osx-arm64' }}
     strategy:
       fail-fast: false
       matrix:
@@ -66,7 +70,7 @@ jobs:
           - { rid: osx-x64, runner: macos-15-intel, exe: quorfee }
           - { rid: win-x64, runner: windows-2025, exe: quorfee.exe }
           - { rid: win-arm64, runner: windows-11-arm, exe: quorfee.exe }
-    steps:
+    steps: &native-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -174,3 +178,82 @@ jobs:
           assert status["bundle"]["version"] == "0.0.0-dev", status
           print("A valid suite repository, with the bundle that shipped beside the binary.")
           EOF
+
+  # osx-arm64 only (decision 15). A job GitHub never gave a runner has no steps
+  # and no runner name; it is retried once, and if that gets no runner either,
+  # the target is skipped with a warning. A build or test that ran and failed
+  # still fails the run.
+  osx-arm64-check:
+    name: osx-arm64 runner check
+    needs: native
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+    outputs:
+      outcome: ${{ steps.check.outputs.outcome }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          outcome=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" --jq '
+            [.jobs[] | select(.name == "osx-arm64")][0]
+            | if .conclusion == "success" then "passed"
+              elif (.steps | length) == 0 and ((.runner_name // "") == "") then "no-runner"
+              else "failed" end')
+          echo "osx-arm64, first attempt: ${outcome}"
+          echo "outcome=${outcome}" >> "$GITHUB_OUTPUT"
+
+  osx-arm64-retry:
+    name: osx-arm64 retry
+    needs: osx-arm64-check
+    if: needs.osx-arm64-check.outputs.outcome == 'no-runner'
+    runs-on: macos-15
+    timeout-minutes: 30
+    continue-on-error: true
+    strategy:
+      matrix:
+        include:
+          - { rid: osx-arm64, runner: macos-15, exe: quorfee }
+    steps: *native-steps
+
+  osx-arm64-result:
+    name: osx-arm64 result
+    needs: [osx-arm64-check, osx-arm64-retry]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          FIRST: ${{ needs.osx-arm64-check.outputs.outcome }}
+        run: |
+          case "$FIRST" in
+            passed) echo "osx-arm64 passed."; exit 0 ;;
+            failed)
+              echo "::error title=osx-arm64 failed::The osx-arm64 build or its tests ran and failed. See the osx-arm64 job."
+              exit 1 ;;
+            no-runner) ;;
+            *)
+              echo "::error title=osx-arm64 unknown::The runner check reported no outcome. See the osx-arm64 runner check job."
+              exit 1 ;;
+          esac
+          retry=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" --jq '
+            [.jobs[] | select(.name == "osx-arm64 retry")][0]
+            | if .conclusion == "success" then "passed"
+              elif (.steps | length) == 0 and ((.runner_name // "") == "") then "no-runner"
+              else "failed" end')
+          echo "osx-arm64, retry: ${retry}"
+          case "$retry" in
+            passed) echo "osx-arm64 passed on its retry." ;;
+            no-runner)
+              message="GitHub had no macOS arm64 runner for this job or its one retry, so osx-arm64 was not built or tested. Build it by hand if its output is needed (.github/workflows/README.md, decision 15)."
+              echo "::warning title=osx-arm64 skipped::${message}"
+              echo "### osx-arm64 skipped" >> "$GITHUB_STEP_SUMMARY"
+              echo "${message}" >> "$GITHUB_STEP_SUMMARY" ;;
+            *)
+              echo "::error title=osx-arm64 failed::The osx-arm64 retry ran and failed. See the osx-arm64 retry job."
+              exit 1 ;;
+          esac
