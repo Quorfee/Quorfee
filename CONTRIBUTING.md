@@ -103,7 +103,7 @@ Never commit a secret, a credential or the owner's live data. If you find a vuln
 
 ## Licence and contribution terms
 
-Quorfee's licence and contribution terms are being decided ([ADR 0012](decisions/0012-licensing-and-embedding.md), Feature M0-04). Until they are in place, the repository is private, and contributions come from the owner and the agent sessions working for them.
+Quorfee's licences and contribution terms are decided ([ADR 0012](decisions/0012-licensing-and-embedding.md)): MPL 2.0 by default, other licences for some areas, and a Contributor Licence Agreement. The licence files and the agreement come with Feature M0-04. Until they are in place, the repository is private, and contributions come from the owner and the agent sessions working for them.
 
 ## Decisions made beyond the requirements
 

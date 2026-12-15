@@ -2,7 +2,7 @@
 
 One agreed definition for each term Quorfee uses. Where a term has its own document, the entry is a short summary and links to it, and that document wins if they ever disagree. The Vision documents ([ETHOS.md](../ETHOS.md) and those it lists) always win.
 
-> Written for M0-01 (Feature issue M0-01, Task M0-01.T1). Owned by the Architect role (`guard-contracts`). Terms marked *provisional* depend on decisions not yet accepted: the licensing decision of M0-04 and the role catalogue of M3-01. When those land, they update this file through the usual pull request. The decision records of M0-02 were accepted by the owner on 14 December 2026, and this file matches them.
+> Written for M0-01 (Feature issue M0-01, Task M0-01.T1). Owned by the Architect role (`guard-contracts`). Terms marked *provisional* depend on decisions not yet accepted: the role catalogue of M3-01 (the licensing decision of M0-04 was accepted on 15 December 2026). When those land, they update this file through the usual pull request. The decision records of M0-02 were accepted by the owner on 14 December 2026, and this file matches them.
 
 The [architecture overview](ARCHITECTURE.md) shows how these terms fit together.
 
@@ -215,7 +215,7 @@ A ready-made suite repository, generated from each bundle release, equivalent to
 The exact version of an adapter, and of the runtime, libraries and build tools it brings, recorded in the suite. Apps inherit the pins, so they build and run without Quorfee or the suite. A pin that can't be met raises an [informer](#informer) to whoever holds `recommend-adapters` rather than being worked around. Feature M2-08.
 
 ### Framework libraries
-*Provisional until M0-04.* The libraries a generated app uses at run time, pinned and shipped with it: the libraries its adapters bring, and Quorfee runtime code if any ships in apps, which depends on the embedding model chosen in M0-04. Someone changing an app by hand works with them, as in Example 7 of [EXAMPLES.md](../EXAMPLES.md). They never hold a requirement.
+The libraries a generated app uses at run time, pinned and shipped with it: the libraries its adapters bring, under their own licences. No Quorfee runtime library ships in an app by default; one does only where a Feature needs it and the owner approves, pinned and Apache 2.0, so the app can keep it or replace it without Quorfee ([ADR 0012](../decisions/0012-licensing-and-embedding.md), the embedding model). Someone changing an app by hand works with them, as in Example 7 of [EXAMPLES.md](../EXAMPLES.md). They never hold a requirement.
 
 ### Setup interview
 The conversation that captures an owner's profile, once, at suite level, in the Inception stage. A major re-inception is a new suite, migrated from the original. Also called the profile interview. Feature M2-01.
