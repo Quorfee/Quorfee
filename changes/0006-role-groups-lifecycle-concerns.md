@@ -1,6 +1,6 @@
 # Change 0006: Role groups, Inception and concerns in the idea documents
 
-- **Status:** Approved by the owner on 14 December 2026, in conversation. Applied: the idea documents below are edited. Two informers at the end wait for the owner.
+- **Status:** Approved by the owner on 14 December 2026, in conversation. Applied: the idea documents below are edited. Of the two informers at the end, the first was decided on 15 December 2026; the second waits for the owner.
 - **Kind:** Owner decision on six suggestions raised by the M0-01.V1 review of the glossary and architecture. Six idea documents change, and two backlog specs follow decision 6. No Vision document changes.
 - **Requested by:** owner, in conversation, 14 December 2026
 - **Drafted by:** an AI agent session, acting for the architect role (`guard-contracts`)
@@ -30,4 +30,6 @@ Each edited document notes the amendment and links here. [docs/GLOSSARY.md](../d
    - **(c) One role, one actor**, recorded as an informed choice. Simplest for individuals, where most gates collapse anyway; weakest for organisations.
 
    Until decided, SUPPORTIVE.md says what the owner decided, and M3-01 (Iteration 3) is where the default catalogue settles it.
+
+   **Decided by the owner on 15 December 2026: option (a).** Building roles implement security under the Security Officer's direction, and the Security Officer reviews and approves it. The default responsibility catalogue keeps the building responsibilities apart from `review-security` and `approve-security`, and has no responsibility for implementing security (M3-01.T2, [contracts/responsibilities/](../contracts/responsibilities/README.md)). SUPPORTIVE.md's wording follows, for the owner's approval in the same pull request.
 2. **A future Feature: re-inception as a new suite (decision 4).** A major re-inception starts a new suite and migrates the original into it: its apps, their requirements and memory, its rules and its data. Nothing in the backlog covers this yet. *Recommended:* add a Feature in a later iteration, after M2-07 (suite repository and inheritance) and M9-09 (live data operations), drafted when the owner asks.

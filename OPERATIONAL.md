@@ -3,7 +3,7 @@
 
 > Draft, pending owner approval.
 >
-> Amended by the owner on 14 December 2026 ([Change 0006](changes/0006-role-groups-lifecycle-concerns.md)). Requirements capture moved to [Supportive](SUPPORTIVE.md), security implementation is part of the Security Officer's role, and the roles below are listed beside their work.
+> Amended by the owner on 14 December 2026 ([Change 0006](changes/0006-role-groups-lifecycle-concerns.md)). Requirements capture moved to [Supportive](SUPPORTIVE.md), security implementation is part of the Security Officer's role, and the roles below are listed beside their work. Amended again for the owner's decision of 15 December 2026 on Change 0006's first informer: building roles implement security, under the Security Officer's direction. *Pending the owner's approval of this wording.*
 
 Operational roles, which carry out the day-to-day work of building and running applications, include:
 
