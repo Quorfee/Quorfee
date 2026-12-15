@@ -14,14 +14,26 @@ The rule is [ADR 0008](../decisions/0008-quorfee-repository-layout.md)'s, and `s
 | `global.json` | The pinned .NET SDK (ADR 0001), and the test platform the tests run on |
 | `Directory.Build.props`, `Directory.Packages.props` | Settings every project shares, and the exact version of every package |
 | `Quorfee.slnx` | The solution CI builds |
-| `src/Quorfee.Core/` | The engine. So far: the bundle (M1-01), in `Bundles/` |
-| `tests/Quorfee.Core.Tests/` | Its unit tests |
+| `src/Quorfee.Core/` | The engine. So far: the bundle (M1-01), in `Bundles/`, and suite repositories (M1-02), in `Suites/` |
+| `src/Quorfee.Cli/` | The `quorfee` command line tool (M1-02), built as the executable `quorfee` |
+| `tests/Quorfee.Core.Tests/` | The unit tests of both |
 
 ### The bundle (M1-01)
 
 `BundleInstaller` installs, reinstalls, upgrades and rolls back the bundle under a repository's `.quorfee/`, with the results the [bundle contract](../contracts/bundle/README.md) asks for. `BundleTree` checks a release or an installation on disk, and `BundleManifest` reads and checks a manifest, with its integrity hash over canonical JSON (`CanonicalJson`). Every refusal is a `BundleProblem` with a stable code and a plain-English message, never a .NET exception (ADR 0001, rule 4).
 
 The core installs bundles but doesn't build them: building reads `roles/`, `skills/`, `workflows/` and `templates/`, which the core must never depend on. The builder is [`scripts/bundle/`](../scripts/bundle/README.md).
+
+### Suite repositories and the command line tool (M1-02)
+
+`SuiteRepository` makes a folder a suite repository (`Init`) and reports on one (`Status`), as the [command line contract](../contracts/cli/README.md) says. `SuiteDescription` reads and writes `suite.md` ([suite contract](../contracts/suite/README.md)). `IProfileInterview` is the hook `init` starts the profile interview through; until M2-01, `PlaceholderProfileInterview` writes a placeholder `profile.md`.
+
+`Quorfee.Cli` reads the command line, runs `init`, `status`, `upgrade` and `chat`, and writes text or `--json`, with the contract's exit codes. It finds the bundle release in a `bundle` folder beside the executable, unless `--bundle` names one. The conformance tests in [`conformance/`](../conformance/README.md) drive the built tool through its contract alone.
+
+```bash
+dotnet run --project src/Quorfee.Cli -- --help
+dotnet publish src/Quorfee.Cli -c Release -r linux-x64   # a native binary; M1-02.T2 builds one per OS
+```
 
 ## Build and test
 
@@ -62,3 +74,8 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 9. **Tests use neutral names** (`example-role`, `example-skill`), never a real role or responsibility id, which the core must never name.
 10. **Packages come from nuget.org only.** `nuget.config` names nuget.org as the only source, and `Directory.Build.props` switches off the folder of packages that some builds of the SDK add by themselves, such as Ubuntu's. Those copies are not byte for byte nuget.org's, so a lock file made from them fails CI's locked restore. Run the `dotnet` commands from `core/`, where `global.json` pins the SDK: from anywhere else, a newer SDK on the machine is used instead, and it asks for other versions of the packages it adds by itself.
 11. **The format versions the core knows are the contracts built into it.** Every `contracts/<kind>/<kind>.schema.json` is embedded in the core, and each one's `$id`, `urn:quorfee:contract:<kind>/<major>`, is a format version the core reads. A bundle whose `formats` names any other is refused (the bundle contract's rule 7). The bundle builder takes a bundle's `formats` from the same schemas, so a contract added to the repository is known to both at once.
+12. **The command line tool uses no packages.** Its few commands and flags are read by a small parser of its own (`CommandLine`), so nothing is added to the core's dependencies (ADR 0001, rule 6) and nothing stops it compiling ahead of time. JSON is written with .NET's own writer.
+13. **`suite.md`'s front matter is read by a small, flat reader** (`FrontMatter`): one `key: value` per line, string values only, plain, single- or double-quoted, with comments. That is all `suite/1` needs. The full safe YAML subset comes with `quorfee check` (M2), which reads every kind of document.
+14. **A failed `init` removes what it made**: the folder if it made it, the installation, `suite.md`, the folders it made and the placeholder profile. It never touches a file that was already there.
+15. **The placeholder profile has no front matter**, so nothing reads it as a profile, and `status` reports the profile as not set up until a `profile.md` with front matter replaces it.
+16. **The tests reference the command line project** and run it in-process through `CliApp.Run`, with their own input, output and bundle folder. The conformance tests run the built program instead.

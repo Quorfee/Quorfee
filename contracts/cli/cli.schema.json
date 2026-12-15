@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:quorfee:contract:cli/1",
+  "title": "Quorfee command line result",
+  "description": "What a `quorfee` command writes to standard output, as one JSON object, when it is given --json. Format cli/1. The commands, flags and exit codes are in this contract's README.md.",
+  "type": "object",
+  "required": ["format", "command", "outcome", "problems", "notices"],
+  "properties": {
+    "format": {
+      "description": "The result's own format and major version.",
+      "const": "cli/1"
+    },
+    "command": {
+      "description": "The command that ran. `quorfee` alone, or a command line that names no command, is `none`.",
+      "enum": ["init", "status", "upgrade", "chat", "none"]
+    },
+    "outcome": {
+      "description": "What happened, matching the exit code (README.md, Exit codes).",
+      "enum": ["done", "unchanged", "problems", "refused", "usage", "failed", "not-available", "error"]
+    },
+    "suite": {
+      "description": "The suite, as its suite.md describes it, when it could be read.",
+      "type": "object",
+      "required": ["id", "name", "version"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "version": { "type": "string" }
+      }
+    },
+    "bundle": {
+      "description": "The installed bundle after the command, when one is installed and its manifest could be read.",
+      "type": "object",
+      "required": ["id", "version", "integrity", "valid", "canRollBack"],
+      "properties": {
+        "id": { "type": "string" },
+        "version": { "type": "string" },
+        "integrity": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "valid": { "description": "Whether the installation is valid, as the bundle contract defines it.", "type": "boolean" },
+        "canRollBack": { "description": "Whether an earlier installation is kept that `quorfee upgrade --roll-back` would restore.", "type": "boolean" }
+      }
+    },
+    "profile": {
+      "description": "Whether the suite's profile is set up: `missing` when there is no profile.md, `not-set-up` when it is the placeholder `quorfee init` writes, `set-up` otherwise.",
+      "enum": ["missing", "not-set-up", "set-up"]
+    },
+    "problems": {
+      "description": "What stopped the command, or what `status` found wrong. Empty when there is nothing wrong.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "description": "A stable, machine-readable code, such as file-changed.", "type": "string", "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$" },
+          "path": { "description": "The file it concerns, when there is one.", "type": "string" },
+          "message": { "description": "What is wrong, in plain words.", "type": "string" }
+        }
+      }
+    },
+    "notices": {
+      "description": "Things the person should know that aren't problems, in plain words.",
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

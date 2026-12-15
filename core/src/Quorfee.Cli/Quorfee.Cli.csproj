@@ -1,0 +1,25 @@
+<!--
+SPDX-FileCopyrightText: 2026 David Billingham (Quorfee)
+
+SPDX-License-Identifier: MPL-2.0
+-->
+
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- The command people type, whatever language the tool is written in (ADR 0001, rule 4). -->
+    <AssemblyName>quorfee</AssemblyName>
+    <RootNamespace>Quorfee.Cli</RootNamespace>
+    <!-- Shipped as native ahead-of-time compiled binaries, so nobody needs .NET installed (ADR 0001, decision 2). -->
+    <PublishAot>true</PublishAot>
+    <!-- Set for each release by the release process (M10-03); this is the version of an unreleased build. -->
+    <Version>0.0.0-dev</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Quorfee.Core/Quorfee.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Quorfee.Core.Tests" />
+  </ItemGroup>
+</Project>
