@@ -30,6 +30,10 @@ env:
   GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
   OSV_SCANNER_VERSION: "2.7.1"
   OSV_SCANNER_SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
+  # Nothing Quorfee runs reports usage anywhere, its build and test tools included (docs/PRIVACY.md).
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
 
 jobs:
   layout:
@@ -111,7 +115,7 @@ jobs:
         run: dotnet build "${{ steps.find.outputs.solution }}" --no-restore --configuration Release -warnaserror
       - name: Test
         if: steps.find.outputs.solution != ''
-        run: dotnet test "${{ steps.find.outputs.solution }}" --no-build --configuration Release
+        run: dotnet test --solution "${{ steps.find.outputs.solution }}" --no-build --configuration Release
       - name: Check formatting
         if: steps.find.outputs.solution != ''
         run: dotnet format "${{ steps.find.outputs.solution }}" --no-restore --verify-no-changes
@@ -193,8 +197,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Add csharp (build-mode none) when core/ has its first source (M1-02).
-        language: [actions, python]
+        language: [actions, csharp, python]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

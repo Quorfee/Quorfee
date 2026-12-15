@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Quorfee.Core/Quorfee.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The contract's worked example, read as test input. -->
+    <None Include="../../../contracts/bundle/examples/bundle.json" Link="Contract/bundle.example.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

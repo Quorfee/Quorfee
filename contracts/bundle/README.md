@@ -94,7 +94,7 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 
 1. **The integrity hash covers the whole manifest**, not only the file list as `inherited.json`'s does ([ADR 0009](../../decisions/0009-suite-and-app-repository-layouts.md)), so a release's version and formats can't be changed without the hash changing.
 2. **The installation is the release tree as it is**, under `.quorfee/`, with no folder per version. One installation is current at a time.
-3. **Where a rollback restores from** is left to M1-01.T2: a kept copy of the replaced release, or the suite's history read through the repository capability. This contract fixes only the result.
+3. **Where a rollback restores from** is left to M1-01.T2: a kept copy of the replaced release, or the suite's history read through the repository capability. This contract fixes only the result. M1-01.T2 chose a kept copy, in `.quorfee/previous/`, which is not part of the installation.
 4. **A bundle has an `id`**, so a fork's bundle can't be mistaken for Quorfee's, and an upgrade can't cross from one to the other.
 5. **No timestamps, author or licence field.** Timestamps would make two builds of the same release differ (M2-08.V1 compares them). Authorship and signing come with M10-03. The licence waits for [ADR 0012](../../decisions/0012-licensing-and-embedding.md) to be accepted, and can be added as an optional field in a minor version.
 6. **Unknown fields are ignored, not refused**, within one major version, so a minor version can add a field without breaking older readers. The integrity hash still covers them.
