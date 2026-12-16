@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:quorfee:contract:change/1",
+  "title": "Quorfee Change record",
+  "description": "The front matter of a Change record, format change/1: what is changed, why, who asked, who decided and its status, and the files it changes. The rules a schema can't express are in this contract's README.md.",
+  "type": "object",
+  "required": [
+    "format",
+    "id",
+    "title",
+    "why",
+    "status",
+    "requested-by",
+    "requested-on",
+    "gate",
+    "affects"
+  ],
+  "properties": {
+    "format": {
+      "description": "The document's own format and major version.",
+      "const": "change/1"
+    },
+    "id": {
+      "description": "The Change's number in its repository: at least four digits, given in order, never reused. The file is named <id>-<slug>.md.",
+      "type": "string",
+      "pattern": "^[0-9]{4,}$"
+    },
+    "title": {
+      "description": "What changes, in one line of plain words.",
+      "$ref": "#/$defs/line"
+    },
+    "why": {
+      "description": "Why, in one line of plain words. The body says more.",
+      "$ref": "#/$defs/line"
+    },
+    "status": {
+      "description": "proposed: waiting at its gate. approved: passed its gate and applied. rejected: refused at its gate. withdrawn: dropped by whoever asked for it, before a decision.",
+      "enum": [
+        "proposed",
+        "approved",
+        "rejected",
+        "withdrawn"
+      ]
+    },
+    "requested-by": {
+      "description": "Who asked for the Change, as the profile names them.",
+      "$ref": "#/$defs/line"
+    },
+    "requested-on": {
+      "description": "The date it was asked for (YYYY-MM-DD).",
+      "$ref": "#/$defs/date"
+    },
+    "drafted-by": {
+      "description": "Who wrote the record, if not whoever asked for it: a person, or a role an AI session acted for, as the profile names them.",
+      "$ref": "#/$defs/line"
+    },
+    "decided-by": {
+      "description": "Who approved or rejected it, as the profile names them: whoever holds the gate's responsibility.",
+      "$ref": "#/$defs/line"
+    },
+    "decided-on": {
+      "description": "The date it was approved or rejected (YYYY-MM-DD).",
+      "$ref": "#/$defs/date"
+    },
+    "gate": {
+      "description": "The id of the responsibility whose holder decides this Change, such as approve-suite-change. Who holds it comes from the profile, never from the record.",
+      "$ref": "#/$defs/id"
+    },
+    "affects": {
+      "description": "The files the Change adds, alters or removes, as paths from the repository's root, such as profile.md or rules/<id>.md.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 400,
+        "pattern": "^(?![/\\\\])(?!.*(^|/)\\.\\.(/|$))[^\\u0000-\\u001f\\u007f\\\\]+$"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "builds-on": {
+      "description": "What the Change follows from: other Changes, decisions, Features or Tasks, by id or in plain words.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/line"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "approved",
+              "rejected"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "decided-by",
+          "decided-on"
+        ]
+      },
+      "else": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "decided-by"
+              ]
+            },
+            {
+              "required": [
+                "decided-on"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$",
+      "maxLength": 64
+    },
+    "line": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]*\\S[^\\u0000-\\u001f\\u007f]*$"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+    }
+  }
+}

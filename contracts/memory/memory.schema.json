@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:quorfee:contract:memory/1",
+  "title": "Quorfee app memory decision",
+  "description": "The front matter of one technology-free build decision in an app's memory, format memory/1: a decision made while building the app that its requirements, theme and adapters don't settle. It is not a governance decision, and is never in the decision log. The rules a schema can't express are in this contract's README.md.",
+  "type": "object",
+  "required": ["format", "id", "title", "status", "about", "decided-by", "decided-on"],
+  "properties": {
+    "format": { "description": "The document's own format and major version.", "const": "memory/1" },
+    "id": {
+      "description": "The decision's id, as ADR 0004 shapes shared ids. The file is named <id>.md. It never changes and is never reused.",
+      "type": "string",
+      "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$",
+      "maxLength": 64
+    },
+    "title": { "description": "The decision, in one line of the users' own language.", "$ref": "#/$defs/line" },
+    "status": {
+      "description": "current: the next build reads it as given. superseded: replaced by the decision named in superseded-by.",
+      "enum": ["current", "superseded"]
+    },
+    "about": {
+      "description": "What in the app the decision is about, in the requirements' own ids or words: a thing, a screen, a detail or an action.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/line" },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "decided-by": { "description": "The role that made the decision while building, or the person who confirmed it, as the profile names them.", "$ref": "#/$defs/line" },
+    "decided-on": { "description": "The date it was made (YYYY-MM-DD).", "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$" },
+    "change": { "description": "The id of the app's Change that made or changed the decision, if one did.", "type": "string", "pattern": "^[0-9]{4,}$" },
+    "superseded-by": {
+      "description": "The id of the decision that replaced this one.",
+      "type": "string",
+      "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$",
+      "maxLength": 64
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "superseded" } }, "required": ["status"] },
+      "then": { "required": ["superseded-by"] },
+      "else": { "not": { "required": ["superseded-by"] } }
+    }
+  ],
+  "$defs": {
+    "line": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^\\u0000-\\u001f\\u007f]*\\S[^\\u0000-\\u001f\\u007f]*$" }
+  }
+}

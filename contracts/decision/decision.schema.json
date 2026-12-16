@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:quorfee:contract:decision/1",
+  "title": "Quorfee decision record",
+  "description": "The front matter of a decision record, format decision/1: a governance or architecture decision in a suite's decision log, with who decided, when, and what it replaces. The rules a schema can't express are in this contract's README.md.",
+  "type": "object",
+  "required": [
+    "format",
+    "id",
+    "title",
+    "status",
+    "gate"
+  ],
+  "properties": {
+    "format": {
+      "description": "The document's own format and major version.",
+      "const": "decision/1"
+    },
+    "id": {
+      "description": "The decision's number in the suite: at least four digits, given in order, never reused. The file is named <id>-<slug>.md.",
+      "type": "string",
+      "pattern": "^[0-9]{4,}$"
+    },
+    "title": {
+      "description": "What was decided, in one line of plain words.",
+      "$ref": "#/$defs/line"
+    },
+    "status": {
+      "description": "proposed: waiting at its gate. accepted: in force. rejected: refused at its gate. superseded: replaced by a later decision, named in superseded-by.",
+      "enum": [
+        "proposed",
+        "accepted",
+        "rejected",
+        "superseded"
+      ]
+    },
+    "drafted-by": {
+      "description": "Who wrote the record: a person, or a role an AI session acted for, as the profile names them.",
+      "$ref": "#/$defs/line"
+    },
+    "decided-by": {
+      "description": "Who accepted or rejected it, as the profile names them.",
+      "$ref": "#/$defs/line"
+    },
+    "decided-on": {
+      "description": "The date it was accepted or rejected (YYYY-MM-DD).",
+      "$ref": "#/$defs/date"
+    },
+    "gate": {
+      "description": "The id of the responsibility whose holder decides it.",
+      "$ref": "#/$defs/id"
+    },
+    "change": {
+      "description": "The id of the Change it came through, if it came through one.",
+      "$ref": "#/$defs/number"
+    },
+    "supersedes": {
+      "description": "The ids of the earlier decisions this one replaces.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/number"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "superseded-by": {
+      "description": "The id of the decision that replaced this one.",
+      "$ref": "#/$defs/number"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "proposed"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "decided-by"
+              ]
+            },
+            {
+              "required": [
+                "decided-on"
+              ]
+            }
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "decided-by",
+          "decided-on"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "superseded"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "superseded-by"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "superseded-by"
+          ]
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$",
+      "maxLength": 64
+    },
+    "number": {
+      "type": "string",
+      "pattern": "^[0-9]{4,}$"
+    },
+    "line": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]*\\S[^\\u0000-\\u001f\\u007f]*$"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+    }
+  }
+}
