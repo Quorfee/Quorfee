@@ -1,5 +1,10 @@
 # Quorfee
 
+> [!IMPORTANT]
+> **Work in progress: version 0, alpha.** Quorfee is being built in the open and isn't ready to use yet. There is no release: the version is 0.0.0-dev, and every 0.x version is alpha. Until version 1.0, anything may change without notice, including the commands, the file formats and contracts, these documents and the licences.
+>
+> **Licensing may change before 1.0.** The intent behind Quorfee's licensing is settled ([Licensing Intent](LICENSING_INTENT.md)). The licences that deliver it ([ADR 0012](decisions/0012-licensing-and-embedding.md), [`LICENSES/`](LICENSES/) and [`REUSE.toml`](REUSE.toml)) may still change before version 1.0. Every released version stays available under the licence it was released under ([Contributor Licence Agreement](CLA.md), point 7). Nothing here is legal advice.
+
 ## Concept
 
 Application development shouldn't be complicated. It shouldn't be expensive. It shouldn't be time consuming. But it should be flexible, it should be secure and it should absolutely respect your choices of privacy.
