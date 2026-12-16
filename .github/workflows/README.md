@@ -12,13 +12,13 @@
 | **Secret scan** | Scans the whole history, not just the change | gitleaks (MIT) |
 | **Dependency scan** | Checks every lock file outside `spikes/` against the open OSV vulnerability database | OSV-Scanner (Apache 2.0) |
 | **Static security analysis** | Runs the security rules for every language, pinned to one commit of the rules, so an adapter in any language is covered | Semgrep Community Edition (LGPL 2.1), with the Semgrep rules (Semgrep Rules License v1.0) |
-| **CodeQL** | Runs only once the repository is public. Skipped until then | CodeQL (GitHub) |
+| **CodeQL** | Runs on every change, now the repository is public (16 December 2026, [Change 0012](../../changes/0012-quorfee-is-public.md)). A private fork skips it | CodeQL (GitHub) |
 
 ## Decisions made beyond the requirements
 
 Recorded so the next change reads them rather than re-deciding them ([CONSISTENCY.md](../../CONSISTENCY.md)):
 
-1. **No paid service by default.** The repository is private. On a private repository, CodeQL, dependency review and GitHub's own secret scanning need GitHub's paid security products (Code Security and Secret Protection), and CodeQL's terms don't allow it on private code without it. So the scans use free, open-source tools that run anywhere, and CodeQL turns on by itself when the repository is made public (when it is free). The owner chose this on 14 December 2026, from the informer in the pull request that added this file (Quorfee/Quorfee#218), over paying for GitHub Code Security now.
+1. **No paid service by default.** The repository is private. On a private repository, CodeQL, dependency review and GitHub's own secret scanning need GitHub's paid security products (Code Security and Secret Protection), and CodeQL's terms don't allow it on private code without it. So the scans use free, open-source tools that run anywhere, and CodeQL turns on by itself when the repository is made public (when it is free). The owner chose this on 14 December 2026, from the informer in the pull request that added this file (Quorfee/Quorfee#218), over paying for GitHub Code Security now. *Since 16 December 2026 the repository is public, so CodeQL runs and the free tools stay as they are ([Change 0012](../../changes/0012-quorfee-is-public.md)).*
 2. **Every pin is exact.** Actions are pinned to a full commit, with the version in a comment. gitleaks and OSV-Scanner are pinned to a version and a SHA-256 hash, checked before they run. ruff, Semgrep, jsonschema and reuse are pinned to a version. The Semgrep rules are pinned to one commit, so a result changes only when the code or the pin does.
 3. **Security rules only.** Semgrep runs only the rules in the rules repository's `security` folders. Its correctness and style rules aren't the job of this scan.
 4. **`spikes/` is not scanned for dependencies or by static analysis.** Spikes are throwaway and never ship, and a new advisory in one would fail every unrelated change. The secret scan still covers them, because a leaked secret is leaked wherever it sits.
@@ -55,7 +55,7 @@ osx-arm64 is retried once, then skipped with a warning, when GitHub has no runne
 
 9. **Each target is built on a runner of its own OS and architecture.** A native build can't be made for another OS. Building for another architecture on the same OS needs extra toolchains, and its binary still has to run somewhere to be tested. A runner of the target's own kind does both.
 10. **.NET is removed, not just left off the PATH.** The runners come with .NET installed, and a binary that wrongly needed it could find it by its default install folders. Removing every copy makes "without .NET" true, not assumed.
-11. **It runs only when the tool could have changed**: a change to `core/`, `conformance/`, `contracts/`, `scripts/bundle/` or this workflow, on a pull request or on `main`. It can also be run by hand. On a private repository, macOS minutes count ten times and Windows minutes twice against the plan's free minutes, so running it on every change would use them up for nothing (decision 1). The owner chose this on 15 December 2026, from the informer in the pull request that added `native.yml` (Quorfee/Quorfee#233), over running it on every change or only on `main`.
+11. **It runs only when the tool could have changed**: a change to `core/`, `conformance/`, `contracts/`, `scripts/bundle/` or this workflow, on a pull request or on `main`. It can also be run by hand. On a private repository, macOS minutes count ten times and Windows minutes twice against the plan's free minutes, so running it on every change would use them up for nothing (decision 1). Since the repository became public (16 December 2026, [Change 0012](../../changes/0012-quorfee-is-public.md)) its minutes are free, and the paths stay so runs aren't made for nothing. The owner chose this on 15 December 2026, from the informer in the pull request that added `native.yml` (Quorfee/Quorfee#233), over running it on every change or only on `main`.
 12. **The artifacts are builds, not releases.** They are for testing a change on a real machine. Signing, checksums, a software bill of materials and licence notices come with releases (M10-03), which wrap these same binaries.
 13. **The Linux binaries need glibc 2.34 or later**, which Ubuntu 22.04, Debian 12 and RHEL 9 have. CI fails if that rises, so a newer runner image can't quietly drop those systems. Linux systems without glibc, such as Alpine, aren't covered yet.
 14. **Every text file is checked out with LF line endings, on every OS** ([`.gitattributes`](../../.gitattributes)). A bundle's text files must use LF only, and Git on Windows checks files out with CRLF unless told otherwise, so the Windows jobs, and any Windows contributor, would build a bundle the builder refuses.
@@ -69,7 +69,7 @@ It needs three settings, which only the owner can make:
 
 | Setting | What |
 |---|---|
-| Secret `PROJECT_TOKEN` | A personal access token (classic) with the `project` scope, and `repo` while the repository is private. The repository is owned by a user, and GitHub's own `GITHUB_TOKEN` can't edit a user's project. Fine-grained tokens can't reach a user's project either |
+| Secret `PROJECT_TOKEN` | A personal access token (classic) with the `project` scope. It needed `repo` too while the repository was private; since 16 December 2026 it is public, and `repo` can be dropped. The repository is owned by a user, and GitHub's own `GITHUB_TOKEN` can't edit a user's project. Fine-grained tokens can't reach a user's project either |
 | Variable `PROJECT_NUMBER` | The number in the project's URL (`github.com/users/<owner>/projects/<number>`) |
 | Label `in progress` | Must exist in the repository. The workflow doesn't create it |
 
