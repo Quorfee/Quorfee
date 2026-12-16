@@ -1,6 +1,6 @@
 # Quorfee Contributor Licence Agreement
 
-> Written for M0-04.T2 (Quorfee/Quorfee#93), from [ADR 0012](decisions/0012-licensing-and-embedding.md), Owner's decisions, point 4. Drafted for the owner's approval. **This is not legal advice**: an open source lawyer's review is recommended before Quorfee accepts outside contributions.
+> Written for M0-04.T2 (Quorfee/Quorfee#93), from [ADR 0012](decisions/0012-licensing-and-embedding.md), Owner's decisions, point 4. Drafted for the owner's approval. **This is not legal advice**: an open source lawyer's review is recommended before version 1.0 ([Change 0013](changes/0013-outside-contributions-and-lawyer-review.md)).
 
 **Version 1.0.** This agreement is between you, the contributor, and **David Billingham**, who holds Quorfee's copyright ("the maintainer").
 

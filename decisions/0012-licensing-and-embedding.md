@@ -9,6 +9,8 @@
 - **Related:** [LICENSING_INTENT.md](../LICENSING_INTENT.md) (the requirements this must meet), [ETHOS.md](../ETHOS.md) principle 3 (Open), [ADR 0008](0008-quorfee-repository-layout.md) (the areas each licence applies to), [ADR 0009](0009-suite-and-app-repository-layouts.md) (what is installed into owners' repositories)
 
 > **This is not legal advice.** It sets out options and their consequences so the owner can choose knowingly, and lists questions to take to an open source lawyer. **A review by an open source lawyer is recommended before the repository is made public or accepts outside contributions.** Licence summaries below are simplified; the licence texts govern.
+>
+> Amended by the owner on 16 December 2026 ([Change 0013](../changes/0013-outside-contributions-and-lawyer-review.md)). The repository went public, and accepts outside contributions, at version 0 and alpha, without that review. As an informed choice, the review is recommended before version 1.0 instead.
 
 ## In plain English
 

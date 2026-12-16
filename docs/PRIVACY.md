@@ -6,7 +6,7 @@
 - **Drafted by:** an AI agent session, acting for the privacy and compliance officer role (`assess-privacy`)
 - **Related:** [DATA_STORAGE.md](../DATA_STORAGE.md), [ETHOS.md](../ETHOS.md) principle 3 (Open), [SUITE_REPOSITORY.md](../SUITE_REPOSITORY.md), [ADR 0007](../decisions/0007-ai-provider-abstraction.md) (AI providers), [ADR 0012](../decisions/0012-licensing-and-embedding.md) (what of Quorfee ends up in an app)
 
-> **This is not legal advice**, and it is not a privacy policy for any app. It says what Quorfee, the framework, does and doesn't do with data, so an owner can choose knowingly. An app built with Quorfee is its owner's, and so is its privacy policy. A review by a lawyer is recommended before the repository is made public.
+> **This is not legal advice**, and it is not a privacy policy for any app. It says what Quorfee, the framework, does and doesn't do with data, so an owner can choose knowingly. An app built with Quorfee is its owner's, and so is its privacy policy. A review by a lawyer is recommended before version 1.0 ([Change 0013](../changes/0013-outside-contributions-and-lawyer-review.md)).
 
 ## In plain English
 
