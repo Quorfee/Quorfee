@@ -110,7 +110,7 @@ Quorfee's licences and contribution terms are decided ([ADR 0012](decisions/0012
 - **The name:** a fork takes its own name and credits Quorfee ([NOTICE](NOTICE), [TRADEMARKS.md](TRADEMARKS.md)). A version that uses the name keeps [Quorfee's charter](CHARTER.md).
 - **Money:** financial contributions to Quorfee's creator and community are encouraged, and never required ([.github/FUNDING.yml](.github/FUNDING.yml)).
 
-Until the repository is made public, contributions come from the owner and the agent sessions working for them.
+Quorfee is public, and outside contributions are welcome ([Change 0013](changes/0013-outside-contributions-and-lawyer-review.md)). They follow the same process as everyone's: a pull request from the template, with the Contributor Licence Agreement's box ticked, checked by CI, reviewed by the roles, and merged only with the owner's approval where the gate asks for it ([Doing a Task](#doing-a-task)). Quorfee is at version 0 and alpha, so anything may still change before version 1.0 ([README.md](README.md)).
 
 ## Decisions made beyond the requirements
 

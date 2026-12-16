@@ -1,6 +1,6 @@
 # Quorfee's trademark policy
 
-> Written for M0-04.T2 (Quorfee/Quorfee#93), from [ADR 0012](decisions/0012-licensing-and-embedding.md) and [LICENSING_INTENT.md](LICENSING_INTENT.md), point 2. Drafted for the owner's approval. **This is not legal advice**: an open source lawyer's review is recommended before the repository is made public.
+> Written for M0-04.T2 (Quorfee/Quorfee#93), from [ADR 0012](decisions/0012-licensing-and-embedding.md) and [LICENSING_INTENT.md](LICENSING_INTENT.md), point 2. Drafted for the owner's approval. **This is not legal advice**: an open source lawyer's review is recommended before version 1.0 ([Change 0013](changes/0013-outside-contributions-and-lawyer-review.md)).
 
 Quorfee's licences let anyone use, change, fork and sell Quorfee. They say nothing about its **name**. This policy is about the name: it keeps "Quorfee" meaning the original framework and versions that keep its intent, so nobody is misled about what they are getting.
 
