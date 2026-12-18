@@ -1,7 +1,7 @@
 # The tool server contract (`tool-server/1`)
 
 - **Status:** Proposed, with the pull request that adds it. Changed only through a Change, like every contract.
-- **Feature / Task:** M1-04 / M1-04.T1 (Quorfee/Quorfee#101); `change.request` and `log.query` by M2-06 / M2-06.T2 (Quorfee/Quorfee#106)
+- **Feature / Task:** M1-04 / M1-04.T1 (Quorfee/Quorfee#101); `change.request` and `log.query` by M2-06 / M2-06.T2 (Quorfee/Quorfee#106), through [Change 0015](../../changes/0015-change-and-log-commands-in-the-cli-and-tool-server-contracts.md)
 - **Implements:** [M2-06.R1](../../backlog/features/M2-06.md#m2-06r1-every-change-to-a-profile-or-rule-is-recorded) (`change.request`, `log.query`), [M1-04.R1](../../backlog/features/M1-04.md#m1-04r1-any-chat-client-can-drive-quorfee-through-published-tool-schemas), [M1-04.R2](../../backlog/features/M1-04.md#m1-04r2-only-authorised-callers-can-use-the-tools)
 - **Drafted by:** an AI agent session, acting for the application developer role (`build-app`)
 - **Schema:** [`tool-server.schema.json`](tool-server.schema.json) (JSON Schema, draft 2020-12): each tool's input under `$defs/inputs`, and the one result every tool returns. **Worked example:** [`examples/status.json`](examples/status.json)
