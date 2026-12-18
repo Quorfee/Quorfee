@@ -17,6 +17,7 @@ internal sealed class CommandLine
         ["status"] = [],
         ["upgrade"] = ["bundle", "roll-back", "reinstall"],
         ["change"] = ["propose", "approve", "reject", "withdraw", "title", "why", "affects", "gate", "by", "drafted-by", "builds-on", "body"],
+        ["decision"] = ["propose", "accept", "reject", "title", "gate", "by", "change", "supersedes", "body"],
         ["log"] = ["record", "id", "against"],
         ["serve"] = ["http", "port", "bundle"],
         ["token"] = ["name", "list", "revoke"],
@@ -29,11 +30,11 @@ internal sealed class CommandLine
     private static readonly HashSet<string> TakesValue = new(StringComparer.Ordinal)
     {
         "repository", "name", "id", "bundle", "port", "revoke",
-        "approve", "reject", "withdraw", "title", "why", "affects", "gate", "by", "drafted-by", "builds-on", "body", "record", "against",
+        "approve", "reject", "withdraw", "accept", "change", "supersedes", "title", "why", "affects", "gate", "by", "drafted-by", "builds-on", "body", "record", "against",
     };
 
     /// <summary>Flags that may be given more than once, each time adding a value.</summary>
-    private static readonly HashSet<string> Repeatable = new(StringComparer.Ordinal) { "affects", "builds-on" };
+    private static readonly HashSet<string> Repeatable = new(StringComparer.Ordinal) { "affects", "builds-on", "supersedes" };
 
     /// <summary>The flags that say which step <c>change</c> takes.</summary>
     private static readonly string[] ChangeSteps = ["propose", "approve", "reject", "withdraw"];
@@ -154,7 +155,7 @@ internal sealed class CommandLine
     {
         if (!Commands.TryGetValue(Command!, out var own))
         {
-            Fail($"`{Command}` isn't a command quorfee knows. The commands are init, status, upgrade, change, log, serve, token and chat.");
+            Fail($"`{Command}` isn't a command quorfee knows. The commands are init, status, upgrade, change, decision, log, serve, token and chat.");
             return;
         }
 
@@ -203,6 +204,35 @@ internal sealed class CommandLine
                 foreach (var field in ChangeFields.Where(Has))
                 {
                     Fail($"`--{field}` describes a Change being proposed, so it goes with `--propose`, not `--{step[0]}`.");
+                }
+            }
+        }
+
+        if (Command == "decision")
+        {
+            var step = new[] { "propose", "accept", "reject" }.Where(Has).ToList();
+            if (step.Count != 1)
+            {
+                Fail("`decision` needs exactly one of `--propose`, `--accept <id>` or `--reject <id>`.");
+            }
+            else if (step[0] == "propose")
+            {
+                var missing = new[] { "title", "gate", "by" }.Where(f => !Has(f)).Select(f => $"`--{f}`").ToList();
+                if (missing.Count > 0)
+                {
+                    Fail($"`decision --propose` needs {string.Join(", ", missing)}.");
+                }
+            }
+            else
+            {
+                if (!Has("by"))
+                {
+                    Fail($"`decision --{step[0]}` needs `--by <name>`: who takes the step.");
+                }
+
+                foreach (var field in new[] { "title", "gate", "change", "supersedes", "body" }.Where(Has))
+                {
+                    Fail($"`--{field}` describes a decision being proposed, so it goes with `--propose`, not `--{step[0]}`.");
                 }
             }
         }

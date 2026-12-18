@@ -118,7 +118,35 @@ public sealed class ChangeLogTests : IDisposable
         Assert.EndsWith("---\n\n## What changes\n\nEverything.\n", File.ReadAllText(Path.Combine(suite, "changes", "0001-two-files.md")), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void A_decision_is_proposed_accepted_and_superseded_from_the_command_line()
+    {
+        Assert.Equal(0, RunJson("decision", "--propose", "--title", "Plain text", "--gate", ChangeControlTests.Gate, "--by", "example-writer").Code);
+        Assert.Equal(0, RunJson("decision", "--accept", "0001", "--by", "Example Owner").Code);
+        var (code, second) = RunJson("decision", "--propose", "--title", "Plain text by year", "--gate", ChangeControlTests.Gate, "--by", "example-writer", "--supersedes", "0001");
+        var (_, text, _) = Run("decision", "--accept", "0002", "--by", "Example Owner");
+
+        Assert.Equal(0, code);
+        Assert.Equal(("decision", "proposed"), (second.GetProperty("command").GetString(), second.GetProperty("decision").GetProperty("status").GetString()));
+        Assert.Equal("0001", second.GetProperty("decision").GetProperty("supersedes")[0].GetString());
+        Assert.StartsWith("Accepted decision 0002: Plain text by year.", text, StringComparison.Ordinal);
+        Assert.Contains("0001, which is now superseded", text, StringComparison.Ordinal);
+
+        var (logCode, log) = RunJson("log", "--record", "decision");
+        Assert.Equal(0, logCode);
+        Assert.Equal(
+            ["0001 proposed", "0001 accepted", "0002 proposed", "0002 accepted", "0001 superseded"],
+            log.GetProperty("entries").EnumerateArray().Select(e => $"{e.GetProperty("id").GetString()} {e.GetProperty("event").GetString()}"));
+        Assert.Equal(1, RunJson("decision", "--accept", "0001", "--by", "Example Owner").Code);
+    }
+
     [Theory]
+    [InlineData("decision")]
+    [InlineData("decision --propose --title T --by Me")]
+    [InlineData("decision --propose --accept 0001 --by Me")]
+    [InlineData("decision --accept 0001")]
+    [InlineData("decision --reject 0001 --by Me --supersedes 0002")]
+    [InlineData("decision --propose --title T --gate g --by Me --why W")]
     [InlineData("change")]
     [InlineData("change --propose --approve 0001 --by Me")]
     [InlineData("change --propose --title T --why W --affects a.md --by Me")]

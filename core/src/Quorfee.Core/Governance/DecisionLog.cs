@@ -454,9 +454,10 @@ public static class DecisionLog
             }
         }
 
+        // A proposed or rejected decision may name what it would supersede; only an accepted one has superseded it.
         foreach (var decision in decisions.Values)
         {
-            foreach (var replaced in decision.Supersedes)
+            foreach (var replaced in decision.Status == "accepted" ? decision.Supersedes : [])
             {
                 if (!decisions.TryGetValue(replaced, out var old) || old.SupersededBy != decision.Id)
                 {
@@ -464,9 +465,9 @@ public static class DecisionLog
                 }
             }
 
-            if (decision.SupersededBy is { } by && (!decisions.TryGetValue(by, out var newer) || !newer.Supersedes.Contains(decision.Id)))
+            if (decision.SupersededBy is { } by && (!decisions.TryGetValue(by, out var newer) || !newer.Supersedes.Contains(decision.Id) || newer.Status != "accepted"))
             {
-                problems.Add(new("record-supersedes-mismatch", decision.Path, $"It says decision {by} superseded it, but decision {by} doesn't list it in supersedes."));
+                problems.Add(new("record-supersedes-mismatch", decision.Path, $"It says decision {by} superseded it, but decision {by} isn't an accepted decision that lists it in supersedes."));
             }
         }
     }

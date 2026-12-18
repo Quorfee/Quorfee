@@ -73,7 +73,7 @@ internal static class CliApp
         var command = line.Command is not null && CommandLine.Commands.ContainsKey(line.Command) ? line.Command : "none";
         if (line.Error is not null || line.Command is null)
         {
-            var message = line.Error ?? "Give a command: init, status, upgrade, change, log, serve, token or chat.";
+            var message = line.Error ?? "Give a command: init, status, upgrade, change, decision, log, serve, token or chat.";
             return Write(env, json, new Result(command, CliOutcome.Usage) { Problems = [new("usage", null, message)] });
         }
 
@@ -85,6 +85,7 @@ internal static class CliApp
                 "status" => Status(line, env),
                 "upgrade" => Upgrade(line, env),
                 "change" => Change(line, env),
+                "decision" => Decision(line, env),
                 "log" => Log(line, env),
                 "serve" => Serve(line, env),
                 "token" => Token(line, env),
@@ -236,6 +237,45 @@ internal static class CliApp
         })
         {
             Change = step.Change,
+            Problems = step.Problems,
+            Notices = step.Notices,
+        };
+    }
+
+    private static Result Decision(CommandLine line, CliEnvironment env)
+    {
+        var control = new ChangeControl(RepositoryOf(line, env));
+        DecisionResult step;
+        if (line.Has("propose"))
+        {
+            string? body = null;
+            if (line.Value("body") is { } given)
+            {
+                var file = Path.GetFullPath(given, env.CurrentDirectory);
+                if (!File.Exists(file))
+                {
+                    return new Result("decision", CliOutcome.Refused) { Problems = [new("no-body-file", file, $"There is no file at {file} to take the decision's body from.")] };
+                }
+
+                body = File.ReadAllText(file);
+            }
+
+            step = control.ProposeDecision(new DecisionRequest(line.Value("title")!, line.Value("gate")!, line.Value("by")!, line.Value("change"), line.Values("supersedes"), body));
+        }
+        else
+        {
+            var (flag, @event) = line.Has("accept") ? ("accept", "accepted") : ("reject", "rejected");
+            step = control.DecideDecision(line.Value(flag)!, @event, line.Value("by")!);
+        }
+
+        return new Result("decision", step.Outcome switch
+        {
+            SuiteOutcome.Done => CliOutcome.Done,
+            SuiteOutcome.Refused => CliOutcome.Refused,
+            _ => CliOutcome.Failed,
+        })
+        {
+            Decision = step.Decision,
             Problems = step.Problems,
             Notices = step.Notices,
         };
@@ -423,6 +463,9 @@ internal static class CliApp
             { Command: "change", Change: { Status: "approved" } } => $"Approved Change {result.Change!.Id}: {result.Change.Title}.",
             { Command: "change", Change: { Status: "rejected" } } => $"Rejected Change {result.Change!.Id}: {result.Change.Title}.",
             { Command: "change", Change: { Status: "withdrawn" } } => $"Withdrew Change {result.Change!.Id}: {result.Change.Title}.",
+            { Command: "decision", Decision: { Status: "proposed" } } => $"Proposed decision {result.Decision!.Id}: {result.Decision.Title} ({result.Decision.Path}).",
+            { Command: "decision", Decision: { Status: "accepted" } } => $"Accepted decision {result.Decision!.Id}: {result.Decision.Title}.",
+            { Command: "decision", Decision: { Status: "rejected" } } => $"Rejected decision {result.Decision!.Id}: {result.Decision.Title}.",
             { Command: "log", Outcome: CliOutcome.Problems } => "The decision log doesn't verify. These entries can't be trusted until it does:",
             { Command: "log", Entries.Count: 0 } => "The decision log verifies. No entries.",
             { Command: "log" } => "The decision log verifies.",
@@ -524,6 +567,12 @@ internal static class CliApp
                 GovernanceJson.WriteChange(w, change);
             }
 
+            if (result.Decision is { } decision)
+            {
+                w.WritePropertyName("decision");
+                GovernanceJson.WriteDecision(w, decision);
+            }
+
             if (result.Entries is { } entries)
             {
                 w.WritePropertyName("entries");
@@ -600,6 +649,8 @@ internal static class CliApp
 
         public ChangeRecord? Change { get; init; }
 
+        public DecisionRecord? Decision { get; init; }
+
         public IReadOnlyList<LogEntry>? Entries { get; init; }
 
         public IReadOnlyDictionary<string, string>? Titles { get; init; }
@@ -625,6 +676,8 @@ internal static class CliApp
                      upgrade, or repair a damaged installation.
           change     Propose a Change to the suite, or approve, reject or withdraw one.
                      Each step writes the Change record and adds its entry to the decision log.
+          decision   Propose a governance or architecture decision, or accept or reject one.
+                     Accepting one that supersedes others marks them superseded.
           log        List the decision log's entries, and verify that the log and its
                      records haven't been tampered with. Changes nothing.
           serve      Run the tool server for chat clients, bots and scripts: the Model
@@ -671,6 +724,21 @@ internal static class CliApp
           --builds-on <text>       What the Change follows from. Give it once for each.
           --body <file>            A Markdown file holding the record's body. Default: a
                                    short body made from the title, why and affects.
+
+        decision flags (exactly one of --propose, --accept or --reject):
+          --propose                Propose a decision. Needs --title, --gate and --by.
+          --accept <id>            Accept a proposed decision. Any it supersedes become
+                                   superseded in the same step.
+          --reject <id>            Reject a proposed decision.
+          --by <text>              Who takes the step, as the profile names them. With
+                                   --propose, who drafts the decision.
+          --title <text>           What is decided, in one line.
+          --gate <id>              The responsibility whose holder decides it.
+          --change <id>            The Change it comes through, if any.
+          --supersedes <id>        An accepted decision it replaces once accepted. Give
+                                   it once for each.
+          --body <file>            A Markdown file holding the record's body. Default: a
+                                   short body made from the title.
 
         log flags:
           --record <kind>          Only entries for change or decision records.
