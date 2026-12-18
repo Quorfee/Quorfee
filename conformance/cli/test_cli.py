@@ -85,6 +85,17 @@ def check_installation(test: unittest.TestCase, repository: Path) -> dict:
     return manifest
 
 
+GATE = "approve-example-change"
+
+
+def write_gate(suite: Path) -> None:
+    """Gives a suite a responsibility its Changes can name as their gate, as the responsibility contract says."""
+    folder = suite / "responsibilities"
+    folder.mkdir(parents=True, exist_ok=True)
+    text = f'---\nformat: responsibility/1\nid: "{GATE}"\nname: "Approve an example change"\n---\n\nDecides Changes.\n'
+    (folder / f"{GATE}.md").write_text(text, encoding="utf-8", newline="\n")
+
+
 def front_matter(text: str) -> dict[str, str]:
     """The flat front matter of a document `quorfee init` writes: `key: value`, values plain or double-quoted."""
     lines = text.split("\n")
@@ -198,7 +209,7 @@ class TheCommandLine(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         for flag in sorted(flags):
             self.assertRegex(result.stdout, re.escape(flag) + r"(?![a-z-])", flag)
-        for command in ("init", "status", "upgrade", "chat"):
+        for command in ("init", "status", "upgrade", "change", "log", "chat"):
             self.assertIn(command, result.stdout)
 
     def test_version(self):
@@ -266,6 +277,69 @@ class TheCommandLine(unittest.TestCase):
         ):
             code, output = self.run_json(*args)
             self.assertEqual((code, output["outcome"]), (2, "usage"), args)
+
+    def propose(self, suite: Path, title: str, affects: str) -> tuple[int, dict]:
+        return self.run_json(
+            "change", "--repository", str(suite), "--propose", "--title", title, "--why", "Because it was asked for.",
+            "--affects", affects, "--gate", GATE, "--by", "Example Owner",
+        )  # fmt: skip
+
+    # M2-06.V1, the command line half: change a profile and a rule, then find both in the log.
+    def test_a_profile_change_and_a_rule_change_are_recorded_and_found_in_the_log(self):
+        suite = self.base / "suite"
+        write_gate(suite)
+        code, rule = self.propose(suite, "Turn on the review rule", "rules/review.md")
+        self.assertEqual((code, rule["outcome"]), (0, "done"), rule)
+        code, profile = self.propose(suite, "Publish weekly", "profile.md")
+        self.assertEqual((code, profile["outcome"]), (0, "done"), profile)
+        for identifier in ("0001", "0002"):
+            code, approved = self.run_json(
+                "change", "--repository", str(suite), "--approve", identifier, "--by", "Owner"
+            )
+            self.assertEqual((code, approved["change"]["status"]), (0, "approved"), approved)
+
+        code, log = self.run_json("log", "--repository", str(suite))
+        self.assertEqual((code, log["outcome"]), (0, "done"), log)
+        self.assertEqual(
+            [(e["id"], e["event"], e["title"]) for e in log["entries"]],
+            [
+                ("0001", "proposed", "Turn on the review rule"),
+                ("0002", "proposed", "Publish weekly"),
+                ("0001", "approved", "Turn on the review rule"),
+                ("0002", "approved", "Publish weekly"),
+            ],
+        )
+        lines = (suite / "decisions" / "log.jsonl").read_bytes().split(b"\n")
+        self.assertEqual(lines[-1], b"", "every line of the log ends with a line feed")
+        previous = None
+        for line in lines[:-1]:
+            entry = json.loads(line)
+            self.assertEqual(canonical(entry), line, "each line is canonical JSON")
+            self.assertEqual(entry["previous"], previous)
+            previous = hashlib.sha256(line).hexdigest()
+            record = (suite / entry["path"]).read_bytes().replace(b"\r\n", b"\n")
+            if entry["event"] == "approved":
+                self.assertEqual(entry["sha256"], hashlib.sha256(record).hexdigest())
+
+    # M2-06.V2, through the command line: edit one entry and delete another, and log reports both.
+    def test_tampering_with_the_log_is_reported(self):
+        suite = self.base / "suite"
+        write_gate(suite)
+        for i in range(1, 6):
+            self.assertEqual(self.propose(suite, f"Change number {i}", "profile.md")[0], 0)
+        path = suite / "decisions" / "log.jsonl"
+        lines = path.read_text(encoding="utf-8").splitlines()
+        lines[1] = lines[1].replace('"by":"Example Owner"', '"by":"Someone Else"')
+        del lines[3]
+        path.write_text("".join(line + "\n" for line in lines), encoding="utf-8", newline="\n")
+
+        code, log = self.run_json("log", "--repository", str(suite))
+        self.assertEqual((code, log["outcome"]), (1, "problems"))
+        messages = [p["message"] for p in log["problems"] if p["code"] == "log-chain-broken"]
+        self.assertTrue(any(m.startswith("Line 3 ") for m in messages), log["problems"])
+        self.assertIn("log-sequence-broken", self.codes(log))
+        code, refused = self.propose(suite, "On top of a broken log", "profile.md")
+        self.assertEqual((code, refused["outcome"]), (1, "refused"))
 
     def test_what_this_version_doesnt_have_is_exit_4(self):
         for args in (["chat"], ["init", "--app"]):

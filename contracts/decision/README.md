@@ -73,6 +73,8 @@ M2-06.T2 enforces these, naming the file and what to do:
 8. **A decision's `supersedes` and the `superseded-by` of the decisions it names agree**, and superseding one adds a `superseded` entry for it in the same step.
 9. **Unknown fields are refused in a log entry**, unlike in a record, since an entry's bytes are hashed. A new field is a new major version of `decision-log`.
 
+How M2-06.T2 enforces them: `quorfee log`, and the `log.query` tool, check rules 2 to 9 every time they read the log, and rule 1 against an earlier copy given with `--against`, since the core reads no version control ([ADR 0010](../../decisions/0010-repository-capability.md)): a suite's pipeline passes the copy from its last release or main line. Rule 8's "in the same step" waits for the commands that write decision records; until then, a decision's `supersedes` and `superseded-by` are checked to agree. Every step `quorfee change` takes is refused while the log doesn't verify.
+
 ## Worked examples
 
 Two decisions, [`0001`](examples/0001-plain-text-records.md) superseded by [`0002`](examples/0002-plain-text-records-by-year.md), and the [example log](examples/log.jsonl), whose eight entries record every step of those two and of the two [example Changes](../change/examples/). In the examples, paths are from the root of Quorfee's repository, since that is where the files are. The people and responsibilities in them are illustrative.

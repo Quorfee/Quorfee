@@ -27,6 +27,9 @@ SPDX-License-Identifier: MPL-2.0
     <None Include="../../../contracts/suite/examples/suite.md" Link="Contract/suite.example.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../contracts/role/examples/*.md" Link="Contract/roles/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../contracts/responsibilities/examples/*.md" Link="Contract/responsibilities/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The Change and decision examples, at the paths their example log names, from a repository root of their own. -->
+    <None Include="../../../contracts/change/examples/*.md" Link="ContractRepository/contracts/change/examples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../contracts/decision/examples/*" Link="ContractRepository/contracts/decision/examples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

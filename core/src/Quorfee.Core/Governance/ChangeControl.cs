@@ -1,0 +1,468 @@
+// SPDX-FileCopyrightText: 2026 David Billingham (Quorfee)
+//
+// SPDX-License-Identifier: MPL-2.0
+
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using Quorfee.Core.Roles;
+using Quorfee.Core.Suites;
+
+namespace Quorfee.Core.Governance;
+
+/// <summary>What someone asks to change, before it becomes a Change record.</summary>
+/// <param name="Title">What changes, in one line.</param>
+/// <param name="Why">Why, in one line.</param>
+/// <param name="Affects">The files it adds, alters or removes, as paths from the repository's root.</param>
+/// <param name="Gate">The id of the responsibility whose holder decides it.</param>
+/// <param name="RequestedBy">Who asks, as the profile names them.</param>
+/// <param name="DraftedBy">Who writes the record, when not whoever asks.</param>
+/// <param name="BuildsOn">What it follows from.</param>
+/// <param name="Body">The record's body for people, in Markdown. A short one is written from the rest when there is none.</param>
+public sealed record ChangeRequest(string Title, string Why, IReadOnlyList<string> Affects, string Gate, string RequestedBy, string? DraftedBy = null, IReadOnlyList<string>? BuildsOn = null, string? Body = null);
+
+/// <summary>What a step on a Change did.</summary>
+/// <param name="Outcome">Done, Refused or Failed.</param>
+/// <param name="Change">The Change after the step, or as it was when the step was refused, when it could be read.</param>
+/// <param name="Entry">The log entry the step added.</param>
+/// <param name="Problems">Why it was refused or failed.</param>
+/// <param name="Notices">What whoever took the step should know.</param>
+public sealed record ChangeResult(SuiteOutcome Outcome, ChangeRecord? Change, LogEntry? Entry, IReadOnlyList<SuiteProblem> Problems, IReadOnlyList<string> Notices);
+
+/// <summary>What a query of the decision log found.</summary>
+/// <param name="Outcome">Done when the log verifies, Problems when it doesn't.</param>
+/// <param name="Entries">The entries asked for, in the log's order.</param>
+/// <param name="Titles">Each record's title, by path, where the record could be read.</param>
+/// <param name="Problems">What the verification found.</param>
+public sealed record LogQuery(SuiteOutcome Outcome, IReadOnlyList<LogEntry> Entries, IReadOnlyDictionary<string, string> Titles, IReadOnlyList<SuiteProblem> Problems);
+
+/// <summary>
+/// Change records and the decision log of one repository (M2-06.R1, R2): proposes a Change, approves, rejects or
+/// withdraws it, and queries and verifies the log. Each step writes the record and adds its log entry together, and is
+/// refused when the log doesn't verify, so nothing is added on top of a log that has been tampered with.
+/// </summary>
+public sealed partial class ChangeControl
+{
+    private readonly Func<DateTimeOffset> clock;
+
+    /// <param name="root">The repository's folder.</param>
+    /// <param name="clock">The time now. Default: the system's clock.</param>
+    public ChangeControl(string root, Func<DateTimeOffset>? clock = null)
+    {
+        Root = Path.GetFullPath(root);
+        this.clock = clock ?? (() => DateTimeOffset.UtcNow);
+    }
+
+    /// <summary>The repository's folder.</summary>
+    public string Root { get; }
+
+    /// <summary>Every Change and decision record in the repository: the Markdown files directly in changes/ and decisions/, but their READMEs.</summary>
+    public IReadOnlyList<(string Kind, string Path)> Records()
+    {
+        var records = new List<(string, string)>();
+        foreach (var (kind, folder) in new[] { (GovernanceContract.Change, GovernanceContract.ChangesFolder), (GovernanceContract.Decision, GovernanceContract.DecisionsFolder) })
+        {
+            var full = Path.Combine(Root, folder);
+            if (!Directory.Exists(full))
+            {
+                continue;
+            }
+
+            records.AddRange(Directory.EnumerateFiles(full, "*.md")
+                .Select(Path.GetFileName)
+                .Where(name => !string.Equals(name, "README.md", StringComparison.OrdinalIgnoreCase))
+                .Order(StringComparer.Ordinal)
+                .Select(name => (kind, $"{folder}/{name}")));
+        }
+
+        return records;
+    }
+
+    /// <summary>Reads the log and verifies it against the repository's records.</summary>
+    /// <param name="earlier">An earlier copy of the log, which it must start with byte for byte, or null.</param>
+    public LogReport Verify(byte[]? earlier = null) => DecisionLog.Verify(Root, GovernanceContract.LogPath, Records(), earlier);
+
+    /// <summary>The log's entries, optionally only those of one kind of record or one id, with what verifying the log found.</summary>
+    public LogQuery Query(string? record = null, string? id = null, byte[]? earlier = null)
+    {
+        var report = Verify(earlier);
+        var entries = report.Entries.Where(e => (record is null || e.Record == record) && (id is null || e.Id == id)).ToList();
+        return new LogQuery(report.Problems.Count == 0 ? SuiteOutcome.Done : SuiteOutcome.Problems, entries, report.Titles, report.Problems);
+    }
+
+    /// <summary>Proposes a Change: writes its record, <c>proposed</c>, and adds its first log entry.</summary>
+    public ChangeResult Propose(ChangeRequest request)
+    {
+        var problems = new List<SuiteProblem>();
+        Check(request.Title, GovernanceContract.IsLine, "title", "one line of 1 to 200 characters", problems);
+        Check(request.Why, GovernanceContract.IsLine, "why", "one line of 1 to 200 characters", problems);
+        Check(request.RequestedBy, GovernanceContract.IsLine, "requested-by", "a name of 1 to 200 characters on one line", problems);
+        if (request.DraftedBy is not null)
+        {
+            Check(request.DraftedBy, GovernanceContract.IsLine, "drafted-by", "a name of 1 to 200 characters on one line", problems);
+        }
+
+        if (request.Affects.Count == 0)
+        {
+            problems.Add(new("change-not-valid", null, "A Change lists at least one file it affects."));
+        }
+
+        foreach (var bad in request.Affects.Where(p => !GovernanceContract.IsPath(p)))
+        {
+            problems.Add(new("change-not-valid", null, $"\"{bad}\" isn't a path from the repository's root: it can't start with / or hold .., a backslash or a line break."));
+        }
+
+        if (request.Affects.Distinct(StringComparer.Ordinal).Count() != request.Affects.Count)
+        {
+            problems.Add(new("change-not-valid", null, "A Change lists each file it affects once."));
+        }
+
+        var buildsOn = request.BuildsOn ?? [];
+        foreach (var item in buildsOn.Where(b => !GovernanceContract.IsLine(b)))
+        {
+            problems.Add(new("change-not-valid", null, $"\"{item}\" can't be one of builds-on: each is one line of 1 to 200 characters."));
+        }
+
+        if (buildsOn.Distinct(StringComparer.Ordinal).Count() != buildsOn.Count)
+        {
+            problems.Add(new("change-not-valid", null, "builds-on lists each item once."));
+        }
+
+        if (Check(request.Gate, GovernanceContract.IsId, "gate", "a responsibility's id, such as approve-suite-change", problems))
+        {
+            GateInCatalogue(request.Gate, problems);
+        }
+
+        if (problems.Count > 0)
+        {
+            return Refused(null, problems);
+        }
+
+        var report = Verify();
+        if (report.Problems.Count > 0)
+        {
+            return LogDoesNotVerify(null, report);
+        }
+
+        var now = Now(report, problems);
+        if (now is null)
+        {
+            return Refused(null, problems);
+        }
+
+        var id = NextId(report);
+        var path = $"{GovernanceContract.ChangesFolder}/{id}-{Slug(request.Title)}.md";
+        var change = new ChangeRecord(id, request.Title, request.Why, "proposed", request.RequestedBy, Date(now.Value), request.DraftedBy, null, null, request.Gate, request.Affects, buildsOn, path);
+        var text = Render(change, request.Body);
+        var step = Write(change, text, previous: null, report, now.Value, request.DraftedBy ?? request.RequestedBy);
+        return step.Outcome != SuiteOutcome.Done ? step : step with
+        {
+            Notices =
+            [
+                $"Change {id} waits at its gate. Whoever holds {request.Gate} approves it with quorfee change --approve {id}, or rejects it with --reject {id}.",
+                CommitNotice(path),
+            ],
+        };
+    }
+
+    /// <summary>Approves or rejects a proposed Change, or withdraws it: changes its status and adds the step's log entry.</summary>
+    /// <param name="id">The Change's id.</param>
+    /// <param name="event"><c>approved</c>, <c>rejected</c> or <c>withdrawn</c>.</param>
+    /// <param name="by">Who takes the step, as the profile names them.</param>
+    public ChangeResult Decide(string id, string @event, string by)
+    {
+        if (@event is not ("approved" or "rejected" or "withdrawn"))
+        {
+            throw new ArgumentException($"A Change can't be made {@event}.", nameof(@event));
+        }
+
+        var problems = new List<SuiteProblem>();
+        Check(id, GovernanceContract.IsNumber, "the Change's id", "a number of at least four digits, such as 0001", problems);
+        Check(by, GovernanceContract.IsLine, "who takes the step", "a name of 1 to 200 characters on one line", problems);
+        if (problems.Count > 0)
+        {
+            return Refused(null, problems);
+        }
+
+        var report = Verify();
+        var last = report.Entries.LastOrDefault(e => e.Record == GovernanceContract.Change && e.Id == id);
+        var file = last is null ? null : DecisionLog.Full(Root, last.Path);
+        if (last is null || file is null || !File.Exists(file))
+        {
+            if (report.Problems.Count > 0)
+            {
+                return LogDoesNotVerify(null, report);
+            }
+
+            return Refused(null, [new("no-such-change", null, $"There is no Change {id} in the decision log.")]);
+        }
+
+        var before = File.ReadAllBytes(file);
+        var text = Encoding.UTF8.GetString(before);
+        var change = Governance.Records.ReadChange(text, last.Path, problems);
+        if (report.Problems.Count > 0)
+        {
+            return LogDoesNotVerify(change, report);
+        }
+
+        if (change is null)
+        {
+            return Refused(null, problems);
+        }
+
+        if (change.Status != "proposed")
+        {
+            return Refused(change, [new("change-final", change.Path, $"Change {id} is already {change.Status}, which is final. Changing one's mind is a new Change.")]);
+        }
+
+        if (@event == "withdrawn" && by != change.RequestedBy && by != change.DraftedBy)
+        {
+            return Refused(change, [new("not-requester", change.Path, $"Only whoever asked for Change {id}, {change.RequestedBy}, withdraws it. Whoever holds {change.Gate} approves or rejects it instead.")]);
+        }
+
+        var now = Now(report, problems);
+        if (now is null)
+        {
+            return Refused(change, problems);
+        }
+
+        var decided = @event == "withdrawn"
+            ? change with { Status = @event }
+            : change with { Status = @event, DecidedBy = by, DecidedOn = Date(now.Value) };
+        var step = Write(decided, Edit(text, decided), before, report, now.Value, by);
+        if (step.Outcome != SuiteOutcome.Done)
+        {
+            return step;
+        }
+
+        var notices = new List<string>();
+        if (@event != "withdrawn")
+        {
+            notices.Add($"Quorfee can't yet check that {by} holds {change.Gate}: who holds each responsibility comes with the profile.");
+        }
+
+        if (@event == "approved")
+        {
+            notices.Add($"Approving Change {id} applies it: change {string.Join(", ", change.Affects)} in the same commit as its record and its log entry.");
+        }
+
+        notices.Add(CommitNotice(change.Path));
+        return step with { Notices = notices };
+    }
+
+    private static string CommitNotice(string path) =>
+        $"Commit {path} and {GovernanceContract.LogPath} together: a step's record and its log entry go in the same commit.";
+
+    private static bool Check(string value, Func<string, bool> allows, string what, string rule, List<SuiteProblem> problems)
+    {
+        if (allows(value))
+        {
+            return true;
+        }
+
+        problems.Add(new("change-not-valid", null, $"{char.ToUpperInvariant(what[0])}{what[1..]} must be {rule}, which \"{value}\" isn't."));
+        return false;
+    }
+
+    // Rule 3, the part that can be checked now: the gate names a responsibility in the catalogue the suite uses.
+    private void GateInCatalogue(string gate, List<SuiteProblem> problems)
+    {
+        var registry = RoleRegistry.Load(Root, []);
+        if (!registry.Responsibilities.TryGetValue(gate, out var responsibility))
+        {
+            problems.Add(new("gate-unknown", null, $"The gate {gate} isn't a responsibility in this suite's catalogue. A gate names the responsibility whose holder decides the Change."));
+        }
+        else if (responsibility.Retired)
+        {
+            problems.Add(new("gate-unknown", responsibility.Path, $"The gate {gate} is a retired responsibility, so nobody holds it to decide the Change."));
+        }
+    }
+
+    // The time of the step, to the second. Refused when the clock is behind the log's last entry, since time never goes
+    // backwards in the log (rule 7) and quietly using another time would make the entry untrue.
+    private DateTimeOffset? Now(LogReport report, List<SuiteProblem> problems)
+    {
+        var now = clock().ToUniversalTime();
+        now = new DateTimeOffset(now.Ticks - (now.Ticks % TimeSpan.TicksPerSecond), TimeSpan.Zero);
+        var last = report.Entries.LastOrDefault()?.Time;
+        if (last is not null && string.CompareOrdinal(Time(now), last) < 0)
+        {
+            problems.Add(new("clock-behind", GovernanceContract.LogPath, $"This machine's clock says {Time(now)}, before the log's last entry, at {last}. Correct the clock, then take the step again."));
+            return null;
+        }
+
+        return now;
+    }
+
+    // Rule 2: the next Change takes the next number after every one in the log or in changes/.
+    private string NextId(LogReport report)
+    {
+        var highest = report.Entries.Where(e => e.Record == GovernanceContract.Change).Select(e => long.Parse(e.Id, CultureInfo.InvariantCulture))
+            .Concat(Records().Where(r => r.Kind == GovernanceContract.Change)
+                .Select(r => Leading().Match(Path.GetFileName(r.Path)))
+                .Where(m => m.Success && m.Value.Length <= 18)
+                .Select(m => long.Parse(m.Value, CultureInfo.InvariantCulture)))
+            .DefaultIfEmpty(0)
+            .Max();
+        return (highest + 1).ToString("D4", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>A file name's slug from a title: lower-case words joined by hyphens, at most 60 characters.</summary>
+    internal static string Slug(string title)
+    {
+        var slug = NotWord().Replace(title.ToLowerInvariant(), "-").Trim('-');
+        if (slug.Length > 60)
+        {
+            slug = slug[..60];
+            var cut = slug.LastIndexOf('-');
+            slug = (cut > 0 ? slug[..cut] : slug).Trim('-');
+        }
+
+        return slug.Length == 0 ? "change" : slug;
+    }
+
+    private static string Date(DateTimeOffset time) => time.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static string Time(DateTimeOffset time) => time.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+
+    private static string Render(ChangeRecord change, string? body)
+    {
+        var fields = new List<(string, string, bool)>
+        {
+            ("format", GovernanceContract.ChangeFormat, false),
+            ("id", change.Id, true),
+            ("title", change.Title, true),
+            ("why", change.Why, true),
+            ("status", change.Status, false),
+            ("requested-by", change.RequestedBy, true),
+            ("requested-on", change.RequestedOn, true),
+        };
+        if (change.DraftedBy is not null)
+        {
+            fields.Add(("drafted-by", change.DraftedBy, true));
+        }
+
+        fields.Add(("gate", change.Gate, true));
+        fields.Add(("affects", List(change.Affects), false));
+        if (change.BuildsOn.Count > 0)
+        {
+            fields.Add(("builds-on", List(change.BuildsOn), false));
+        }
+
+        body ??= $"## What changes\n\n{change.Title}\n\n## Why\n\n{change.Why}\n\n## What it affects\n\n{string.Concat(change.Affects.Select(a => $"- `{a}`\n"))}";
+        body = body.Replace("\r\n", "\n", StringComparison.Ordinal).TrimStart('\n');
+        return $"{FrontMatter.Render(fields)}\n{body}{(body.EndsWith('\n') ? "" : "\n")}";
+    }
+
+    private static string List(IEnumerable<string> items) => $"[{string.Join(", ", items.Select(FrontMatter.Quote))}]";
+
+    // Changes a record's status in place, and adds decided-by and decided-on before its gate, keeping every other
+    // line, its body and its line endings as they were.
+    private static string Edit(string text, ChangeRecord decided)
+    {
+        var newline = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').ToList();
+        var close = lines.IndexOf("---", 1);
+        var status = lines.FindIndex(1, close - 1, l => l.StartsWith("status:", StringComparison.Ordinal));
+        lines[status] = $"status: {decided.Status}";
+        if (decided.DecidedBy is not null)
+        {
+            var gate = lines.FindIndex(1, close - 1, l => l.StartsWith("gate:", StringComparison.Ordinal));
+            lines.InsertRange(gate < 0 ? close : gate, [$"decided-by: {FrontMatter.Quote(decided.DecidedBy)}", $"decided-on: {FrontMatter.Quote(decided.DecidedOn!)}"]);
+        }
+
+        return string.Join(newline, lines);
+    }
+
+    // Writes the record and appends its entry together. If either fails, both are put back as they were.
+    private ChangeResult Write(ChangeRecord change, string text, byte[]? previous, LogReport report, DateTimeOffset now, string by)
+    {
+        var bytes = new UTF8Encoding(false).GetBytes(text);
+        var entry = new LogEntry(
+            report.Entries.Count == 0 ? 1 : report.Entries[^1].Seq + 1,
+            Time(now),
+            GovernanceContract.Change,
+            change.Id,
+            change.Path,
+            change.Status,
+            by,
+            DecisionLog.HashRecord(bytes),
+            report.LastLineHash);
+        var line = DecisionLog.Line(entry) + "\n";
+        var recordFile = DecisionLog.Full(Root, change.Path)!;
+        var logFile = DecisionLog.Full(Root, GovernanceContract.LogPath)!;
+        var logLength = File.Exists(logFile) ? new FileInfo(logFile).Length : -1;
+        var wroteRecord = false;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(recordFile)!);
+            if (previous is null)
+            {
+                using var created = new FileStream(recordFile, FileMode.CreateNew, FileAccess.Write);
+                created.Write(bytes);
+            }
+            else
+            {
+                var staged = recordFile + ".quorfee-step";
+                File.WriteAllBytes(staged, bytes);
+                File.Move(staged, recordFile, overwrite: true);
+            }
+
+            wroteRecord = true;
+            Directory.CreateDirectory(Path.GetDirectoryName(logFile)!);
+            using (var log = new FileStream(logFile, FileMode.Append, FileAccess.Write))
+            {
+                log.Write(new UTF8Encoding(false).GetBytes(line));
+            }
+
+            return new ChangeResult(SuiteOutcome.Done, change, entry, [], []);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            PutBack(recordFile, previous, wroteRecord, logFile, logLength);
+            return new ChangeResult(SuiteOutcome.Failed, null, null, [new("step-failed", change.Path, $"The step couldn't be written, so it was put back: {e.Message}")], []);
+        }
+    }
+
+    private static void PutBack(string recordFile, byte[]? previous, bool wroteRecord, string logFile, long logLength)
+    {
+        try
+        {
+            if (wroteRecord && previous is null)
+            {
+                File.Delete(recordFile);
+            }
+            else if (wroteRecord)
+            {
+                File.WriteAllBytes(recordFile, previous!);
+            }
+
+            File.Delete(recordFile + ".quorfee-step");
+            if (logLength < 0)
+            {
+                File.Delete(logFile);
+            }
+            else if (File.Exists(logFile) && new FileInfo(logFile).Length != logLength)
+            {
+                using var log = new FileStream(logFile, FileMode.Open, FileAccess.Write);
+                log.SetLength(logLength);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Best effort: the failure itself is already being reported.
+        }
+    }
+
+    private static ChangeResult Refused(ChangeRecord? change, IReadOnlyList<SuiteProblem> problems) =>
+        new(SuiteOutcome.Refused, change, null, problems, []);
+
+    private static ChangeResult LogDoesNotVerify(ChangeRecord? change, LogReport report) =>
+        new(SuiteOutcome.Refused, change, null, report.Problems, ["Nothing is added to a decision log that doesn't verify. Put right what quorfee log reports, then take the step again."]);
+
+    [GeneratedRegex("[^a-z0-9]+", RegexOptions.CultureInvariant)]
+    private static partial Regex NotWord();
+
+    [GeneratedRegex("^[0-9]+", RegexOptions.CultureInvariant)]
+    private static partial Regex Leading();
+}

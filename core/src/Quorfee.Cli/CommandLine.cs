@@ -16,6 +16,8 @@ internal sealed class CommandLine
         ["init"] = ["name", "id", "bundle", "app"],
         ["status"] = [],
         ["upgrade"] = ["bundle", "roll-back", "reinstall"],
+        ["change"] = ["propose", "approve", "reject", "withdraw", "title", "why", "affects", "gate", "by", "drafted-by", "builds-on", "body"],
+        ["log"] = ["record", "id", "against"],
         ["serve"] = ["http", "port", "bundle"],
         ["token"] = ["name", "list", "revoke"],
         ["chat"] = [],
@@ -24,11 +26,25 @@ internal sealed class CommandLine
     /// <summary>Flags every command takes.</summary>
     public static readonly IReadOnlyList<string> Global = ["help", "version", "json", "non-interactive", "repository"];
 
-    private static readonly HashSet<string> TakesValue = new(StringComparer.Ordinal) { "repository", "name", "id", "bundle", "port", "revoke" };
+    private static readonly HashSet<string> TakesValue = new(StringComparer.Ordinal)
+    {
+        "repository", "name", "id", "bundle", "port", "revoke",
+        "approve", "reject", "withdraw", "title", "why", "affects", "gate", "by", "drafted-by", "builds-on", "body", "record", "against",
+    };
+
+    /// <summary>Flags that may be given more than once, each time adding a value.</summary>
+    private static readonly HashSet<string> Repeatable = new(StringComparer.Ordinal) { "affects", "builds-on" };
+
+    /// <summary>The flags that say which step <c>change</c> takes.</summary>
+    private static readonly string[] ChangeSteps = ["propose", "approve", "reject", "withdraw"];
+
+    /// <summary>The flags that describe a Change being proposed.</summary>
+    private static readonly string[] ChangeFields = ["title", "why", "affects", "gate", "drafted-by", "builds-on", "body"];
 
     private static readonly HashSet<string> Known = new(Global.Concat(Commands.Values.SelectMany(f => f)), StringComparer.Ordinal);
 
     private readonly Dictionary<string, string?> flags = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> repeated = new(StringComparer.Ordinal);
 
     private CommandLine()
     {
@@ -43,6 +59,9 @@ internal sealed class CommandLine
     public bool Has(string flag) => flags.ContainsKey(flag);
 
     public string? Value(string flag) => flags.TryGetValue(flag, out var value) ? value : null;
+
+    /// <summary>Every value given to a flag that may be repeated, in the order given.</summary>
+    public IReadOnlyList<string> Values(string flag) => repeated.TryGetValue(flag, out var values) ? values : [];
 
     public static CommandLine Parse(IReadOnlyList<string> args)
     {
@@ -107,7 +126,17 @@ internal sealed class CommandLine
                 continue;
             }
 
-            if (!line.flags.TryAdd(name, value))
+            if (Repeatable.Contains(name))
+            {
+                line.flags[name] = value;
+                if (!line.repeated.TryGetValue(name, out var values))
+                {
+                    line.repeated[name] = values = [];
+                }
+
+                values.Add(value!);
+            }
+            else if (!line.flags.TryAdd(name, value))
             {
                 line.Fail($"`--{name}` is given more than once.");
             }
@@ -125,7 +154,7 @@ internal sealed class CommandLine
     {
         if (!Commands.TryGetValue(Command!, out var own))
         {
-            Fail($"`{Command}` isn't a command quorfee knows. The commands are init, status, upgrade, serve, token and chat.");
+            Fail($"`{Command}` isn't a command quorfee knows. The commands are init, status, upgrade, change, log, serve, token and chat.");
             return;
         }
 
@@ -147,6 +176,45 @@ internal sealed class CommandLine
         if (Command == "serve" && Has("port") && !Has("http"))
         {
             Fail("`--port` is for the HTTP endpoint, so it needs `--http`.");
+        }
+
+        if (Command == "change")
+        {
+            var step = ChangeSteps.Where(Has).ToList();
+            if (step.Count != 1)
+            {
+                Fail("`change` needs exactly one of `--propose`, `--approve <id>`, `--reject <id>` or `--withdraw <id>`.");
+            }
+            else if (step[0] == "propose")
+            {
+                var missing = new[] { "title", "why", "affects", "gate", "by" }.Where(f => !Has(f)).Select(f => $"`--{f}`").ToList();
+                if (missing.Count > 0)
+                {
+                    Fail($"`change --propose` needs {string.Join(", ", missing)}.");
+                }
+            }
+            else
+            {
+                if (!Has("by"))
+                {
+                    Fail($"`change --{step[0]}` needs `--by <name>`: who takes the step.");
+                }
+
+                foreach (var field in ChangeFields.Where(Has))
+                {
+                    Fail($"`--{field}` describes a Change being proposed, so it goes with `--propose`, not `--{step[0]}`.");
+                }
+            }
+        }
+
+        if (Command == "log" && Value("record") is { } record && record is not ("change" or "decision"))
+        {
+            Fail("`--record` is `change` or `decision`.");
+        }
+
+        if (Command == "log" && Value("id") is { } id && !Quorfee.Core.Governance.GovernanceContract.IsNumber(id))
+        {
+            Fail("`--id` is a record's number, of at least four digits, such as `--id 0001`.");
         }
 
         if (Command == "token")

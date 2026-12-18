@@ -47,6 +47,8 @@ M2-06.T2 enforces these, naming the file and what to do:
 6. **`decided-on` is not before `requested-on`.**
 7. **Unknown fields are ignored** by a reader, so a later minor version can add optional fields. A new major version changes `format`.
 
+How M2-06.T2 enforces them, in the core's `quorfee change` and `quorfee log` ([command line contract](../cli/README.md)): rules 1, 2, 4 and 6 are checked by `quorfee log` and before every step; rule 3's first half is checked when a Change is proposed, and its second half, who held the responsibility, waits for the profile to say who holds each one (M2-02); rule 5 is reported by `quorfee check` (M2-04). Rule 7: a step changes only the lines it must, so a field it doesn't know is kept.
+
 The front matter keeps to ADR 0004's safe subset of YAML.
 
 ## Worked examples

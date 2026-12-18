@@ -243,7 +243,7 @@ internal static partial class FrontMatter
 
     // A JSON string, which YAML reads as the same double-quoted string. Only the quote, the backslash and control
     // characters are escaped, so a name in any script stays readable in the file.
-    private static string Quote(string value)
+    internal static string Quote(string value)
     {
         var text = new StringBuilder(value.Length + 2).Append('"');
         foreach (var c in value)
