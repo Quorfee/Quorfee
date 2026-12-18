@@ -1,7 +1,7 @@
 # The interview flow contract (`interview/1`)
 
 - **Status:** Proposed, with the pull request that adds it. Changed only through a Change, like every contract.
-- **Feature / Task:** M2-01 / M2-01.T1 (Quorfee/Quorfee#103); `advise-one` added by M2-01.T2 (Quorfee/Quorfee#104), through [Change 0016](../../changes/0016-setup-interview-profile-and-interview-command.md)
+- **Feature / Task:** M2-01 / M2-01.T1 (Quorfee/Quorfee#103); `advise-one` added by M2-01.T2 (Quorfee/Quorfee#104), through [Change 0017](../../changes/0017-setup-interview-profile-and-interview-command.md)
 - **Implements:** [M2-01.R1](../../backlog/features/M2-01.md#m2-01r1-the-interview-is-defined-as-data-and-adapts-to-earlier-answers), [M2-01.R2](../../backlog/features/M2-01.md#m2-01r2-individuals-are-not-asked-corporate-only-questions)
 - **Drafted by:** an AI agent session, acting for the architect role (`guard-contracts`)
 - **Format decided by:** [ADR 0004](../../decisions/0004-document-formats.md) (JSON, for a file only machines read; see decision 1 below)

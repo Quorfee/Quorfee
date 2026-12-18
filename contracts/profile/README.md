@@ -1,6 +1,6 @@
 # The profile contract (`profile/1`, provisional)
 
-- **Status:** Proposed, with the pull request that adds it, through [Change 0016](../../changes/0016-setup-interview-profile-and-interview-command.md). **Provisional:** the setup interview writes it now, and the profile's own Feature (M2-02) builds on it, as the owner chose on 18 December 2026.
+- **Status:** Proposed, with the pull request that adds it, through [Change 0017](../../changes/0017-setup-interview-profile-and-interview-command.md). **Provisional:** the setup interview writes it now, and the profile's own Feature (M2-02) builds on it, as the owner chose on 18 December 2026.
 - **Feature / Task:** M2-01 / M2-01.T2 (Quorfee/Quorfee#104)
 - **Implements:** [M2-01.R3](../../backlog/features/M2-01.md#m2-01r3-technology-answers-become-adapters-never-requirements-and-no-technology-is-a-default), [M2-01.R4](../../backlog/features/M2-01.md#m2-01r4-the-interview-advises-starting-with-one-platform-and-records-the-rest-as-planned)
 - **Drafted by:** an AI agent session, acting for the application developer role (`build-app`)

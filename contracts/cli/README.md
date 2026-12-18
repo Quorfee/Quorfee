@@ -1,7 +1,7 @@
 # The command line contract (`cli/1`)
 
 - **Status:** Proposed, with the pull request that adds it. Changed only through a Change, like every contract.
-- **Feature / Task:** M1-02 / M1-02.T1 (Quorfee/Quorfee#98); `serve` and `token` added by M1-04 / M1-04.T1 (Quorfee/Quorfee#101); `change` and `log` added by M2-06 / M2-06.T2 (Quorfee/Quorfee#106), through [Change 0015](../../changes/0015-change-and-log-commands-in-the-cli-and-tool-server-contracts.md); the setup interview in `init`, and `interview`, added by M2-01 / M2-01.T2 (Quorfee/Quorfee#104), through [Change 0016](../../changes/0016-setup-interview-profile-and-interview-command.md)
+- **Feature / Task:** M1-02 / M1-02.T1 (Quorfee/Quorfee#98); `serve` and `token` added by M1-04 / M1-04.T1 (Quorfee/Quorfee#101); `change` and `log` added by M2-06 / M2-06.T2 (Quorfee/Quorfee#106), through [Change 0015](../../changes/0015-change-and-log-commands-in-the-cli-and-tool-server-contracts.md); the setup interview in `init`, and `interview`, added by M2-01 / M2-01.T2 (Quorfee/Quorfee#104), through [Change 0017](../../changes/0017-setup-interview-profile-and-interview-command.md)
 - **Implements:** [M2-06.R1](../../backlog/features/M2-06.md#m2-06r1-every-change-to-a-profile-or-rule-is-recorded) and [M2-06.R2](../../backlog/features/M2-06.md#m2-06r2-the-decision-log-is-tamper-evident) (`change`, `log`), [M1-02.R1](../../backlog/features/M1-02.md#m1-02r1-a-project-can-be-initialised-inspected-and-upgraded-from-the-command-line-on-every-major-desktop-os), [M1-02.R2](../../backlog/features/M1-02.md#m1-02r2-every-command-can-be-automated)
 - **Drafted by:** an AI agent session, acting for the application developer role (`build-app`)
 - **Schema:** [`cli.schema.json`](cli.schema.json) (JSON Schema, draft 2020-12), for what `--json` writes. **Worked example:** [`examples/status.json`](examples/status.json)
@@ -192,5 +192,5 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 9. **`change` takes one step per run, chosen by a flag**, like `token`, since the command line reads one command and its flags, never a second word (M2-06.T2).
 10. **`log` always verifies.** A list of entries that can't be trusted is worse than none, so every query of the log also checks it, and says when it doesn't verify (M2-06.T2).
 11. **`--affects` and `--builds-on` are given once per item**, rather than split on commas, since a path may hold a comma (M2-06.T2).
-12. **`interview` is its own command**, so a suite made with `--non-interactive`, as an AI tool makes one, can still have its interview answered later by the person, in their own terminal (M2-01.T2).
-13. **The interview's questions go to standard error**, like `init`'s question for the name, so standard output holds only the result, and `--json` stays one JSON object (M2-01.T2).
+14. **`interview` is its own command**, so a suite made with `--non-interactive`, as an AI tool makes one, can still have its interview answered later by the person, in their own terminal (M2-01.T2).
+15. **The interview's questions go to standard error**, like `init`'s question for the name, so standard output holds only the result, and `--json` stays one JSON object (M2-01.T2).

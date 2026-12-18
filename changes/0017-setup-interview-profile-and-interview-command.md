@@ -1,4 +1,4 @@
-# Change 0016: The setup interview writes a provisional profile, and gains its own command
+# Change 0017: The setup interview writes a provisional profile, and gains its own command
 
 - **Status:** Proposed, with the pull request for M2-01.T2 (Quorfee/Quorfee#104). Approved when the owner approves that pull request.
 - **Kind:** One contract added, provisional: the profile (`profile/1`). Two contracts extended, each by a minor addition that existing callers can ignore: the interview flow contract (`interview/1`) and the command line contract (`cli/1`). The status notice of the command line and tool server contracts' worked examples changes wording. No Vision document changes, and no Feature, Requirement, Test or Task is added, removed or reworded.
@@ -20,7 +20,7 @@ M2-01.T2 builds the setup interview and wires it to `quorfee init`. The intervie
 3. **[The command line contract](../contracts/cli/README.md)** (`cli/1`, [schema](../contracts/cli/cli.schema.json)):
    - `init`'s step 4 runs the setup interview when the command may ask, and writes the placeholder otherwise;
    - a new command, `interview`, which runs the setup interview in a suite whose profile isn't set up yet, and `interview` in the `command` field's values;
-   - decisions 12 and 13.
+   - decisions 14 and 15.
 4. **The "profile isn't set up" notice** now says how to set it up: "Run quorfee interview in a terminal to answer Quorfee's setup interview, which writes it." The worked examples of the command line and tool server contracts show the new wording.
 
 ## Why this shape
