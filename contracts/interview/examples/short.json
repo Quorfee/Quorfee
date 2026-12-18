@@ -1,0 +1,65 @@
+{
+  "format": "interview/1",
+  "id": "short-example",
+  "name": "A short example interview",
+  "owner-type": "owner-type",
+  "questions": [
+    {
+      "id": "owner-type",
+      "ask": "Is this for an organisation, or for you as an individual?",
+      "answer": {
+        "kind": "choice",
+        "options": [
+          { "id": "organisation", "label": "An organisation" },
+          { "id": "individual", "label": "An individual" }
+        ]
+      }
+    },
+    {
+      "id": "reminder-times",
+      "ask": "When in the day should reminders go out?",
+      "answer": {
+        "kind": "choice",
+        "multiple": true,
+        "options": [
+          { "id": "morning", "label": "In the morning" },
+          { "id": "afternoon", "label": "In the afternoon" },
+          { "id": "evening", "label": "In the evening" }
+        ]
+      },
+      "default": { "options": ["morning"] }
+    },
+    {
+      "id": "combine-reminders",
+      "ask": "Should the reminders be gathered into one a day instead?",
+      "when": { "chose-at-least": { "question": "reminder-times", "count": 2 } },
+      "answer": {
+        "kind": "choice",
+        "options": [
+          { "id": "yes", "label": "Yes, one a day" },
+          { "id": "no", "label": "No, each one separately" }
+        ]
+      },
+      "default": { "option": "no" }
+    },
+    {
+      "id": "reminder-wording",
+      "ask": "How should reminders be worded?",
+      "answer": { "kind": "text" },
+      "default": { "ask-later": true }
+    },
+    {
+      "id": "wording-approval",
+      "ask": "Must someone in your organisation approve that wording first? Who?",
+      "for": ["organisation"],
+      "when": { "all": [{ "answered": "reminder-wording" }, { "not": { "chose": { "question": "combine-reminders", "option": "yes" } } }] },
+      "answer": { "kind": "text" }
+    },
+    {
+      "id": "review-method",
+      "ask": "How do you want reminders reviewed before they change?",
+      "answer": { "kind": "workflow", "purpose": "review-method" },
+      "default": { "propose": { "traits": ["free"] } }
+    }
+  ]
+}

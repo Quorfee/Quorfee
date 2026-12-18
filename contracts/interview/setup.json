@@ -1,0 +1,109 @@
+{
+  "format": "interview/1",
+  "id": "setup",
+  "name": "Setup interview",
+  "owner-type": "owner-type",
+  "questions": [
+    {
+      "id": "owner-type",
+      "ask": "Are these apps for an organisation, or for you as an individual?",
+      "answer": {
+        "kind": "choice",
+        "options": [
+          { "id": "organisation", "label": "An organisation" },
+          { "id": "individual", "label": "An individual" }
+        ]
+      }
+    },
+    {
+      "id": "app-repository",
+      "ask": "Where should I keep your apps?",
+      "answer": { "kind": "adapter", "capability": "repository" },
+      "default": { "propose": { "traits": ["free", "runs-locally"] } }
+    },
+    {
+      "id": "form-factors",
+      "ask": "Should your apps run on the web, on desktops, on mobiles, or on several of these?",
+      "answer": {
+        "kind": "choice",
+        "multiple": true,
+        "options": [
+          { "id": "web", "label": "Web" },
+          { "id": "desktop", "label": "Desktop" },
+          { "id": "mobile", "label": "Mobile" }
+        ]
+      },
+      "default": { "ask-later": true }
+    },
+    {
+      "id": "data-location",
+      "ask": "Where do you want to keep the data?",
+      "answer": { "kind": "adapter", "capability": "hosting" },
+      "default": { "propose": { "traits": ["free", "runs-locally"] } }
+    },
+    {
+      "id": "data-format",
+      "ask": "In what format?",
+      "answer": { "kind": "adapter", "capability": "storage", "compatible-with": ["data-location"] },
+      "default": { "propose": { "traits": ["free", "runs-locally"] } }
+    },
+    {
+      "id": "directory",
+      "ask": "Do your people sign in through your organisation's directory? If so, which one?",
+      "for": ["organisation"],
+      "answer": { "kind": "adapter", "capability": "directory" },
+      "default": { "ask-later": true }
+    },
+    {
+      "id": "authentication",
+      "ask": "How do you want to secure your apps?",
+      "answer": { "kind": "adapter", "capability": "identity", "compatible-with": ["directory"] },
+      "default": { "propose": { "traits": ["free", "runs-locally"] } }
+    },
+    {
+      "id": "framework",
+      "ask": "Do you have a preferred development framework?",
+      "answer": { "kind": "adapter", "capability": "framework", "compatible-with": ["form-factors"] },
+      "default": { "propose": { "traits": ["free"] } }
+    },
+    {
+      "id": "brand",
+      "ask": "Does your organisation have brand guidelines your apps must follow? Where can the team find them?",
+      "for": ["organisation"],
+      "answer": { "kind": "text" },
+      "default": { "ask-later": true }
+    },
+    {
+      "id": "look-and-feel",
+      "ask": "How do you want your apps to look?",
+      "answer": { "kind": "text" },
+      "default": { "ask-later": true }
+    },
+    {
+      "id": "operating-rules",
+      "ask": "Are there rules every app must keep, such as your organisation's policies or the standards it must comply with?",
+      "for": ["organisation"],
+      "answer": { "kind": "text" },
+      "default": { "ask-later": true }
+    },
+    {
+      "id": "process-modelling",
+      "ask": "How does your organisation model the way it works, if it does?",
+      "for": ["organisation"],
+      "answer": { "kind": "adapter", "capability": "process-modelling" },
+      "default": { "ask-later": true }
+    },
+    {
+      "id": "project-method",
+      "ask": "How do you want to manage the project?",
+      "answer": { "kind": "workflow", "purpose": "project-method" },
+      "default": { "ask-later": true }
+    },
+    {
+      "id": "change-method",
+      "ask": "How do you want to manage changes?",
+      "answer": { "kind": "workflow", "purpose": "change-method" },
+      "default": { "ask-later": true }
+    }
+  ]
+}
