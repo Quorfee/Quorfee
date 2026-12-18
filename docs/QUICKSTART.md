@@ -24,6 +24,20 @@ You need:
 
 You don't need .NET, or anything else Quorfee is built with. The `quorfee` tool is one self-contained program.
 
+## The three folders
+
+The quick start uses three separate folders. Keep them apart: in particular, never make your suite folder inside the Quorfee checkout. Every step below names the folder it means, and the examples use these paths.
+
+| Folder | What it is | Example on Windows | Example on macOS or Linux |
+|---|---|---|---|
+| **Quorfee checkout** | Your copy of this repository. You generate the instruction packs here, in step 2. Your AI tool only reads from it | `E:\repos\Quorfee` | `~/repos/Quorfee` |
+| **Tool folder** | The unzipped `quorfee` download: the program with its `bundle` folder beside it. This is the folder that goes on your PATH, in step 1 | `C:\Users\<you>\quorfee\quorfee-win-x64` | `~/quorfee/quorfee-linux-x64` |
+| **Suite folder** | A new, empty folder that becomes your Quorfee-enabled project. You open it in your AI tool, in step 3, and it is the folder you trust in Visual Studio Code | `E:\my-suite` | `~/my-suite` |
+
+The **pack folder** is inside the Quorfee checkout, once step 2 has made it: `E:\repos\Quorfee\dist\ai-tool\github-copilot` or `~/repos/Quorfee/dist/ai-tool/claude-code`, for example. It is the path you put in the prompt.
+
+Write your own three paths down before you start, and use them wherever the steps show the examples.
+
 ## 1. Put `quorfee` on your PATH
 
 The test builds are made by the [Native builds](https://github.com/Quorfee/Quorfee/actions/workflows/native.yml) workflow, for six targets:
@@ -42,11 +56,11 @@ The test builds are made by the [Native builds](https://github.com/Quorfee/Quorf
 
 A test build is kept for 14 days. If the latest green run on `main` has no artifacts left, anyone with write access can start a new run with **Run workflow**.
 
-The zip holds one folder, `quorfee-<target>`, with the `quorfee` program and a `bundle` folder beside it. **Keep them together**: `quorfee init` installs the bundle it finds beside the program. So put the whole folder on your PATH, not the program alone.
+The zip holds one folder, `quorfee-<target>`, with the `quorfee` program and a `bundle` folder beside it. Once unzipped, that folder is your **tool folder**. **Keep them together**: `quorfee init` installs the bundle it finds beside the program. So put the tool folder on your PATH, not the program alone.
 
 ### Windows
 
-In PowerShell, with `win-x64` changed to your target if it differs:
+In PowerShell, with `win-x64` changed to your target if it differs. This unzips the download into `$HOME\quorfee`, so your tool folder is `$HOME\quorfee\quorfee-win-x64` (`C:\Users\<you>\quorfee\quorfee-win-x64`), and adds the tool folder to your PATH for good:
 
 ```powershell
 Expand-Archive "$HOME\Downloads\quorfee-win-x64.zip" "$HOME\quorfee"
@@ -54,6 +68,8 @@ $folder = "$HOME\quorfee\quorfee-win-x64"
 $path = [Environment]::GetEnvironmentVariable("Path", "User")
 [Environment]::SetEnvironmentVariable("Path", "$path;$folder", "User")
 ```
+
+Use these lines, not `$env:Path += ...`. That changes the PATH of the one PowerShell window it runs in, and nothing else: Visual Studio Code, and Copilot's agent terminal inside it, never see it unless Visual Studio Code is started from that same window.
 
 Then **close every terminal and every Visual Studio Code window, and open them again.** A program started before the PATH changed keeps the old one, and so does every terminal it opens. `code .` reuses a window that's already running, so it doesn't pick the change up either. Check in a new terminal:
 
@@ -67,7 +83,7 @@ It writes `quorfee 0.0.0-dev`.
 
 These steps haven't yet been followed on a real Mac. They will be, with a signed release that should make the `xattr` step unnecessary (M10-03.V3).
 
-In Terminal, with `osx-arm64` changed to `osx-x64` on an Intel Mac:
+In Terminal, with `osx-arm64` changed to `osx-x64` on an Intel Mac. Your tool folder will be `~/quorfee/quorfee-osx-arm64`:
 
 ```bash
 mkdir -p ~/quorfee && unzip ~/Downloads/quorfee-osx-arm64.zip -d ~/quorfee
@@ -86,7 +102,7 @@ It writes `quorfee 0.0.0-dev`.
 
 ### Linux
 
-With `linux-x64` changed to `linux-arm64` on Arm:
+With `linux-x64` changed to `linux-arm64` on Arm. Your tool folder will be `~/quorfee/quorfee-linux-x64`:
 
 ```bash
 mkdir -p ~/quorfee && unzip ~/Downloads/quorfee-linux-x64.zip -d ~/quorfee
@@ -104,64 +120,81 @@ It writes `quorfee 0.0.0-dev`. Linux systems without glibc, such as Alpine, aren
 
 ## 2. Generate the instruction packs
 
-An instruction pack is the set of files that tells one AI tool how to work with Quorfee ([AI tool capability](../contracts/capabilities/ai-tool/README.md)). From the folder of your copy of this repository:
+An instruction pack is the set of files that tells one AI tool how to work with Quorfee ([AI tool capability](../contracts/capabilities/ai-tool/README.md)). In a terminal, go to your **Quorfee checkout** and generate them there. On Windows:
 
-```bash
-python scripts/packs/build_packs.py --out dist/ai-tool
+```powershell
+cd E:\repos\Quorfee
+py scripts\packs\build_packs.py --out dist\ai-tool
 ```
 
-On Windows, use `py` in place of `python`. It writes one folder per AI tool:
+On macOS or Linux:
 
-| AI tool | Pack folder | Files in it |
-|---|---|---|
-| Claude Code | `dist/ai-tool/claude-code` | `CLAUDE.md`, `.mcp.json` |
-| GitHub Copilot | `dist/ai-tool/github-copilot` | `.github/copilot-instructions.md`, `.vscode/mcp.json` |
+```bash
+cd ~/repos/Quorfee
+python3 scripts/packs/build_packs.py --out dist/ai-tool
+```
 
-Note the full path of your tool's pack folder: you give it to your AI tool in the next step.
+It writes one pack folder per AI tool, inside the Quorfee checkout:
+
+| AI tool | Pack folder (Windows example) | Pack folder (macOS or Linux example) | Files in it |
+|---|---|---|---|
+| Claude Code | `E:\repos\Quorfee\dist\ai-tool\claude-code` | `~/repos/Quorfee/dist/ai-tool/claude-code` | `CLAUDE.md`, `.mcp.json` |
+| GitHub Copilot | `E:\repos\Quorfee\dist\ai-tool\github-copilot` | `~/repos/Quorfee/dist/ai-tool/github-copilot` | `.github/copilot-instructions.md`, `.vscode/mcp.json` |
+
+Note the full path of your AI tool's pack folder: you put it in the prompt in step 3. Leave the packs where they are; your AI tool copies the files it needs into your suite folder.
 
 ## 3. Pull in the stack from your AI tool
 
-Make a new, empty folder for your suite, and make it a repository with the version control you use, for example `git init`. Then follow the section for your AI tool.
+Make your **suite folder**: a new, empty folder outside the Quorfee checkout. Make it a repository with the version control you use. For example, on Windows:
 
-Either way, the tool reads the pack, checks for `quorfee`, runs `quorfee --non-interactive init`, copies the pack's files in without overwriting anything, and tells you what `quorfee status` reports. If it says it can't find `quorfee`, it stops and changes nothing: see [If something goes wrong](#if-something-goes-wrong).
+```powershell
+mkdir E:\my-suite
+cd E:\my-suite
+git init
+```
+
+On macOS or Linux: `mkdir ~/my-suite && cd ~/my-suite && git init`. Then follow the section for your AI tool.
+
+Either way, the tool reads the pack from the pack folder, checks for `quorfee`, runs `quorfee --non-interactive init` in the suite folder, copies the pack's files into the suite folder without overwriting anything, and tells you what `quorfee status` reports. Nothing in the Quorfee checkout changes. If it says it can't find `quorfee`, it stops and changes nothing: see [If something goes wrong](#if-something-goes-wrong).
 
 ### Claude Code
 
-1. Open a **new** terminal, so it has the PATH from step 1, and go to your suite's folder.
-2. Start Claude Code: `claude`.
-3. Give it one prompt, with your pack folder's full path:
+1. Open a **new** terminal, so it has the PATH from step 1, and go to your **suite folder**, for example `cd ~/my-suite`.
+2. Start Claude Code there: `claude`.
+3. Give it one prompt, naming the **pack folder** in your Quorfee checkout (not the suite folder). With the example paths:
 
-   > Pull in the Quorfee stack. The instruction pack for this tool is at `<full path>/dist/ai-tool/claude-code`
+   > Pull in the Quorfee stack. The instruction pack for this tool is at `~/repos/Quorfee/dist/ai-tool/claude-code`
 
-4. Approve what it asks to do: reading the pack's folder, which is outside your suite's folder, and running `quorfee`.
+4. Approve what it asks to do: reading the pack folder, which is outside your suite folder, and running `quorfee`.
 
 ### GitHub Copilot in Visual Studio Code
 
 1. If you changed the PATH in step 1, **quit Visual Studio Code completely** (every window), then start it again.
-2. **File → Open Folder**, and open your suite's folder.
-3. When asked whether you trust the authors of the files in this folder, choose **Yes, I trust the authors**. In Restricted Mode, agent mode can't run commands.
-4. Open the Chat view, and choose **Agent** mode.
-5. Give it one prompt, with your pack folder's full path:
+2. **File → Open Folder**, and open your **suite folder**, for example `E:\my-suite`. Open the suite folder itself, not the Quorfee checkout.
+3. When asked whether you trust the authors of the files in this folder, choose **Yes, I trust the authors**. The folder to trust is the suite folder. In Restricted Mode, agent mode can't run commands.
+4. Check that Copilot's terminal can find `quorfee`: **Terminal → New Terminal**, then `quorfee --version`. If it isn't found, go back to step 1.
+5. Open the Chat view, and choose **Agent** mode.
+6. Give it one prompt, naming the **pack folder** in your Quorfee checkout (not the suite folder). With the example paths:
 
-   > Pull in the Quorfee stack. The instruction pack for this tool is at `<full path>\dist\ai-tool\github-copilot`
+   > Pull in the Quorfee stack. The instruction pack for this tool is at `E:\repos\Quorfee\dist\ai-tool\github-copilot`
 
-6. Approve what it asks to do: reading the pack's folder, which is outside the workspace, and running `quorfee` in its terminal.
+7. Approve what it asks to do: reading the pack folder, which is outside the workspace, and running `quorfee` in its terminal.
 
 If Copilot gives no answer to the first prompt, send it again.
 
 ### Without an AI tool
 
-From your suite's folder:
+From your **suite folder**:
 
 ```bash
 quorfee init
 ```
 
-It asks for the suite's name; press Enter to name it after the folder. Then copy your AI tool's pack files into the folder, each at the same path it has in the pack, and run `quorfee status`.
+It asks for the suite's name; press Enter to name it after the folder. Then copy your AI tool's pack files from the pack folder into the suite folder, each at the same path it has in the pack, and run `quorfee status`.
 
 ## What you have now
 
-Your folder is a suite repository:
+Your suite folder is a suite repository:
 
 | Path | What it is |
 |---|---|
@@ -190,7 +223,8 @@ It shows the token once. The first token made on a machine is the owner's. Never
 
 | What you see | What to do |
 |---|---|
-| The AI tool says `quorfee` isn't found, but it works in your own terminal | The tool's terminal has an older PATH. Quit the tool completely, every window, and start it again from a new terminal. On Windows, check the PATH change was made for your user, as in step 1 |
+| The AI tool says `quorfee` isn't found, but it works in your own terminal | The tool's terminal has an older PATH. Quit the tool completely, every window, and start it again from a new terminal. On Windows, check the PATH change was made for your user with the lines in step 1, not with `$env:Path`, which reaches only one window |
+| The AI tool looks for the pack in the suite folder, or runs `init` in the Quorfee checkout | The prompt's path and the open folder are the wrong way round. Open the suite folder in the AI tool, and put the pack folder, inside the Quorfee checkout, in the prompt ([The three folders](#the-three-folders)) |
 | The AI tool asks to install `quorfee`, .NET or anything else | Say no. The pack tells it not to install anything without your say, and nothing needs installing: put the test build on your PATH (step 1) |
 | Visual Studio Code says it's in Restricted Mode | **Manage Workspace Trust**, and trust the folder |
 | `quorfee init` says the bundle is missing or invalid | The `bundle` folder must stay beside the program. Unzip the download again and keep the folder whole |
@@ -211,3 +245,4 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 5. **The prompt is the one M1-03.V1 used**, naming the pack's folder, so the quick start follows the path both AI tools were shown to take.
 6. **The caller token is optional here.** Pulling in the stack doesn't need it; the tools do. Its steps follow the pack's own instructions: the person makes it in their own terminal and never pastes it into a chat.
 7. **The commands are examples, not requirements.** Folder names such as `~/quorfee` and the version control command are suggestions; any folder on the PATH, and any version control, works.
+8. **Three named folders, each with an example path, used the same way in every step and prompt** (the owner's request, 18 December 2026, after the Windows run of M1-05.V1). Placeholders such as `<full path>` were read as the wrong folder when the Quorfee checkout, the tool folder and the suite folder were all in play.
