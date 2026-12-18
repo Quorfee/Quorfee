@@ -1,0 +1,385 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:quorfee:contract:interview/1",
+  "title": "Quorfee interview flow",
+  "description": "An interview flow, format interview/1: the questions an interview asks, in order, when each is asked, where its options come from and what happens when it is skipped. A flow is data, never code, and names no technology: technology options come from the adapters that are installed. The rules a schema can't express are in this contract's README.md.",
+  "type": "object",
+  "required": [
+    "format",
+    "id",
+    "name",
+    "owner-type",
+    "questions"
+  ],
+  "properties": {
+    "format": {
+      "description": "The document's own format and major version.",
+      "const": "interview/1"
+    },
+    "id": {
+      "description": "The flow's id, as ADR 0004 shapes shared ids. Quorfee's setup interview is `setup`. It never changes and is never reused.",
+      "$ref": "#/$defs/id"
+    },
+    "name": {
+      "description": "The flow's name, as people see it.",
+      "$ref": "#/$defs/line"
+    },
+    "owner-type": {
+      "description": "The id of the question whose answer is the owner type: the first question, a single choice that is always asked. Its option ids are the owner types a question's `for` may name.",
+      "$ref": "#/$defs/id"
+    },
+    "questions": {
+      "description": "The questions, in the order they are asked.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/question"
+      },
+      "minItems": 1
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$",
+      "maxLength": 64
+    },
+    "line": {
+      "description": "One line of plain words.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]*\\S[^\\u0000-\\u001f\\u007f]*$"
+    },
+    "ids": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/id"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "question": {
+      "type": "object",
+      "required": [
+        "id",
+        "ask",
+        "answer"
+      ],
+      "properties": {
+        "id": {
+          "description": "The question's id, unique in the flow. Answers are recorded under it.",
+          "$ref": "#/$defs/id"
+        },
+        "ask": {
+          "description": "The question, as it is put to the owner, in plain words.",
+          "$ref": "#/$defs/line"
+        },
+        "answer": {
+          "description": "What kind of answer the question takes, and where its options come from.",
+          "$ref": "#/$defs/answer"
+        },
+        "for": {
+          "description": "The owner types the question is for: option ids of the owner-type question. Left out, it is for every owner type. A question for organisations alone is never asked of an individual.",
+          "$ref": "#/$defs/ids"
+        },
+        "when": {
+          "description": "Asked only when this holds, given the earlier answers. Left out, always asked.",
+          "$ref": "#/$defs/condition"
+        },
+        "default": {
+          "description": "What happens when the owner skips the question. Left out, it can't be skipped.",
+          "$ref": "#/$defs/default"
+        }
+      },
+      "allOf": [
+        {
+          "description": "Only a choice can default to one of its options. A question whose options come from installed adapters or workflow patterns never defaults to a named one.",
+          "if": {
+            "properties": {
+              "answer": {
+                "properties": {
+                  "kind": {
+                    "const": "choice"
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "default": {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "option"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "options"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "Only a question whose options come from installed adapters or workflow patterns can propose one by its traits.",
+          "if": {
+            "properties": {
+              "answer": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "choice",
+                      "text"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "not": {
+                  "required": [
+                    "propose"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "answer": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "description": "choice: one of the options listed here, or several if `multiple`. text: the owner's own words. adapter: an installed adapter that meets `capability`. workflow: an installed workflow pattern for `purpose`.",
+          "enum": [
+            "choice",
+            "text",
+            "adapter",
+            "workflow"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "choice"
+            },
+            "options": {
+              "description": "The options, in the order they are offered. They never name a technology.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/option"
+              },
+              "minItems": 2
+            },
+            "multiple": {
+              "description": "True when the owner may choose more than one. Left out, false.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "options"
+          ]
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "text"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "adapter"
+            },
+            "capability": {
+              "description": "The capability the answer binds, such as `repository`. The options are the installed adapters that meet it, and the answer becomes the profile's binding for it.",
+              "$ref": "#/$defs/id"
+            },
+            "compatible-with": {
+              "description": "Earlier questions this one depends on. The options are only the installed adapters that work with the answers given to them: the adapters chosen for an adapter question, or the options chosen for a choice, such as the form factors an adapter must reach. A question that wasn't asked, or was left to ask later, is passed over.",
+              "$ref": "#/$defs/ids"
+            }
+          },
+          "required": [
+            "kind",
+            "capability"
+          ]
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "workflow"
+            },
+            "purpose": {
+              "description": "What the workflow pattern is for, such as `change-method`. The options are the installed workflow patterns that serve it.",
+              "$ref": "#/$defs/id"
+            }
+          },
+          "required": [
+            "kind",
+            "purpose"
+          ]
+        }
+      ]
+    },
+    "option": {
+      "type": "object",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "description": "The option's id, unique in its question. The answer records it.",
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "description": "The option, as the owner sees it.",
+          "$ref": "#/$defs/line"
+        }
+      }
+    },
+    "default": {
+      "description": "option: a choice's option. options: a multiple choice's options. propose: the one installed adapter or workflow pattern that has every trait listed, offered for the owner to confirm. ask-later: nothing is recorded now, and the question is asked again when the answer is first needed.",
+      "type": "object",
+      "oneOf": [
+        {
+          "properties": {
+            "option": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "required": [
+            "option"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "options": {
+              "$ref": "#/$defs/ids"
+            }
+          },
+          "required": [
+            "options"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "propose": {
+              "type": "object",
+              "properties": {
+                "traits": {
+                  "description": "The traits the proposed one must have, such as `free` (nothing to buy or subscribe to) and `runs-locally` (runs on the owner's own machine).",
+                  "$ref": "#/$defs/ids"
+                }
+              },
+              "required": [
+                "traits"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "propose"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "ask-later": {
+              "const": true
+            }
+          },
+          "required": [
+            "ask-later"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "condition": {
+      "description": "answered: the question was answered, not skipped to ask later. chose: the answer is, or includes, the option. chose-at-least: a multiple choice has at least that many options chosen. all, any, not: combine conditions.",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "answered": {
+          "$ref": "#/$defs/id"
+        },
+        "chose": {
+          "type": "object",
+          "properties": {
+            "question": {
+              "$ref": "#/$defs/id"
+            },
+            "option": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "required": [
+            "question",
+            "option"
+          ],
+          "additionalProperties": false
+        },
+        "chose-at-least": {
+          "type": "object",
+          "properties": {
+            "question": {
+              "$ref": "#/$defs/id"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "question",
+            "count"
+          ],
+          "additionalProperties": false
+        },
+        "all": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/condition"
+          },
+          "minItems": 1
+        },
+        "any": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/condition"
+          },
+          "minItems": 1
+        },
+        "not": {
+          "$ref": "#/$defs/condition"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
