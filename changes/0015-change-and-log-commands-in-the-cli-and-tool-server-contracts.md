@@ -1,6 +1,6 @@
 # Change 0015: The command line and tool server contracts gain the Change and decision log commands
 
-- **Status:** Proposed. Requested by the owner on 18 December 2026, on the pull request that adds it (Quorfee/Quorfee#266). Approved and applied when the owner approves that pull request.
+- **Status:** Proposed. Requested by the owner on 18 December 2026, on Quorfee/Quorfee#266. That pull request merged the contract additions moments before this record could be added to it, so the record follows in its own pull request, and is approved when the owner approves that one. Nothing more changes: the additions it records are already in place.
 - **Kind:** Two contracts extended, each by a minor addition that every existing caller can ignore: the command line contract (`cli/1`) and the tool server contract (`tool-server/1`). No Vision document changes, and no Feature, Requirement, Test or Task is added, removed or reworded.
 - **Requested by:** owner, on Quorfee/Quorfee#266, 18 December 2026: "Definitely a change record. It would be odd to introduce tamper checking and then use the same PR to bypass recording the fact."
 - **Drafted by:** an AI agent session, acting for the application developer role (`build-app`), working M2-06.T2
