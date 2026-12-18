@@ -24,7 +24,10 @@ public sealed class SetupInterview(IInterviewAsker asker, IAdapterCatalogue adap
     public static bool HoldsSomethingElse(string repositoryRoot)
     {
         var profile = Path.Combine(repositoryRoot, PlaceholderProfileInterview.FileName);
-        return File.Exists(profile) && File.ReadAllText(profile) != PlaceholderProfileInterview.Placeholder; // nosemgrep: the file name is fixed.
+
+        // The folder is the suite repository the person running Quorfee chose, and the file name is fixed, so this
+        // isn't traversal.
+        return File.Exists(profile) && File.ReadAllText(profile) != PlaceholderProfileInterview.Placeholder; // nosemgrep
     }
 
     public ProfileInterviewResult Start(string repositoryRoot)
@@ -42,7 +45,9 @@ public sealed class SetupInterview(IInterviewAsker asker, IAdapterCatalogue adap
 
         var path = Path.Combine(repositoryRoot, InterviewFlow.SetupPath);
         var problems = new List<string>();
-        var flow = File.Exists(path) ? InterviewFlow.Read(File.ReadAllText(path), problems) : null; // nosemgrep: the path is fixed inside the suite repository.
+
+        // The path is fixed, inside the suite repository the person running Quorfee chose, so this isn't traversal.
+        var flow = File.Exists(path) ? InterviewFlow.Read(File.ReadAllText(path), problems) : null; // nosemgrep
         if (flow is null)
         {
             PlaceholderProfileInterview.WritePlaceholder(repositoryRoot);
@@ -63,7 +68,8 @@ public sealed class SetupInterview(IInterviewAsker asker, IAdapterCatalogue adap
             return new(PlaceholderProfileInterview.StateOf(repositoryRoot), [$"{e.Message} Nothing was saved."]);
         }
 
-        File.WriteAllText(profile, ProfileDocument.Render(record), new System.Text.UTF8Encoding(false));
+        // As above: a fixed file name in the chosen suite repository.
+        File.WriteAllText(profile, ProfileDocument.Render(record), new System.Text.UTF8Encoding(false)); // nosemgrep
         return new(ProfileState.SetUp, record.Notices);
     }
 }
