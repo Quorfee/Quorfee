@@ -32,7 +32,7 @@ Each fact has one home, so nothing is synced. Only Features and Tasks are issues
 | [M2-03: Document ingestion for rules and requirements](features/M2-03.md) | 2 | M2-02 | 3 | 2 | 1 |
 | [M2-04: Machine-checkable rules engine](features/M2-04.md) | 2 | M2-02, M2-06 | 3 | 2 | 2 |
 | [M2-05: Theme definition from branding](features/M2-05.md) | 2 | M2-02 | 1 | 1 | 1 |
-| [M2-06: Minimal change record and decision log](features/M2-06.md) | 2 | M1-01, M1-04 | 3 | 3 | 2 |
+| [M2-06: Minimal change record and decision log](features/M2-06.md) | 2 | M1-01, M1-04 | 4 | 4 | 3 |
 | [M2-07: Suite repository and app inheritance](features/M2-07.md) | 2 | M1-02, M2-06 | 5 | 4 | 3 |
 | [M2-08: Starting points: the starter repository and pinned technology](features/M2-08.md) | 2 | M1-01, M1-02, M2-02, M2-07 | 3 | 3 | 4 |
 | [M3-01: Role definition model and registry](features/M3-01.md) | 3 | M1-01, M2-02, M2-06, M1-04 | 4 | 3 | 4 |
