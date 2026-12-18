@@ -203,7 +203,7 @@ The steps for Windows and GitHub Copilot come from the run recorded in [REVIEW-M
 Recorded so the next change reads them rather than re-deciding them ([CONSISTENCY.md](../CONSISTENCY.md)):
 
 1. **"Each supported platform" means each operating system the native builds target, and each AI tool with an instruction pack.** So there are steps for Windows, macOS and Linux, and for Claude Code and GitHub Copilot in Visual Studio Code, with the parts that are the same everywhere written once.
-2. **The five minutes start once the prerequisites are installed.** Installing Python, an AI tool or an editor, and signing in to them, takes longer than that on its own, and isn't Quorfee's to shorten. The informer in the pull request that adds this file asks the owner to confirm this.
+2. **The five minutes start once the prerequisites are installed.** Installing Python, an AI tool or an editor, and signing in to them, takes longer than that on its own, and isn't Quorfee's to shorten. The owner confirmed this on 18 December 2026, from the informer in the pull request that adds this file.
 3. **The `quorfee` tool comes from the Native builds workflow's artifacts until there is a release.** They are the only ready-made binaries there are ([.github/workflows/README.md](../.github/workflows/README.md), decision 12). Building from source would need the .NET SDK, which this quick start promises isn't needed.
 4. **The whole folder goes on the PATH**, not the program alone, because `init` installs the bundle from beside the program ([command line contract](../contracts/cli/README.md), decision 1).
 5. **The prompt is the one M1-03.V1 used**, naming the pack's folder, so the quick start follows the path both AI tools were shown to take.
