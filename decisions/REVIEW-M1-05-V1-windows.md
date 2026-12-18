@@ -1,6 +1,6 @@
 # M1-05.V1 (Windows): follow the quick start from a clean machine
 
-- **Test:** [M1-05.V1](../backlog/features/M1-05.md#m1-05r1-anyone-can-get-from-an-empty-repo-to-a-quorfee-enabled-project-in-five-minutes) (Demonstration; verifies M1-05.R1). Windows only. The Linux run is still to do, and macOS is timed by M10-03.V3.
+- **Test:** [M1-05.V1](../backlog/features/M1-05.md#m1-05r1-anyone-can-get-from-an-empty-repo-to-a-quorfee-enabled-project-in-five-minutes) (Demonstration; verifies M1-05.R1). Windows only. The Linux run is [REVIEW-M1-05-V1-linux.md](REVIEW-M1-05-V1-linux.md), and macOS is timed by M10-03.V3.
 - **Run by:** the owner, by hand, on Windows, with GitHub Copilot in Visual Studio Code (agent mode). The owner built none of M1-05.T1. Recorded by an agent session, from the owner's account in conversation.
 - **Date:** 18 December 2026
 - **Quick start followed:** [docs/QUICKSTART.md](../docs/QUICKSTART.md) as merged in Quorfee/Quorfee#261, with the prerequisites already installed, as the Test allows.
