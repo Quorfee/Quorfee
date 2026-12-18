@@ -427,3 +427,6 @@ FodyWeavers.xsd
 
 # Backlog loader progress (scripts/backlog/load_github.py)
 backlog/.load-state.json
+
+## Generated instruction packs and other build output, such as `scripts/packs/build_packs.py --out dist/ai-tool` (docs/QUICKSTART.md)
+/dist/
