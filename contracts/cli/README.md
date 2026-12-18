@@ -1,8 +1,8 @@
 # The command line contract (`cli/1`)
 
 - **Status:** Proposed, with the pull request that adds it. Changed only through a Change, like every contract.
-- **Feature / Task:** M1-02 / M1-02.T1 (Quorfee/Quorfee#98); `serve` and `token` added by M1-04 / M1-04.T1 (Quorfee/Quorfee#101); `change` and `log` added by M2-06 / M2-06.T2 (Quorfee/Quorfee#106), through [Change 0015](../../changes/0015-change-and-log-commands-in-the-cli-and-tool-server-contracts.md)
-- **Implements:** [M2-06.R1](../../backlog/features/M2-06.md#m2-06r1-every-change-to-a-profile-or-rule-is-recorded) and [M2-06.R2](../../backlog/features/M2-06.md#m2-06r2-the-decision-log-is-tamper-evident) (`change`, `log`), [M1-02.R1](../../backlog/features/M1-02.md#m1-02r1-a-project-can-be-initialised-inspected-and-upgraded-from-the-command-line-on-every-major-desktop-os), [M1-02.R2](../../backlog/features/M1-02.md#m1-02r2-every-command-can-be-automated)
+- **Feature / Task:** M1-02 / M1-02.T1 (Quorfee/Quorfee#98); `serve` and `token` added by M1-04 / M1-04.T1 (Quorfee/Quorfee#101); `change` and `log` added by M2-06 / M2-06.T2 (Quorfee/Quorfee#106), through [Change 0015](../../changes/0015-change-and-log-commands-in-the-cli-and-tool-server-contracts.md); `decision` added by M2-06.T3 (Quorfee/Quorfee#269), through [Change 0016](../../changes/0016-decision-command-in-the-cli-contract.md)
+- **Implements:** [M2-06.R1](../../backlog/features/M2-06.md#m2-06r1-every-change-to-a-profile-or-rule-is-recorded) and [M2-06.R2](../../backlog/features/M2-06.md#m2-06r2-the-decision-log-is-tamper-evident) (`change`, `log`), [M2-06.R4](../../backlog/features/M2-06.md#m2-06r4-every-governance-decision-is-recorded-in-the-decision-log) (`decision`), [M1-02.R1](../../backlog/features/M1-02.md#m1-02r1-a-project-can-be-initialised-inspected-and-upgraded-from-the-command-line-on-every-major-desktop-os), [M1-02.R2](../../backlog/features/M1-02.md#m1-02r2-every-command-can-be-automated)
 - **Drafted by:** an AI agent session, acting for the application developer role (`build-app`)
 - **Schema:** [`cli.schema.json`](cli.schema.json) (JSON Schema, draft 2020-12), for what `--json` writes. **Worked example:** [`examples/status.json`](examples/status.json)
 
@@ -22,6 +22,7 @@ quorfee --version
 | `status` | Says what is in a suite repository: the suite, the installed bundle and whether it is valid, whether a roll back is possible, and whether the profile is set up |
 | `upgrade` | Moves the installed bundle to a newer release, or rolls back the last upgrade, or repairs a damaged installation |
 | `change` | Proposes a Change to the repository's governed files, or approves, rejects or withdraws one. Each step writes the Change record and adds its entry to the decision log ([change contract](../change/README.md), [decision contract](../decision/README.md)) |
+| `decision` | Proposes a governance or architecture decision, or accepts or rejects one. Accepting one that supersedes others makes them `superseded` in the same step. Each step writes the decision records and adds their entries to the decision log ([decision contract](../decision/README.md)) |
 | `log` | Lists the decision log's entries, and verifies that the log and its records haven't been tampered with. Changes nothing |
 | `serve` | Runs the tool server for chat clients, bots and scripts ([tool server contract](../tool-server/README.md)) |
 | `token` | Makes, lists and withdraws the caller tokens the tool server checks |
@@ -110,6 +111,34 @@ With `--propose` only:
 
 A step is refused, writing nothing, when the log doesn't verify (see `log`), when what it is given doesn't meet the change contract, when the gate isn't a responsibility in the catalogue, when the Change isn't `proposed`, or when this machine's clock is behind the log's last entry. Until the profile says who holds each responsibility (M2-02), `change` can't check that whoever approves or rejects holds the gate's responsibility, and says so in its notices.
 
+### `decision`
+
+Exactly one of:
+
+| Flag | Meaning |
+|---|---|
+| `--propose` | Proposes a decision. Needs `--title`, `--gate` and `--by` |
+| `--accept <id>` | Accepts the proposed decision with that id. Each decision it supersedes becomes `superseded`, naming it in `superseded-by`, in the same step |
+| `--reject <id>` | Rejects the proposed decision with that id. Any decision it names in `supersedes` stays in force |
+
+With any of them:
+
+| Flag | Meaning |
+|---|---|
+| `--by <text>` | Who takes the step, as the profile names them. With `--propose`, who drafts the decision: it becomes the record's `drafted-by` |
+
+With `--propose` only:
+
+| Flag | Meaning |
+|---|---|
+| `--title <text>` | What is decided, in one line |
+| `--gate <id>` | The id of the responsibility whose holder decides it. It must be a responsibility in the suite's catalogue that isn't retired |
+| `--change <id>` | The Change it comes through, which must be in the log |
+| `--supersedes <id>` | An accepted decision it replaces once it is accepted itself. Given once for each |
+| `--body <file>` | A Markdown file holding the record's body. Default: a short body made from the title |
+
+`--propose` writes `decisions/<id>-<slug>.md`, `proposed`, with the next decision id. `--accept` and `--reject` set its `status`, `decided-by` and `decided-on`. Each record a step writes gets its own entry in `decisions/log.jsonl`, all at the same time, and every record and entry is written together or none is (exit 3). A step is refused, writing nothing, when the log doesn't verify, when what it is given doesn't meet the decision contract, when the gate isn't in the catalogue, when a decision it supersedes isn't `accepted`, when the decision isn't `proposed`, or when this machine's clock is behind the log's last entry. As for `change`, who holds the gate isn't checked until the profile says who holds each responsibility (M2-02).
+
 ### `log`
 
 | Flag | Meaning |
@@ -183,3 +212,5 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 9. **`change` takes one step per run, chosen by a flag**, like `token`, since the command line reads one command and its flags, never a second word (M2-06.T2).
 10. **`log` always verifies.** A list of entries that can't be trusted is worse than none, so every query of the log also checks it, and says when it doesn't verify (M2-06.T2).
 11. **`--affects` and `--builds-on` are given once per item**, rather than split on commas, since a path may hold a comma (M2-06.T2).
+12. **A decision supersedes others when it is accepted, not when it is proposed** (M2-06.T3). A proposed decision names what it would replace; the old ones stay in force until it is accepted, and stay in force if it is rejected. So `decision` has no separate supersede step, and the decision contract's rule 8 holds at every step.
+13. **`decision --propose` takes `--by` as `drafted-by`**, since a decision record has no `requested-by`: whoever proposes it is whoever writes it (M2-06.T3).

@@ -453,6 +453,31 @@ class TheToolServer(unittest.TestCase):
                 [("0001", "proposed", "Turn on the review rule"), ("0002", "proposed", "Publish weekly")],
             )
 
+    def test_decisions_are_found_by_querying_the_log_from_chat(self):
+        """M2-06.V4, the chat half: decisions recorded from the command line are found over both ways in."""
+        suite = self.work / "suite"
+        suite.mkdir()
+        write_gate(suite)
+        for step in (
+            ("--propose", "--title", "Plain text", "--gate", GATE, "--by", "example-writer"),
+            ("--accept", "0001", "--by", "Owner"),
+        ):
+            code, out, err = self.run_to_end("decision", "--repository", str(suite), *step)
+            self.assertEqual(code, 0, out + err)
+
+        answers = self.mcp(self.owner, self.initialize(), self.call(1, "log.query", {"record": "decision"}))
+        over_mcp = answers[1]["result"]["structuredContent"]
+        _, base = self.serve_http()
+        status, over_http = self.http(base, "POST", "tools/log.query", self.owner, {"record": "decision", "id": "0001"})
+        self.assertEqual(status, 200)
+        for result in (over_mcp, over_http):
+            self.validate(result, self.result_schema())
+            self.assertEqual(result["outcome"], "done", result)
+            self.assertEqual(
+                [(e["id"], e["event"], e["title"]) for e in result["entries"]],
+                [("0001", "proposed", "Plain text"), ("0001", "accepted", "Plain text")],
+            )
+
     def test_the_contract_s_worked_example_meets_its_schema(self):
         example = json.loads((CONTRACT / "examples" / "status.json").read_text(encoding="utf-8"))
         self.validate(example, self.result_schema())

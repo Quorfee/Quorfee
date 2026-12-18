@@ -253,14 +253,14 @@ public sealed partial class ChangeControl
     private static string CommitNotice(string path) =>
         $"Commit {path} and {GovernanceContract.LogPath} together: a step's record and its log entry go in the same commit.";
 
-    private static bool Check(string value, Func<string, bool> allows, string what, string rule, List<SuiteProblem> problems)
+    private static bool Check(string value, Func<string, bool> allows, string what, string rule, List<SuiteProblem> problems, string code = "change-not-valid")
     {
         if (allows(value))
         {
             return true;
         }
 
-        problems.Add(new("change-not-valid", null, $"{char.ToUpperInvariant(what[0])}{what[1..]} must be {rule}, which \"{value}\" isn't."));
+        problems.Add(new(code, null, $"{char.ToUpperInvariant(what[0])}{what[1..]} must be {rule}, which \"{value}\" isn't."));
         return false;
     }
 
@@ -270,11 +270,11 @@ public sealed partial class ChangeControl
         var registry = RoleRegistry.Load(Root, []);
         if (!registry.Responsibilities.TryGetValue(gate, out var responsibility))
         {
-            problems.Add(new("gate-unknown", null, $"The gate {gate} isn't a responsibility in this suite's catalogue. A gate names the responsibility whose holder decides the Change."));
+            problems.Add(new("gate-unknown", null, $"The gate {gate} isn't a responsibility in this suite's catalogue. A gate names the responsibility whose holder decides."));
         }
         else if (responsibility.Retired)
         {
-            problems.Add(new("gate-unknown", responsibility.Path, $"The gate {gate} is a retired responsibility, so nobody holds it to decide the Change."));
+            problems.Add(new("gate-unknown", responsibility.Path, $"The gate {gate} is a retired responsibility, so nobody holds it to decide."));
         }
     }
 
@@ -294,11 +294,11 @@ public sealed partial class ChangeControl
         return now;
     }
 
-    // Rule 2: the next Change takes the next number after every one in the log or in changes/.
-    private string NextId(LogReport report)
+    // Rule 2: the next record of a kind takes the next number after every one of that kind in the log or its folder.
+    private string NextId(LogReport report, string kind = GovernanceContract.Change)
     {
-        var highest = report.Entries.Where(e => e.Record == GovernanceContract.Change).Select(e => long.Parse(e.Id, CultureInfo.InvariantCulture))
-            .Concat(Records().Where(r => r.Kind == GovernanceContract.Change)
+        var highest = report.Entries.Where(e => e.Record == kind).Select(e => long.Parse(e.Id, CultureInfo.InvariantCulture))
+            .Concat(Records().Where(r => r.Kind == kind)
                 .Select(r => Leading().Match(Path.GetFileName(r.Path)))
                 .Where(m => m.Success && m.Value.Length <= 18)
                 .Select(m => long.Parse(m.Value, CultureInfo.InvariantCulture)))
@@ -356,88 +356,118 @@ public sealed partial class ChangeControl
 
     private static string List(IEnumerable<string> items) => $"[{string.Join(", ", items.Select(FrontMatter.Quote))}]";
 
-    // Changes a record's status in place, and adds decided-by and decided-on before its gate, keeping every other
-    // line, its body and its line endings as they were.
-    private static string Edit(string text, ChangeRecord decided)
+    private static string Edit(string text, ChangeRecord decided) => Edit(text, decided.Status, decided.DecidedBy, decided.DecidedOn);
+
+    // Changes a record's status in place, adds decided-by and decided-on before its gate, and adds any other lines at
+    // the end of its front matter, keeping every other line, its body and its line endings as they were.
+    private static string Edit(string text, string status, string? decidedBy, string? decidedOn, params string[] more)
     {
         var newline = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
         var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').ToList();
         var close = lines.IndexOf("---", 1);
-        var status = lines.FindIndex(1, close - 1, l => l.StartsWith("status:", StringComparison.Ordinal));
-        lines[status] = $"status: {decided.Status}";
-        if (decided.DecidedBy is not null)
+        var at = lines.FindIndex(1, close - 1, l => l.StartsWith("status:", StringComparison.Ordinal));
+        lines[at] = $"status: {status}";
+        lines.InsertRange(close, more);
+        if (decidedBy is not null)
         {
             var gate = lines.FindIndex(1, close - 1, l => l.StartsWith("gate:", StringComparison.Ordinal));
-            lines.InsertRange(gate < 0 ? close : gate, [$"decided-by: {FrontMatter.Quote(decided.DecidedBy)}", $"decided-on: {FrontMatter.Quote(decided.DecidedOn!)}"]);
+            lines.InsertRange(gate < 0 ? close : gate, [$"decided-by: {FrontMatter.Quote(decidedBy)}", $"decided-on: {FrontMatter.Quote(decidedOn!)}"]);
         }
 
         return string.Join(newline, lines);
     }
 
+    /// <summary>One record written by a step: its new text, what it held before (null for a new record), and its log entry's fields.</summary>
+    private sealed record Step(string Kind, string Id, string Path, string Status, string Text, byte[]? Previous, string By);
+
     // Writes the record and appends its entry together. If either fails, both are put back as they were.
     private ChangeResult Write(ChangeRecord change, string text, byte[]? previous, LogReport report, DateTimeOffset now, string by)
     {
-        var bytes = new UTF8Encoding(false).GetBytes(text);
-        var entry = new LogEntry(
-            report.Entries.Count == 0 ? 1 : report.Entries[^1].Seq + 1,
-            Time(now),
-            GovernanceContract.Change,
-            change.Id,
-            change.Path,
-            change.Status,
-            by,
-            DecisionLog.HashRecord(bytes),
-            report.LastLineHash);
-        var line = DecisionLog.Line(entry) + "\n";
-        var recordFile = DecisionLog.Full(Root, change.Path)!;
+        var (entries, failure) = Write([new Step(GovernanceContract.Change, change.Id, change.Path, change.Status, text, previous, by)], report, now);
+        return failure is null
+            ? new ChangeResult(SuiteOutcome.Done, change, entries[0], [], [])
+            : new ChangeResult(SuiteOutcome.Failed, null, null, [failure], []);
+    }
+
+    // Writes every record of a step and appends their entries, in order, together. If anything fails, every record and
+    // the log are put back as they were, and the failure is returned.
+    private (IReadOnlyList<LogEntry> Entries, SuiteProblem? Failure) Write(IReadOnlyList<Step> steps, LogReport report, DateTimeOffset now)
+    {
+        var entries = new List<LogEntry>();
+        var lines = new StringBuilder();
+        var seq = report.Entries.Count == 0 ? 0 : report.Entries[^1].Seq;
+        var previousLine = report.LastLineHash;
+        var files = new List<(string File, byte[] Bytes, byte[]? Previous)>();
+        foreach (var step in steps)
+        {
+            var bytes = new UTF8Encoding(false).GetBytes(step.Text);
+            var entry = new LogEntry(++seq, Time(now), step.Kind, step.Id, step.Path, step.Status, step.By, DecisionLog.HashRecord(bytes), previousLine);
+            var line = DecisionLog.Line(entry);
+            previousLine = DecisionLog.HashLine(line);
+            lines.Append(line).Append('\n');
+            entries.Add(entry);
+            files.Add((DecisionLog.Full(Root, step.Path)!, bytes, step.Previous));
+        }
+
         var logFile = DecisionLog.Full(Root, GovernanceContract.LogPath)!;
         var logLength = File.Exists(logFile) ? new FileInfo(logFile).Length : -1;
-        var wroteRecord = false;
+        var written = new List<(string File, byte[]? Previous)>();
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(recordFile)!);
-            if (previous is null)
+            foreach (var (file, bytes, previous) in files)
             {
-                using var created = new FileStream(recordFile, FileMode.CreateNew, FileAccess.Write);
-                created.Write(bytes);
-            }
-            else
-            {
-                var staged = recordFile + ".quorfee-step";
-                File.WriteAllBytes(staged, bytes);
-                File.Move(staged, recordFile, overwrite: true);
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                if (previous is null)
+                {
+                    using var created = new FileStream(file, FileMode.CreateNew, FileAccess.Write);
+                    written.Add((file, null));
+                    created.Write(bytes);
+                }
+                else
+                {
+                    var staged = file + ".quorfee-step";
+                    File.WriteAllBytes(staged, bytes);
+                    File.Move(staged, file, overwrite: true);
+                    written.Add((file, previous));
+                }
             }
 
-            wroteRecord = true;
             Directory.CreateDirectory(Path.GetDirectoryName(logFile)!);
             using (var log = new FileStream(logFile, FileMode.Append, FileAccess.Write))
             {
-                log.Write(new UTF8Encoding(false).GetBytes(line));
+                log.Write(new UTF8Encoding(false).GetBytes(lines.ToString()));
             }
 
-            return new ChangeResult(SuiteOutcome.Done, change, entry, [], []);
+            return (entries, null);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            PutBack(recordFile, previous, wroteRecord, logFile, logLength);
-            return new ChangeResult(SuiteOutcome.Failed, null, null, [new("step-failed", change.Path, $"The step couldn't be written, so it was put back: {e.Message}")], []);
+            PutBack(written, files.Select(f => f.File), logFile, logLength);
+            return ([], new("step-failed", steps[0].Path, $"The step couldn't be written, so it was put back: {e.Message}"));
         }
     }
 
-    private static void PutBack(string recordFile, byte[]? previous, bool wroteRecord, string logFile, long logLength)
+    private static void PutBack(IEnumerable<(string File, byte[]? Previous)> written, IEnumerable<string> all, string logFile, long logLength)
     {
         try
         {
-            if (wroteRecord && previous is null)
+            foreach (var (file, previous) in written)
             {
-                File.Delete(recordFile);
-            }
-            else if (wroteRecord)
-            {
-                File.WriteAllBytes(recordFile, previous!);
+                if (previous is null)
+                {
+                    File.Delete(file);
+                }
+                else
+                {
+                    File.WriteAllBytes(file, previous);
+                }
             }
 
-            File.Delete(recordFile + ".quorfee-step");
+            foreach (var file in all)
+            {
+                File.Delete(file + ".quorfee-step");
+            }
+
             if (logLength < 0)
             {
                 File.Delete(logFile);

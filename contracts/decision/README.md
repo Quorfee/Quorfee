@@ -73,7 +73,7 @@ M2-06.T2 enforces these, naming the file and what to do:
 8. **A decision's `supersedes` and the `superseded-by` of the decisions it names agree**, and superseding one adds a `superseded` entry for it in the same step.
 9. **Unknown fields are refused in a log entry**, unlike in a record, since an entry's bytes are hashed. A new field is a new major version of `decision-log`.
 
-How M2-06.T2 enforces them: `quorfee log`, and the `log.query` tool, check rules 2 to 9 every time they read the log, and rule 1 against an earlier copy given with `--against`, since the core reads no version control ([ADR 0010](../../decisions/0010-repository-capability.md)): a suite's pipeline passes the copy from its last release or main line. Rule 8's "in the same step" waits for the commands that write decision records; until then, a decision's `supersedes` and `superseded-by` are checked to agree. Every step `quorfee change` takes is refused while the log doesn't verify.
+How M2-06.T2 enforces them: `quorfee log`, and the `log.query` tool, check rules 2 to 9 every time they read the log, and rule 1 against an earlier copy given with `--against`, since the core reads no version control ([ADR 0010](../../decisions/0010-repository-capability.md)): a suite's pipeline passes the copy from its last release or main line. `quorfee decision` (M2-06.T3) keeps rule 8: accepting a decision that supersedes others makes each of them `superseded`, with `superseded-by`, in the same step, with an entry for each. `supersedes` and `superseded-by` are checked to agree once the decision naming them is accepted; while it is only proposed, the decisions it names are still in force. Every step `quorfee change` takes is refused while the log doesn't verify.
 
 ## Worked examples
 

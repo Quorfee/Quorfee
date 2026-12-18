@@ -341,6 +341,46 @@ class TheCommandLine(unittest.TestCase):
         code, refused = self.propose(suite, "On top of a broken log", "profile.md")
         self.assertEqual((code, refused["outcome"]), (1, "refused"))
 
+    # M2-06.V4, the command line half: propose and accept a decision, supersede it with a second, and find every step.
+    def test_a_decision_is_recorded_superseded_and_found_in_the_log(self):
+        suite = self.base / "suite"
+        write_gate(suite)
+        steps = [
+            ("--propose", "--title", "Plain text", "--gate", GATE, "--by", "example-writer"),
+            ("--accept", "0001", "--by", "Example Owner"),
+            (
+                "--propose",
+                "--title",
+                "Plain text by year",
+                "--gate",
+                GATE,
+                "--by",
+                "example-writer",
+                "--supersedes",
+                "0001",
+            ),
+            ("--accept", "0002", "--by", "Example Owner"),
+        ]
+        for step in steps:
+            code, output = self.run_json("decision", "--repository", str(suite), *step)
+            self.assertEqual((code, output["outcome"]), (0, "done"), output)
+        self.assertEqual(output["decision"]["supersedes"], ["0001"])
+
+        code, log = self.run_json("log", "--repository", str(suite), "--record", "decision")
+        self.assertEqual((code, log["outcome"]), (0, "done"), log)
+        self.assertEqual(
+            [(e["id"], e["event"]) for e in log["entries"]],
+            [
+                ("0001", "proposed"),
+                ("0001", "accepted"),
+                ("0002", "proposed"),
+                ("0002", "accepted"),
+                ("0001", "superseded"),
+            ],
+        )
+        old = front_matter(next((suite / "decisions").glob("0001-*.md")).read_text(encoding="utf-8"))
+        self.assertEqual((old["status"], old["superseded-by"]), ("superseded", "0002"))
+
     def test_what_this_version_doesnt_have_is_exit_4(self):
         for args in (["chat"], ["init", "--app"]):
             code, output = self.run_json(*args)

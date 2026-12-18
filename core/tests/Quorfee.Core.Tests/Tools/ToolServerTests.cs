@@ -238,6 +238,21 @@ public sealed class ToolServerTests : IDisposable
     }
 
     [Fact]
+    public void Decisions_are_found_by_querying_the_log_through_chat()
+    {
+        Directory.CreateDirectory(server.Settings.Repository);
+        Governance.ChangeControlTests.WriteGate(server.Settings.Repository);
+        var control = new global::Quorfee.Core.Governance.ChangeControl(server.Settings.Repository);
+        control.ProposeDecision(new("Plain text", Governance.ChangeControlTests.Gate, "example-writer"));
+        control.DecideDecision("0001", "accepted", "Owner");
+
+        var queried = server.Call("mcp", owner, "log.query", Input("""{"record": "decision"}"""));
+
+        Assert.Equal("done", queried.Outcome);
+        Assert.Equal(["proposed", "accepted"], queried.Entries!.Select(e => e.Event));
+    }
+
+    [Fact]
     public void A_log_that_doesnt_verify_is_reported_by_the_query()
     {
         Directory.CreateDirectory(Path.Combine(server.Settings.Repository, "changes"));
