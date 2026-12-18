@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using Quorfee.Core.Bundles;
+using Quorfee.Core.Governance;
 using Quorfee.Core.Suites;
 using Quorfee.Core.Tools;
 
@@ -72,7 +73,7 @@ internal static class CliApp
         var command = line.Command is not null && CommandLine.Commands.ContainsKey(line.Command) ? line.Command : "none";
         if (line.Error is not null || line.Command is null)
         {
-            var message = line.Error ?? "Give a command: init, status, upgrade, serve, token or chat.";
+            var message = line.Error ?? "Give a command: init, status, upgrade, change, log, serve, token or chat.";
             return Write(env, json, new Result(command, CliOutcome.Usage) { Problems = [new("usage", null, message)] });
         }
 
@@ -83,6 +84,8 @@ internal static class CliApp
                 "init" => Init(line, env),
                 "status" => Status(line, env),
                 "upgrade" => Upgrade(line, env),
+                "change" => Change(line, env),
+                "log" => Log(line, env),
                 "serve" => Serve(line, env),
                 "token" => Token(line, env),
                 _ => new Result(command, CliOutcome.NotAvailable)
@@ -189,6 +192,76 @@ internal static class CliApp
         };
         string[] notices = step.Outcome == BundleOutcome.Upgraded ? [GateNotice] : [];
         return From("upgrade", repository.Report(outcome, step.Installed, step.Problems.Select(SuiteProblem.From).ToList(), notices)) with { Step = step.Outcome };
+    }
+
+    private static Result Change(CommandLine line, CliEnvironment env)
+    {
+        var control = new ChangeControl(RepositoryOf(line, env));
+        ChangeResult step;
+        if (line.Has("propose"))
+        {
+            string? body = null;
+            if (line.Value("body") is { } given)
+            {
+                var file = Path.GetFullPath(given, env.CurrentDirectory);
+                if (!File.Exists(file))
+                {
+                    return new Result("change", CliOutcome.Refused) { Problems = [new("no-body-file", file, $"There is no file at {file} to take the Change's body from.")] };
+                }
+
+                body = File.ReadAllText(file);
+            }
+
+            step = control.Propose(new ChangeRequest(
+                line.Value("title")!,
+                line.Value("why")!,
+                line.Values("affects"),
+                line.Value("gate")!,
+                line.Value("by")!,
+                line.Value("drafted-by"),
+                line.Values("builds-on"),
+                body));
+        }
+        else
+        {
+            var (flag, @event) = line.Has("approve") ? ("approve", "approved") : line.Has("reject") ? ("reject", "rejected") : ("withdraw", "withdrawn");
+            step = control.Decide(line.Value(flag)!, @event, line.Value("by")!);
+        }
+
+        return new Result("change", step.Outcome switch
+        {
+            SuiteOutcome.Done => CliOutcome.Done,
+            SuiteOutcome.Refused => CliOutcome.Refused,
+            _ => CliOutcome.Failed,
+        })
+        {
+            Change = step.Change,
+            Problems = step.Problems,
+            Notices = step.Notices,
+        };
+    }
+
+    private static Result Log(CommandLine line, CliEnvironment env)
+    {
+        byte[]? earlier = null;
+        if (line.Value("against") is { } given)
+        {
+            var file = Path.GetFullPath(given, env.CurrentDirectory);
+            if (!File.Exists(file))
+            {
+                return new Result("log", CliOutcome.Refused) { Problems = [new("no-earlier-log", file, $"There is no earlier copy of the log at {file} to check against.")] };
+            }
+
+            earlier = File.ReadAllBytes(file);
+        }
+
+        var query = new ChangeControl(RepositoryOf(line, env)).Query(line.Value("record"), line.Value("id"), earlier);
+        return new Result("log", query.Outcome == SuiteOutcome.Done ? CliOutcome.Done : CliOutcome.Problems)
+        {
+            Entries = query.Entries,
+            Titles = query.Titles,
+            Problems = query.Problems,
+        };
     }
 
     /// <summary>Runs the tool server until it stops, and returns null; or returns why it couldn't start.</summary>
@@ -346,6 +419,13 @@ internal static class CliApp
             { Command: "upgrade", Step: BundleOutcome.RolledBack } => $"Rolled the bundle back to {bundle?.Id} {bundle?.Version}.",
             { Command: "upgrade", Step: BundleOutcome.Reinstalled } => $"Reinstalled bundle {bundle?.Id} {bundle?.Version}.",
             { Command: "upgrade", Outcome: CliOutcome.Unchanged } => $"Bundle {bundle?.Id} {bundle?.Version} is already installed. Nothing was changed.",
+            { Command: "change", Change: { Status: "proposed" } } => $"Proposed Change {result.Change!.Id}: {result.Change.Title} ({result.Change.Path}).",
+            { Command: "change", Change: { Status: "approved" } } => $"Approved Change {result.Change!.Id}: {result.Change.Title}.",
+            { Command: "change", Change: { Status: "rejected" } } => $"Rejected Change {result.Change!.Id}: {result.Change.Title}.",
+            { Command: "change", Change: { Status: "withdrawn" } } => $"Withdrew Change {result.Change!.Id}: {result.Change.Title}.",
+            { Command: "log", Outcome: CliOutcome.Problems } => "The decision log doesn't verify. These entries can't be trusted until it does:",
+            { Command: "log", Entries.Count: 0 } => "The decision log verifies. No entries.",
+            { Command: "log" } => "The decision log verifies.",
             { Command: "status", Outcome: CliOutcome.Done } => "This is a valid suite repository.",
             { Command: "status" } => "This folder has problems as a suite repository.",
             { Command: "token", Token: not null, Caller: { Owner: true } } => $"Made a token for {result.Caller!.Name}, the owner.",
@@ -363,6 +443,11 @@ internal static class CliApp
                 : $"Bundle:    {bundle.Id} {bundle.Version}, {(report.BundleValid ? "valid" : "not valid")}, integrity {bundle.Integrity}");
             text.AppendLine($"Roll back: {(report.CanRollBack ? "possible, to the installation before the last upgrade" : "not possible")}");
             text.AppendLine($"Profile:   {report.Profile switch { ProfileState.SetUp => "set up", ProfileState.NotSetUp => "not set up yet", _ => "missing" }}");
+        }
+
+        foreach (var entry in result.Entries ?? [])
+        {
+            text.AppendLine(GovernanceJson.Text(entry, result.Titles ?? new Dictionary<string, string>()));
         }
 
         if (result.Token is not null)
@@ -433,6 +518,18 @@ internal static class CliApp
                 WriteCaller(w, made);
             }
 
+            if (result.Change is { } change)
+            {
+                w.WritePropertyName("change");
+                GovernanceJson.WriteChange(w, change);
+            }
+
+            if (result.Entries is { } entries)
+            {
+                w.WritePropertyName("entries");
+                GovernanceJson.WriteEntries(w, entries, result.Titles ?? new Dictionary<string, string>());
+            }
+
             if (result.Token is not null)
             {
                 w.WriteString("token", result.Token);
@@ -501,6 +598,12 @@ internal static class CliApp
 
         public IReadOnlyList<Caller>? Callers { get; init; }
 
+        public ChangeRecord? Change { get; init; }
+
+        public IReadOnlyList<LogEntry>? Entries { get; init; }
+
+        public IReadOnlyDictionary<string, string>? Titles { get; init; }
+
         public IReadOnlyList<SuiteProblem> Problems { get; init; } = [];
 
         public IReadOnlyList<string> Notices { get; init; } = [];
@@ -520,6 +623,10 @@ internal static class CliApp
           status     Say what is in a suite repository, and whether it is valid. Changes nothing.
           upgrade    Move the installed bundle to a newer release, roll back the last
                      upgrade, or repair a damaged installation.
+          change     Propose a Change to the suite, or approve, reject or withdraw one.
+                     Each step writes the Change record and adds its entry to the decision log.
+          log        List the decision log's entries, and verify that the log and its
+                     records haven't been tampered with. Changes nothing.
           serve      Run the tool server for chat clients, bots and scripts: the Model
                      Context Protocol on standard input and output, or JSON over HTTP.
           token      Make, list or withdraw the caller tokens the tool server checks.
@@ -546,6 +653,30 @@ internal static class CliApp
           --roll-back              Restore the installation from before the last upgrade.
           --reinstall              Replace a damaged installation with a fresh copy of
                                    the same release.
+
+        change flags (exactly one of --propose, --approve, --reject or --withdraw):
+          --propose                Propose a Change. Needs --title, --why, --affects,
+                                   --gate and --by.
+          --approve <id>           Approve a proposed Change, which applies it.
+          --reject <id>            Reject a proposed Change.
+          --withdraw <id>          Withdraw a proposed Change you asked for.
+          --by <text>              Who takes the step, as the profile names them. With
+                                   --propose, who asks for the Change.
+          --title <text>           What changes, in one line.
+          --why <text>             Why, in one line.
+          --affects <path>         A file the Change adds, alters or removes, from the
+                                   repository's root. Give it once for each file.
+          --gate <id>              The responsibility whose holder decides the Change.
+          --drafted-by <text>      Who wrote the record, if not whoever asks.
+          --builds-on <text>       What the Change follows from. Give it once for each.
+          --body <file>            A Markdown file holding the record's body. Default: a
+                                   short body made from the title, why and affects.
+
+        log flags:
+          --record <kind>          Only entries for change or decision records.
+          --id <id>                Only entries for the record with this number.
+          --against <file>         An earlier copy of the log, which the log must still
+                                   start with, byte for byte.
 
         serve flags:
           --http                   Serve JSON over HTTP on this machine, instead of the

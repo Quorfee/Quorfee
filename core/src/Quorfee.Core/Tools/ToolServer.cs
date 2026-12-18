@@ -4,6 +4,7 @@
 
 using System.Text;
 using System.Text.Json;
+using Quorfee.Core.Governance;
 using Quorfee.Core.Suites;
 
 namespace Quorfee.Core.Tools;
@@ -14,6 +15,12 @@ public sealed record ToolResult(string Tool, string Outcome)
     public SuiteReport? Report { get; init; }
 
     public string? ProfileText { get; init; }
+
+    public ChangeRecord? Change { get; init; }
+
+    public IReadOnlyList<LogEntry>? Entries { get; init; }
+
+    public IReadOnlyDictionary<string, string>? Titles { get; init; }
 
     public IReadOnlyList<SuiteProblem> Problems { get; init; } = [];
 
@@ -71,7 +78,7 @@ public sealed class ToolServer
     /// <summary>Runs a tool for a caller <see cref="Admit"/> allowed, and logs the call with its outcome.</summary>
     public ToolResult Run(string transport, Caller caller, string request, string tool, JsonElement input)
     {
-        var result = Run(tool, input);
+        var result = Run(tool, input, caller);
         Settings.Log.Write(transport, caller, request, ToolDecision.Allowed, result.Outcome);
         return result;
     }
@@ -102,7 +109,7 @@ public sealed class ToolServer
         _ => null,
     };
 
-    private ToolResult Run(string tool, JsonElement input)
+    private ToolResult Run(string tool, JsonElement input, Caller caller)
     {
         var definition = ToolContract.Find(tool);
         if (definition is null)
@@ -125,7 +132,8 @@ public sealed class ToolServer
                 "profile.get" => GetProfile(),
                 "profile.set" => NotAvailable(tool, "Setting the profile isn't available in this version. It comes with the profile's format and the setup interview."),
                 "requirements.draft" => NotAvailable(tool, "Drafting requirements isn't available in this version. It comes with requirements drafting."),
-                "change.request" => NotAvailable(tool, "Requesting a change isn't available in this version. It comes with the change record."),
+                "change.request" => RequestChange(input, caller),
+                "log.query" => QueryLog(input),
                 _ => throw new InvalidOperationException($"The contract names a tool, {tool}, that this server can't run."),
             };
         }
@@ -182,6 +190,48 @@ public sealed class ToolServer
         }
 
         return From("project.create", repository.Init(Settings.DefaultBundle, name, id, new PlaceholderProfileInterview()));
+    }
+
+    // The caller is whoever asks for the Change, as the token names them.
+    private ToolResult RequestChange(JsonElement input, Caller caller)
+    {
+        static string? Text(JsonElement input, string name) => input.TryGetProperty(name, out var value) ? value.GetString() : null;
+        static string[] Items(JsonElement input, string name) =>
+            input.TryGetProperty(name, out var value) ? [.. value.EnumerateArray().Select(v => v.GetString()!)] : [];
+
+        var step = new ChangeControl(Settings.Repository).Propose(new ChangeRequest(
+            Text(input, "title")!,
+            Text(input, "why")!,
+            Items(input, "affects"),
+            Text(input, "gate")!,
+            caller.Name,
+            Text(input, "draftedBy"),
+            Items(input, "buildsOn"),
+            Text(input, "body")));
+        return new("change.request", step.Outcome switch
+        {
+            SuiteOutcome.Done => "done",
+            SuiteOutcome.Refused => "refused",
+            _ => "failed",
+        })
+        {
+            Change = step.Change,
+            Problems = step.Problems,
+            Notices = step.Notices,
+        };
+    }
+
+    private ToolResult QueryLog(JsonElement input)
+    {
+        var record = input.TryGetProperty("record", out var r) ? r.GetString() : null;
+        var id = input.TryGetProperty("id", out var i) ? i.GetString() : null;
+        var query = new ChangeControl(Settings.Repository).Query(record, id);
+        return new("log.query", query.Outcome == SuiteOutcome.Done ? "done" : "problems")
+        {
+            Entries = query.Entries,
+            Titles = query.Titles,
+            Problems = query.Problems,
+        };
     }
 
     private ToolResult GetProfile()
@@ -285,6 +335,18 @@ public sealed class ToolServer
         if (result.ProfileText is { } text)
         {
             w.WriteString("profileText", text);
+        }
+
+        if (result.Change is { } change)
+        {
+            w.WritePropertyName("change");
+            GovernanceJson.WriteChange(w, change);
+        }
+
+        if (result.Entries is { } entries)
+        {
+            w.WritePropertyName("entries");
+            GovernanceJson.WriteEntries(w, entries, result.Titles ?? new Dictionary<string, string>());
         }
 
         w.WriteStartArray("problems");

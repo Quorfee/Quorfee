@@ -12,7 +12,7 @@
     },
     "command": {
       "description": "The command that ran. `quorfee` alone, or a command line that names no command, is `none`.",
-      "enum": ["init", "status", "upgrade", "serve", "token", "chat", "none"]
+      "enum": ["init", "status", "upgrade", "change", "log", "serve", "token", "chat", "none"]
     },
     "outcome": {
       "description": "What happened, matching the exit code (README.md, Exit codes).",
@@ -58,8 +58,17 @@
       "type": "array",
       "items": { "$ref": "#/$defs/caller" }
     },
+    "change": {
+      "description": "From `change`: the Change as its record says after the step, or as it was when the step was refused.",
+      "$ref": "#/$defs/change"
+    },
+    "entries": {
+      "description": "From `log`: the decision log's entries asked for, in the log's order. When the outcome is `problems`, the log doesn't verify and these entries can't be trusted.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/entry" }
+    },
     "problems": {
-      "description": "What stopped the command, or what `status` found wrong. Empty when there is nothing wrong.",
+      "description": "What stopped the command, or what `status` or `log` found wrong. Empty when there is nothing wrong.",
       "type": "array",
       "items": {
         "type": "object",
@@ -78,6 +87,41 @@
     }
   },
   "$defs": {
+    "change": {
+      "description": "A Change, as its record's front matter says (contracts/change, format change/1).",
+      "type": "object",
+      "required": ["id", "path", "title", "why", "status", "requestedBy", "requestedOn", "gate", "affects"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[0-9]{4,}$" },
+        "path": { "description": "The record's file, from the repository's root.", "type": "string" },
+        "title": { "type": "string" },
+        "why": { "type": "string" },
+        "status": { "enum": ["proposed", "approved", "rejected", "withdrawn"] },
+        "requestedBy": { "type": "string" },
+        "requestedOn": { "type": "string" },
+        "draftedBy": { "type": "string" },
+        "decidedBy": { "type": "string" },
+        "decidedOn": { "type": "string" },
+        "gate": { "type": "string" },
+        "affects": { "type": "array", "items": { "type": "string" } },
+        "buildsOn": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "entry": {
+      "description": "One entry of the decision log (contracts/decision, format decision-log/1): one step of one record, with the record's title where it can be read.",
+      "type": "object",
+      "required": ["seq", "time", "record", "id", "path", "event", "by"],
+      "properties": {
+        "seq": { "type": "integer", "minimum": 1 },
+        "time": { "description": "When the step was taken, in UTC.", "type": "string" },
+        "record": { "enum": ["change", "decision"] },
+        "id": { "type": "string" },
+        "path": { "description": "The record's file, from the repository's root.", "type": "string" },
+        "event": { "description": "The record's status after the step.", "enum": ["proposed", "approved", "accepted", "rejected", "withdrawn", "superseded"] },
+        "by": { "description": "Who took the step.", "type": "string" },
+        "title": { "description": "The record's title now, when its file can be read.", "type": "string" }
+      }
+    },
     "caller": {
       "description": "Someone who may call the tool server, by the name their token was made for.",
       "type": "object",

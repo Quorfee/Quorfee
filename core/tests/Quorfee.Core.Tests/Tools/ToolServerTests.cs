@@ -46,9 +46,9 @@ public sealed class ToolServerTests : IDisposable
     private string[] LogLines() => File.ReadAllLines(server.Settings.Log.FilePath);
 
     [Fact]
-    public void The_contract_lists_every_tool_M1_04_names_each_with_an_input_schema()
+    public void The_contract_lists_every_tool_each_with_an_input_schema()
     {
-        Assert.Equal(["status", "project.create", "profile.get", "profile.set", "requirements.draft", "change.request"], ToolContract.Tools.Select(t => t.Name));
+        Assert.Equal(["status", "project.create", "profile.get", "profile.set", "requirements.draft", "change.request", "log.query"], ToolContract.Tools.Select(t => t.Name));
         Assert.All(ToolContract.Tools, t => Assert.Equal("object", t.InputSchema.GetProperty("type").GetString()));
         var named = ToolContract.ResultSchema.GetProperty("properties").GetProperty("tool").GetProperty("enum").EnumerateArray().Select(e => e.GetString());
         Assert.Equal(ToolContract.Tools.Select(t => t.Name).Append("none"), named);
@@ -179,7 +179,6 @@ public sealed class ToolServerTests : IDisposable
     [Theory]
     [InlineData("profile.set")]
     [InlineData("requirements.draft")]
-    [InlineData("change.request")]
     public void A_tool_that_isnt_available_yet_says_so(string tool)
     {
         var result = server.Call("mcp", owner, tool, Input("""{"anything": true}"""));
@@ -201,12 +200,53 @@ public sealed class ToolServerTests : IDisposable
     [InlineData("project.create", """{"name": ""}""", "input-too-short")]
     [InlineData("project.create", """{"app": "yes"}""", "input-type")]
     [InlineData("status", "[]", "input-not-object")]
+    [InlineData("change.request", """{"why": "w", "affects": ["a.md"], "gate": "g"}""", "input-missing")]
+    [InlineData("change.request", """{"title": "t", "why": "w", "affects": "a.md", "gate": "g"}""", "input-type")]
+    [InlineData("change.request", """{"title": "t", "why": "w", "affects": [], "gate": "g"}""", "input-too-short")]
+    [InlineData("change.request", """{"title": "t", "why": "w", "affects": [5], "gate": "g"}""", "input-type")]
+    [InlineData("log.query", """{"record": "rule"}""", "input-not-allowed")]
+    [InlineData("log.query", """{"id": "1"}""", "input-not-allowed")]
+    [InlineData("log.query", """{"id": "0001\n"}""", "input-not-allowed")]
     public void Input_that_doesnt_meet_the_schema_is_refused_as_usage(string tool, string input, string code)
     {
         var result = server.Call("mcp", owner, tool, Input(input));
 
         Assert.Equal("usage", result.Outcome);
         Assert.Equal(code, result.Problems.First().Code);
+    }
+
+    [Fact]
+    public void A_change_requested_through_chat_is_recorded_for_the_caller_and_found_by_querying_the_log()
+    {
+        Directory.CreateDirectory(server.Settings.Repository);
+        Governance.ChangeControlTests.WriteGate(server.Settings.Repository);
+
+        var requested = server.Call("http", owner, "change.request", Input("""
+            {"title": "Turn on the review rule", "why": "Mistakes went out.", "affects": ["rules/review.md", "profile.md"], "gate": "approve-example-change", "draftedBy": "example-writer"}
+            """));
+        var queried = server.Call("mcp", owner, "log.query", Input("""{"record": "change", "id": "0001"}"""));
+
+        Assert.Equal("done", requested.Outcome);
+        Assert.Equal(("0001", "proposed", "Owner", "example-writer"), (requested.Change!.Id, requested.Change.Status, requested.Change.RequestedBy, requested.Change.DraftedBy));
+        Assert.Equal("done", queried.Outcome);
+        var entry = Assert.Single(queried.Entries!);
+        Assert.Equal(("0001", "proposed", "example-writer"), (entry.Id, entry.Event, entry.By));
+        using var json = JsonDocument.Parse(ToolServer.Json(queried));
+        Assert.Equal("Turn on the review rule", json.RootElement.GetProperty("entries")[0].GetProperty("title").GetString());
+        using var change = JsonDocument.Parse(ToolServer.Json(requested));
+        Assert.Equal("rules/review.md", change.RootElement.GetProperty("change").GetProperty("affects")[0].GetString());
+    }
+
+    [Fact]
+    public void A_log_that_doesnt_verify_is_reported_by_the_query()
+    {
+        Directory.CreateDirectory(Path.Combine(server.Settings.Repository, "changes"));
+        File.WriteAllText(Path.Combine(server.Settings.Repository, "changes", "0001-unlogged.md"), "---\nformat: change/1\n---\n");
+
+        var queried = server.Call("mcp", owner, "log.query", Input("{}"));
+
+        Assert.Equal("problems", queried.Outcome);
+        Assert.Contains(queried.Problems, p => p.Path == "changes/0001-unlogged.md");
     }
 
     [Fact]
@@ -271,7 +311,7 @@ public sealed class ToolServerTests : IDisposable
         Assert.Equal("forbidden", refused.GetProperty("data").GetProperty("outcome").GetString());
 
         var tools = Answer(Mcp(owner), list).GetProperty("result").GetProperty("tools");
-        Assert.Equal(6, tools.GetArrayLength());
+        Assert.Equal(7, tools.GetArrayLength());
         Assert.All(tools.EnumerateArray(), t => Assert.True(t.TryGetProperty("inputSchema", out _)));
     }
 
@@ -380,7 +420,7 @@ public sealed class ToolServerTests : IDisposable
 
             (status, body) = await Send(HttpMethod.Get, "tools", owner);
             Assert.Equal(HttpStatusCode.OK, status);
-            Assert.Equal(6, body.GetProperty("tools").GetArrayLength());
+            Assert.Equal(7, body.GetProperty("tools").GetArrayLength());
 
             (status, body) = await Send(HttpMethod.Post, "tools/project.create", owner, """{"name": "Example Suite"}""");
             Assert.Equal(HttpStatusCode.OK, status);

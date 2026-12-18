@@ -14,7 +14,7 @@ The rule is [ADR 0008](../decisions/0008-quorfee-repository-layout.md)'s, and `s
 | `global.json` | The pinned .NET SDK (ADR 0001), and the test platform the tests run on |
 | `Directory.Build.props`, `Directory.Packages.props` | Settings every project shares, and the exact version of every package |
 | `Quorfee.slnx` | The solution CI builds |
-| `src/Quorfee.Core/` | The engine. So far: the bundle (M1-01), in `Bundles/`, suite repositories (M1-02), in `Suites/`, the role registry (M3-01), in `Roles/`, and the tool server (M1-04), in `Tools/` |
+| `src/Quorfee.Core/` | The engine. So far: the bundle (M1-01), in `Bundles/`, suite repositories (M1-02), in `Suites/`, the role registry (M3-01), in `Roles/`, the tool server (M1-04), in `Tools/`, and Change records and the decision log (M2-06), in `Governance/` |
 | `src/Quorfee.Cli/` | The `quorfee` command line tool (M1-02), built as the executable `quorfee`, with `serve` and `token` (M1-04) |
 | `tests/Quorfee.Core.Tests/` | The unit tests of both |
 
@@ -28,7 +28,7 @@ The core installs bundles but doesn't build them: building reads `roles/`, `skil
 
 `SuiteRepository` makes a folder a suite repository (`Init`) and reports on one (`Status`), as the [command line contract](../contracts/cli/README.md) says. `SuiteDescription` reads and writes `suite.md` ([suite contract](../contracts/suite/README.md)). `IProfileInterview` is the hook `init` starts the profile interview through; until M2-01, `PlaceholderProfileInterview` writes a placeholder `profile.md`.
 
-`Quorfee.Cli` reads the command line, runs `init`, `status`, `upgrade`, `serve`, `token` and `chat`, and writes text or `--json`, with the contract's exit codes. It finds the bundle release in a `bundle` folder beside the executable, unless `--bundle` names one. The conformance tests in [`conformance/`](../conformance/README.md) drive the built tool through its contract alone.
+`Quorfee.Cli` reads the command line, runs `init`, `status`, `upgrade`, `change`, `log`, `serve`, `token` and `chat`, and writes text or `--json`, with the contract's exit codes. It finds the bundle release in a `bundle` folder beside the executable, unless `--bundle` names one. The conformance tests in [`conformance/`](../conformance/README.md) drive the built tool through its contract alone.
 
 ### The role registry (M3-01)
 
@@ -41,9 +41,13 @@ dotnet run --project src/Quorfee.Cli -- --help
 dotnet publish src/Quorfee.Cli -c Release -r linux-x64 -p:RestoreLockedMode=true   # a native binary
 ```
 
+### Change records and the decision log (M2-06)
+
+`ChangeControl` proposes a Change and approves, rejects or withdraws it, as the [change contract](../contracts/change/README.md) says, and queries the decision log. Each step writes the record in `changes/` and appends its entry to `decisions/log.jsonl` together, putting both back if either fails, and is refused while the log doesn't verify. `DecisionLog` writes an entry as one line of canonical JSON chained to the line before, and verifies a log against its records with every rule of the [decision contract](../contracts/decision/README.md) the core can check: by line and entry, it reports an entry edited, deleted, reordered or inserted, a record edited outside a Change, a record never logged, steps out of order, and, against an earlier copy, a log rewritten. `Records` reads Change and decision records, and `GovernanceContract` reads their fixed parts from the schemas built into the core. `quorfee change` and `quorfee log`, and the `change.request` and `log.query` tools, run on `ChangeControl`.
+
 ### The tool server (M1-04)
 
-`ToolServer` runs the tools the [tool server contract](../contracts/tool-server/README.md) lists, for the two ways in: `McpServer`, the Model Context Protocol as JSON-RPC lines on standard input and output, and `HttpToolServer`, a JSON endpoint on `localhost` that answers this machine's loopback address only. Both pass every request through `Admit`, which authenticates the caller's token against `CallerStore` (`callers.json`), asks the single authorisation hook, `ToolAuthorisation.Decide`, and writes the decision to `AccessLog` (`access.log`). Until roles exist only the owner is allowed; M3-01.T5 extends the hook to responsibility checks. `ToolContract` reads the tools, their input schemas and the result schema from the contract built into the core, and `InputCheck` checks a call's input against them. `status`, `project.create` and `profile.get` run on `SuiteRepository`; the others say they aren't available yet.
+`ToolServer` runs the tools the [tool server contract](../contracts/tool-server/README.md) lists, for the two ways in: `McpServer`, the Model Context Protocol as JSON-RPC lines on standard input and output, and `HttpToolServer`, a JSON endpoint on `localhost` that answers this machine's loopback address only. Both pass every request through `Admit`, which authenticates the caller's token against `CallerStore` (`callers.json`), asks the single authorisation hook, `ToolAuthorisation.Decide`, and writes the decision to `AccessLog` (`access.log`). Until roles exist only the owner is allowed; M3-01.T5 extends the hook to responsibility checks. `ToolContract` reads the tools, their input schemas and the result schema from the contract built into the core, and `InputCheck` checks a call's input against them. `status`, `project.create` and `profile.get` run on `SuiteRepository`, and `change.request` and `log.query` on `ChangeControl`; the others say they aren't available yet.
 
 `quorfee serve` starts either way in, and `quorfee token` makes, lists and withdraws callers. The conformance tests in [`conformance/tools/`](../conformance/README.md) drive both ways in through the built program.
 
@@ -116,3 +120,10 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 25. **A caller token is kept only as its SHA-256 hash**, and a token is checked against every caller's hash with a fixed-time comparison, so neither the file nor the time taken gives a token away. `callers.json` is written to a new file and then moved into place, so a failed write leaves it as it was, and both it and `access.log` are made readable by their owner only where the system has file permissions.
 26. **The HTTP endpoint handles one request at a time.** It serves one person's bots and scripts on one machine, and a tool changes the repository, so one at a time keeps two calls from changing it at once. A failure while handling one request answers it with `500` and writes a failure log; the server carries on.
 27. **The HTTP endpoint checks the request's own address as well as its `Host`.** Some systems' listeners match a request to `localhost` by its `Host` header alone, so a request from another machine could otherwise reach it.
+28. **Every step verifies the whole log first**, and is refused if it doesn't verify. Reading every record on each step is quick at the sizes a suite has, and it means a step is never chained onto a log that was tampered with (M2-06.T2).
+29. **A step's time comes from this machine's clock, and is refused when the clock is behind the log's last entry**, rather than quietly moved forward, which would make the entry untrue (the decision contract's rule 7).
+30. **Approving or rejecting edits the record's front matter in place**: `status` is replaced, and `decided-by` and `decided-on` go before `gate`. Every other line, the body and the line endings are kept, so a record checked out with CRLF line endings keeps them.
+31. **A gate is checked against the catalogue the role registry reads**, the bundle's defaults and the suite's own `responsibilities/`, and a retired responsibility is refused. Who holds it is not checked yet: that needs the profile (M2-02).
+32. **Only the person who asked for a Change, or who drafted it, may withdraw it**, matching the names as written, since the change contract says it is withdrawn "by whoever asked".
+33. **The log's last line is protected only by an earlier copy.** No later line holds its hash, so a change to it shows only as a record that no longer matches it, or against `--against` (the decision contract's rule 1). The core reads no version control (ADR 0010), so the earlier copy is passed in.
+34. **The tool server's input checks gained lists, `required`, `enum` and `pattern`**, which the `change.request` and `log.query` inputs use (decision 24).

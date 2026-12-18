@@ -1,8 +1,8 @@
 # The tool server contract (`tool-server/1`)
 
 - **Status:** Proposed, with the pull request that adds it. Changed only through a Change, like every contract.
-- **Feature / Task:** M1-04 / M1-04.T1 (Quorfee/Quorfee#101)
-- **Implements:** [M1-04.R1](../../backlog/features/M1-04.md#m1-04r1-any-chat-client-can-drive-quorfee-through-published-tool-schemas), [M1-04.R2](../../backlog/features/M1-04.md#m1-04r2-only-authorised-callers-can-use-the-tools)
+- **Feature / Task:** M1-04 / M1-04.T1 (Quorfee/Quorfee#101); `change.request` and `log.query` by M2-06 / M2-06.T2 (Quorfee/Quorfee#106)
+- **Implements:** [M2-06.R1](../../backlog/features/M2-06.md#m2-06r1-every-change-to-a-profile-or-rule-is-recorded) (`change.request`, `log.query`), [M1-04.R1](../../backlog/features/M1-04.md#m1-04r1-any-chat-client-can-drive-quorfee-through-published-tool-schemas), [M1-04.R2](../../backlog/features/M1-04.md#m1-04r2-only-authorised-callers-can-use-the-tools)
 - **Drafted by:** an AI agent session, acting for the application developer role (`build-app`)
 - **Schema:** [`tool-server.schema.json`](tool-server.schema.json) (JSON Schema, draft 2020-12): each tool's input under `$defs/inputs`, and the one result every tool returns. **Worked example:** [`examples/status.json`](examples/status.json)
 
@@ -19,7 +19,8 @@ Every tool works on one suite repository: the one the server was started for (`q
 | `profile.get` | Says whether the profile is set up, and gives the text of `profile.md` | Available. Reading the profile's fields comes with the profile's format (M2-02) |
 | `profile.set` | Changes the suite's profile | `not-available`: it comes with the profile's format and the setup interview (M2-02, M2-01), which define its input |
 | `requirements.draft` | Drafts requirements for an app | `not-available`: it comes with requirements drafting (M5-01) |
-| `change.request` | Asks for a change, recorded as a Change | `not-available`: it comes with the change record (M2-06) |
+| `change.request` | Asks for a change to the repository's profile, rules or other governed files: writes its Change record, `proposed`, and adds its first entry to the decision log, as `quorfee change --propose` does ([command line contract](../cli/README.md)). Whoever asks is the caller, by the name their token was made for. The result's `change` is the record | Available. Approving, rejecting and withdrawing are on the command line: deciding through chat comes once the hook can check that the caller holds the gate's responsibility (M3-01.T5) |
+| `log.query` | Lists the decision log's entries, optionally only one kind of record or one id, each with its record's title, and verifies the log against its records. Changes nothing | Available. The same entries and checks as `quorfee log`; outcome `problems` when the log doesn't verify |
 
 A tool that isn't available yet is still listed, with an input schema that takes any object, so a client sees every tool Quorfee will have. Calling it returns `not-available` and says which Feature brings it.
 
@@ -98,7 +99,7 @@ A missing or unknown token is refused as `unauthenticated`, and the call does no
 | Outcome | Meaning |
 |---|---|
 | `done` | The tool did what was asked |
-| `problems` | `status` found problems, each listed |
+| `problems` | `status` found problems, or `log.query` found that the log doesn't verify, each listed |
 | `refused` | The tool refused before anything was written, for a reason each problem gives |
 | `usage` | The input doesn't meet the tool's schema. Nothing was done |
 | `failed` | The tool failed part-way and put things back as they were |
@@ -124,4 +125,6 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 5. **Tools that aren't available yet are listed.** Their names are fixed by M1-04 now, and they answer `not-available` until the Feature that defines each one's input, as the command line does with exit code 4.
 6. **Listing the tools needs a caller too**, over both ways in, so nothing but the handshake answers an unknown caller. The schemas are public in this contract anyway; this keeps the rule simple: every call is authenticated.
 7. **Refused callers are JSON-RPC errors over MCP**, not tool results. A refusal is about the caller, not about the tool's work, so a client shows it as a connection problem rather than handing it to a model.
-8. **The input checks cover what the schema's inputs use**: an object, its known properties, their types, and string lengths. Anything else in the input is refused. The core has no general JSON Schema validator (core decision 1: no packages), and the conformance tests check the published schemas with a full one.
+8. **The input checks cover what the schema's inputs use**: an object, its required and known properties, their types, string lengths, patterns and allowed values, and for a list of strings, its least number of items and each item (lists, `required`, `enum` and `pattern` added by M2-06.T2). Anything else in the input is refused. The core has no general JSON Schema validator (core decision 1: no packages), and the conformance tests check the published schemas with a full one.
+9. **`change.request` proposes only** (M2-06.T2). Neither way in can yet check that whoever decides holds the gate's responsibility: that needs the profile (M2-02) and the hook's responsibility checks (M3-01.T5). On the command line, a decision is taken in the repository by whoever then commits it; through chat it would be a tool call made on someone's behalf. So deciding through chat waits for the hook, and proposing, which needs no gate, is offered now.
+10. **One query tool for the whole log**, rather than one per kind of record, since one chain covers every governance step ([decision contract](../decision/README.md), decision 3).

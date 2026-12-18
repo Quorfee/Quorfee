@@ -1,8 +1,8 @@
 # The command line contract (`cli/1`)
 
 - **Status:** Proposed, with the pull request that adds it. Changed only through a Change, like every contract.
-- **Feature / Task:** M1-02 / M1-02.T1 (Quorfee/Quorfee#98); `serve` and `token` added by M1-04 / M1-04.T1 (Quorfee/Quorfee#101)
-- **Implements:** [M1-02.R1](../../backlog/features/M1-02.md#m1-02r1-a-project-can-be-initialised-inspected-and-upgraded-from-the-command-line-on-every-major-desktop-os), [M1-02.R2](../../backlog/features/M1-02.md#m1-02r2-every-command-can-be-automated)
+- **Feature / Task:** M1-02 / M1-02.T1 (Quorfee/Quorfee#98); `serve` and `token` added by M1-04 / M1-04.T1 (Quorfee/Quorfee#101); `change` and `log` added by M2-06 / M2-06.T2 (Quorfee/Quorfee#106)
+- **Implements:** [M2-06.R1](../../backlog/features/M2-06.md#m2-06r1-every-change-to-a-profile-or-rule-is-recorded) and [M2-06.R2](../../backlog/features/M2-06.md#m2-06r2-the-decision-log-is-tamper-evident) (`change`, `log`), [M1-02.R1](../../backlog/features/M1-02.md#m1-02r1-a-project-can-be-initialised-inspected-and-upgraded-from-the-command-line-on-every-major-desktop-os), [M1-02.R2](../../backlog/features/M1-02.md#m1-02r2-every-command-can-be-automated)
 - **Drafted by:** an AI agent session, acting for the application developer role (`build-app`)
 - **Schema:** [`cli.schema.json`](cli.schema.json) (JSON Schema, draft 2020-12), for what `--json` writes. **Worked example:** [`examples/status.json`](examples/status.json)
 
@@ -21,6 +21,8 @@ quorfee --version
 | `init` | Makes a folder a suite repository: installs the bundle under `.quorfee/`, writes `suite.md`, makes the suite's empty folders, and starts the profile interview |
 | `status` | Says what is in a suite repository: the suite, the installed bundle and whether it is valid, whether a roll back is possible, and whether the profile is set up |
 | `upgrade` | Moves the installed bundle to a newer release, or rolls back the last upgrade, or repairs a damaged installation |
+| `change` | Proposes a Change to the repository's governed files, or approves, rejects or withdraws one. Each step writes the Change record and adds its entry to the decision log ([change contract](../change/README.md), [decision contract](../decision/README.md)) |
+| `log` | Lists the decision log's entries, and verifies that the log and its records haven't been tampered with. Changes nothing |
 | `serve` | Runs the tool server for chat clients, bots and scripts ([tool server contract](../tool-server/README.md)) |
 | `token` | Makes, lists and withdraws the caller tokens the tool server checks |
 | `chat` | A chat in the terminal. Not available in this version: chat clients reach Quorfee through `serve` |
@@ -74,6 +76,51 @@ The outcome is `done` (exit 0) when there is a readable `suite.md` and a valid i
 `--roll-back` and `--reinstall` can't be given together, and `--roll-back` takes no `--bundle`. Each step has the results the bundle contract's **Install, upgrade and roll back** section gives: the same release again is `unchanged`; an earlier version, another bundle, or a damaged installation is refused; a step that fails part-way leaves the installation as it was.
 
 An upgrade is meant to go through the suite's gate as a Change ([SUITE_REPOSITORY.md](../../SUITE_REPOSITORY.md)). Until the workflow and gate engine lands (M3-03), `upgrade` applies the release directly and says so in its notices.
+
+### `change`
+
+Exactly one of:
+
+| Flag | Meaning |
+|---|---|
+| `--propose` | Proposes a Change. Needs `--title`, `--why`, at least one `--affects`, `--gate` and `--by` |
+| `--approve <id>` | Approves the proposed Change with that id, which applies it |
+| `--reject <id>` | Rejects the proposed Change with that id |
+| `--withdraw <id>` | Withdraws the proposed Change with that id. Only whoever asked for it, or drafted it, may |
+
+With any of them:
+
+| Flag | Meaning |
+|---|---|
+| `--by <text>` | Who takes the step, as the profile names them. With `--propose`, who asks for the Change |
+
+With `--propose` only:
+
+| Flag | Meaning |
+|---|---|
+| `--title <text>` | What changes, in one line |
+| `--why <text>` | Why, in one line |
+| `--affects <path>` | A file the Change adds, alters or removes, as a path from the repository's root. Given once for each file |
+| `--gate <id>` | The id of the responsibility whose holder decides the Change. It must be a responsibility in the suite's catalogue that isn't retired |
+| `--drafted-by <text>` | Who wrote the record, if not whoever asks: a person, or the role an AI session acts for |
+| `--builds-on <text>` | What the Change follows from. Given once for each |
+| `--body <file>` | A Markdown file holding the record's body. Default: a short body made from the title, why and affects |
+
+`--propose` writes `changes/<id>-<slug>.md`, `proposed`, with the next id after every Change in the log or in `changes/`, and the slug made from the title. `--approve` and `--reject` set the record's `status`, `decided-by` and `decided-on`; `--withdraw` sets its `status`. Each step adds one entry to `decisions/log.jsonl`, with the time the step was taken, and writes the record and the entry together: if either can't be written, both are put back (exit 3). The record and the log entry belong in the same commit; the files an approved Change lists change in that commit too. Until the repository capability lands (M2-07), committing is left to whoever takes the step.
+
+A step is refused, writing nothing, when the log doesn't verify (see `log`), when what it is given doesn't meet the change contract, when the gate isn't a responsibility in the catalogue, when the Change isn't `proposed`, or when this machine's clock is behind the log's last entry. Until the profile says who holds each responsibility (M2-02), `change` can't check that whoever approves or rejects holds the gate's responsibility, and says so in its notices.
+
+### `log`
+
+| Flag | Meaning |
+|---|---|
+| `--record <kind>` | Only entries for `change` or `decision` records |
+| `--id <id>` | Only entries for the record with this number |
+| `--against <file>` | An earlier copy of the log, such as the one in the repository's last release. The log must still start with it, byte for byte |
+
+Reads `decisions/log.jsonl` and the records in `changes/` and `decisions/`, and changes nothing. It lists the entries asked for, each with its record's title where the record can be read, and verifies the whole log against its records, as the [decision contract](../decision/README.md)'s **What it shows** says: an entry edited, deleted, reordered or inserted, a line that isn't canonical, steps out of order, time going backwards, a record edited outside a Change, a record never logged, an entry whose record is gone, and, with `--against`, a log rewritten or cut short.
+
+The outcome is `done` (exit 0) when the log verifies, and `problems` (exit 1) otherwise, with each problem naming the file and the line or entry. A log that doesn't exist yet is empty, and verifies when there are no records.
 
 ### `serve`
 
@@ -133,3 +180,6 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 6. **Field names in the JSON are camel case** (`canRollBack`), where a name needs more than one word.
 7. **`chat` stays a stub; the chat way in is `serve`** (the owner's choice for M1-04, 15 December 2026). Nothing in Quorfee can understand free text yet (M3-04), so the chat endpoint takes tool calls, over HTTP, rather than being a conversation in the terminal.
 8. **`token` shows a token once, in its output**, and in `--json` as `token`. It is never shown again, and only its hash is kept.
+9. **`change` takes one step per run, chosen by a flag**, like `token`, since the command line reads one command and its flags, never a second word (M2-06.T2).
+10. **`log` always verifies.** A list of entries that can't be trusted is worse than none, so every query of the log also checks it, and says when it doesn't verify (M2-06.T2).
+11. **`--affects` and `--builds-on` are given once per item**, rather than split on commas, since a path may hold a comma (M2-06.T2).

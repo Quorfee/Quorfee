@@ -16,7 +16,7 @@
         },
         "tool": {
           "description": "The tool that was called. A request that names no tool Quorfee has is `none`.",
-          "enum": ["status", "project.create", "profile.get", "profile.set", "requirements.draft", "change.request", "none"]
+          "enum": ["status", "project.create", "profile.get", "profile.set", "requirements.draft", "change.request", "log.query", "none"]
         },
         "outcome": {
           "description": "What happened (README.md, Outcomes).",
@@ -52,8 +52,17 @@
           "description": "From `profile.get`: the text of the suite's profile.md, when there is one.",
           "type": "string"
         },
+        "change": {
+          "description": "From `change.request`: the Change as its record now says, or as it was when the request was refused.",
+          "$ref": "#/$defs/change"
+        },
+        "entries": {
+          "description": "From `log.query`: the decision log's entries asked for, in the log's order. When the outcome is `problems`, the log doesn't verify and these entries can't be trusted.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/entry" }
+        },
         "problems": {
-          "description": "What stopped the call, or what `status` found wrong. Empty when there is nothing wrong.",
+          "description": "What stopped the call, or what `status` or `log.query` found wrong. Empty when there is nothing wrong.",
           "type": "array",
           "items": {
             "type": "object",
@@ -70,6 +79,41 @@
           "type": "array",
           "items": { "type": "string" }
         }
+      }
+    },
+    "change": {
+      "description": "A Change, as its record's front matter says (contracts/change, format change/1).",
+      "type": "object",
+      "required": ["id", "path", "title", "why", "status", "requestedBy", "requestedOn", "gate", "affects"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[0-9]{4,}$" },
+        "path": { "description": "The record's file, from the repository's root.", "type": "string" },
+        "title": { "type": "string" },
+        "why": { "type": "string" },
+        "status": { "enum": ["proposed", "approved", "rejected", "withdrawn"] },
+        "requestedBy": { "type": "string" },
+        "requestedOn": { "type": "string" },
+        "draftedBy": { "type": "string" },
+        "decidedBy": { "type": "string" },
+        "decidedOn": { "type": "string" },
+        "gate": { "type": "string" },
+        "affects": { "type": "array", "items": { "type": "string" } },
+        "buildsOn": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "entry": {
+      "description": "One entry of the decision log (contracts/decision, format decision-log/1): one step of one record, with the record's title where it can be read.",
+      "type": "object",
+      "required": ["seq", "time", "record", "id", "path", "event", "by"],
+      "properties": {
+        "seq": { "type": "integer", "minimum": 1 },
+        "time": { "description": "When the step was taken, in UTC.", "type": "string" },
+        "record": { "enum": ["change", "decision"] },
+        "id": { "type": "string" },
+        "path": { "description": "The record's file, from the repository's root.", "type": "string" },
+        "event": { "description": "The record's status after the step.", "enum": ["proposed", "approved", "accepted", "rejected", "withdrawn", "superseded"] },
+        "by": { "description": "Who took the step.", "type": "string" },
+        "title": { "description": "The record's title now, when its file can be read.", "type": "string" }
       }
     },
     "inputs": {
@@ -110,8 +154,39 @@
       },
       "change.request": {
         "title": "Request a change",
-        "description": "Ask for a change to the suite or an app, recorded as a Change. Not available in this version: it comes with the change record, which defines its input.",
-        "type": "object"
+        "description": "Ask for a change to the repository's profile, rules or other governed files, recorded as a Change: writes its record, proposed, and adds its first entry to the decision log. Whoever asks is the caller. The Change then waits at its gate, for whoever holds the gate's responsibility to approve or reject it.",
+        "type": "object",
+        "required": ["title", "why", "affects", "gate"],
+        "properties": {
+          "title": { "description": "What changes, in one line of plain words.", "type": "string", "minLength": 1, "maxLength": 200 },
+          "why": { "description": "Why, in one line of plain words.", "type": "string", "minLength": 1, "maxLength": 200 },
+          "affects": {
+            "description": "The files the Change adds, alters or removes, as paths from the repository's root, such as profile.md or rules/<id>.md.",
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 400 },
+            "minItems": 1
+          },
+          "gate": { "description": "The id of the responsibility whose holder decides the Change, such as approve-suite-change.", "type": "string", "minLength": 1, "maxLength": 64 },
+          "draftedBy": { "description": "Who wrote the record, if not the caller: a person, or the role an AI session acts for.", "type": "string", "minLength": 1, "maxLength": 200 },
+          "buildsOn": {
+            "description": "What the Change follows from: other Changes, decisions, Features or Tasks.",
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 200 },
+            "minItems": 1
+          },
+          "body": { "description": "The record's body for people, in Markdown: what changes, why, and anything whoever decides should weigh. Default: a short body made from the title, why and affects.", "type": "string", "minLength": 1, "maxLength": 100000 }
+        },
+        "additionalProperties": false
+      },
+      "log.query": {
+        "title": "Query the decision log",
+        "description": "List the decision log's entries, every step of every Change and decision with who took it and when, and verify that the log and its records haven't been tampered with. Changes nothing.",
+        "type": "object",
+        "properties": {
+          "record": { "description": "Only entries for this kind of record.", "type": "string", "enum": ["change", "decision"] },
+          "id": { "description": "Only entries for the record with this number, such as 0001.", "type": "string", "pattern": "^[0-9]{4,}$" }
+        },
+        "additionalProperties": false
       }
     }
   }

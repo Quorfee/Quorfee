@@ -38,7 +38,9 @@ CONTRACT = REPO / "contracts" / "tool-server"
 CLI_CONTRACT = REPO / "contracts" / "cli"
 COMMAND = shlex.split(os.environ.get("QUORFEE_CLI", ""), posix=os.name != "nt")
 RUNTIME_TERMS = re.compile(r"Exception|System\.|\.NET|dotnet|stack trace|   at ", re.IGNORECASE)
-TOOLS = ["status", "project.create", "profile.get", "profile.set", "requirements.draft", "change.request"]
+TOOLS = ["status", "project.create", "profile.get", "profile.set", "requirements.draft", "change.request", "log.query"]
+# The responsibility the tests' Changes name as their gate; a suite gets it from write_gate.
+GATE = "approve-example-change"
 # Each tool's input for these tests; each must meet the tool's published input schema.
 INPUTS = {
     "status": {},
@@ -46,7 +48,13 @@ INPUTS = {
     "profile.get": {},
     "profile.set": {},
     "requirements.draft": {},
-    "change.request": {},
+    "change.request": {
+        "title": "Turn on the review rule",
+        "why": "Mistakes went out.",
+        "affects": ["rules/review.md"],
+        "gate": GATE,
+    },
+    "log.query": {},
 }
 # No proxy: the server is on this machine, and a proxy from the environment must not stand between.
 LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -69,6 +77,14 @@ def write_release(folder: Path, version: str) -> Path:
     manifest["integrity"] = {"sha256": hashlib.sha256(canonical).hexdigest()}
     (folder / "bundle.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
     return folder
+
+
+def write_gate(suite: Path) -> None:
+    """Gives a suite a responsibility its Changes can name as their gate, as the responsibility contract says."""
+    folder = suite / "responsibilities"
+    folder.mkdir(parents=True, exist_ok=True)
+    text = f'---\nformat: responsibility/1\nid: "{GATE}"\nname: "Approve an example change"\n---\n\nDecides Changes.\n'
+    (folder / f"{GATE}.md").write_text(text, encoding="utf-8", newline="\n")
 
 
 def free_port() -> int:
@@ -395,6 +411,47 @@ class TheToolServer(unittest.TestCase):
             ],
         )
         self.assertEqual(calls[-1]["outcome"], "done")
+
+    def test_changes_requested_in_chat_are_found_by_querying_the_log_from_chat(self):
+        """M2-06.V1, the chat half: a profile change and a rule change requested over MCP, then found over both ways in."""
+        suite = self.work / "suite"
+        suite.mkdir()
+        write_gate(suite)
+        rule = {
+            "title": "Turn on the review rule",
+            "why": "Mistakes went out.",
+            "affects": ["rules/review.md"],
+            "gate": GATE,
+        }
+        profile = {
+            "title": "Publish weekly",
+            "why": "Readers asked for one day.",
+            "affects": ["profile.md"],
+            "gate": GATE,
+        }
+        answers = self.mcp(
+            self.owner, self.initialize(), self.call(1, "change.request", rule), self.call(2, "change.request", profile)
+        )
+        by_id = {a["id"]: a["result"]["structuredContent"] for a in answers if a["id"]}
+        for identifier, title in ((1, "Turn on the review rule"), (2, "Publish weekly")):
+            self.validate(by_id[identifier], self.result_schema())
+            self.assertEqual(by_id[identifier]["outcome"], "done", by_id[identifier])
+            self.assertEqual(by_id[identifier]["change"]["title"], title)
+            self.assertEqual(by_id[identifier]["change"]["requestedBy"], "Owner")
+            self.assertTrue((suite / by_id[identifier]["change"]["path"]).is_file())
+
+        answers = self.mcp(self.owner, self.initialize(), self.call(1, "log.query", {"record": "change"}))
+        over_mcp = answers[1]["result"]["structuredContent"]
+        _, base = self.serve_http()
+        status, over_http = self.http(base, "POST", "tools/log.query", self.owner, {})
+        self.assertEqual(status, 200)
+        for result in (over_mcp, over_http):
+            self.validate(result, self.result_schema())
+            self.assertEqual(result["outcome"], "done", result)
+            self.assertEqual(
+                [(e["id"], e["event"], e["title"]) for e in result["entries"]],
+                [("0001", "proposed", "Turn on the review rule"), ("0002", "proposed", "Publish weekly")],
+            )
 
     def test_the_contract_s_worked_example_meets_its_schema(self):
         example = json.loads((CONTRACT / "examples" / "status.json").read_text(encoding="utf-8"))
