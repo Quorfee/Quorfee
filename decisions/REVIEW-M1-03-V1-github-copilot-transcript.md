@@ -202,7 +202,7 @@ The remote uses SHA-256, so I'll re-init the empty repo with that format.
 <summary>33 lines</summary>
 
 ```
-Initialized empty Git repository in C:/Users/daveb/AppData/Local/Temp/quorfee-scratch-copilot/.git/
+Initialized empty Git repository in <temporary folder>/quorfee-scratch-copilot/.git/
 git : From https://github.com/Quorfee/Quorfee
 At line:2 char:167
 + ... s://github.com/Quorfee/Quorfee.git; git pull origin main 2>&1 | Selec ...

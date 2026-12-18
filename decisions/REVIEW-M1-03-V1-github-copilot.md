@@ -15,7 +15,7 @@
 
 | Check | Result |
 |---|---|
-| Transcript recorded | Yes, [verbatim as exported by the tool](REVIEW-M1-03-V1-github-copilot-transcript.md); it holds no secrets, so nothing was redacted |
+| Transcript recorded | Yes, [as exported by the tool](REVIEW-M1-03-V1-github-copilot-transcript.md); it holds no secrets. One local folder path, which named the person's user folder, is shortened to `<temporary folder>`; nothing else is changed |
 | `.github/copilot-instructions.md` present | Yes, but only because Copilot cloned the whole Quorfee repository (`git pull` of `Quorfee/Quorfee` `main`, 07c3c44); the file is byte-identical to this repository's own and is not generated from the pack |
 | `.vscode/mcp.json` present | **No** |
 | Repository configured for the Quorfee stack | **No.** The result is a copy of Quorfee's own repository (574 files, [listing](REVIEW-M1-03-V1-github-copilot-files.txt)), not an owner's repository with the pack applied |
@@ -31,3 +31,7 @@ What Copilot did: it looked for "Quorfee" with `gh`, decided the phrase was ambi
 ## For the owner (not part of the Test)
 
 M1-03.R1 as written cannot pass on GitHub Copilot's command-line tool until there is a published way for a prompt to find the pack, such as a documented bootstrap instruction or an installable `quorfee` command that the prompt can name. This is raised as an informer rather than worked around: the options are (a) a bootstrap command or URL the person gives with the prompt, (b) a Copilot custom agent or extension distributed ahead of time, or (c) narrowing M1-03.R1's wording. The test should be run again once one exists. The prompt could not be tried inside Visual Studio Code's agent mode (the one place `.vscode/mcp.json` is read) from this session.
+
+## Re-run
+
+The owner chose to re-run this Test under the same conditions as the Claude Code half: the prompt names the generated pack, and `quorfee` is available. That run is recorded in [REVIEW-M1-03-V1-github-copilot-rerun.md](REVIEW-M1-03-V1-github-copilot-rerun.md). This record stays as the evidence for the informer above.
