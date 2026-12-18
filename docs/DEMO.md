@@ -13,18 +13,18 @@ Quorfee is switched on from the AI tool you already use, with one prompt. The to
 Do these beforehand, following the [quick start](QUICKSTART.md). They take longer than the demo, and nobody needs to watch them.
 
 - [ ] `quorfee` is on the PATH (quick start, step 1), and `quorfee --version` works in a **new** terminal.
-- [ ] The instruction packs are generated (quick start, step 2), and you have the full path of your AI tool's pack folder ready to paste.
+- [ ] The instruction packs are generated (quick start, step 2), and you have the full path of your AI tool's **pack folder**, inside the Quorfee checkout, ready to paste ([the three folders](QUICKSTART.md#the-three-folders)).
 - [ ] Your AI tool is installed, signed in and started from after the PATH change. For Visual Studio Code, quit it completely once after changing the PATH.
-- [ ] An empty folder for the demo's suite, made a repository with your version control, is open in your AI tool. In Visual Studio Code, the folder is trusted and the Chat view is in **Agent** mode.
-- [ ] A second terminal is open in the same folder, for showing the result.
-- [ ] You have run the demo once on this machine, in another empty folder, so approvals the tool remembers are already given and nothing surprises you.
+- [ ] A new, empty **suite folder** for the demo, outside the Quorfee checkout and made a repository with your version control, is open in your AI tool. In Visual Studio Code, the suite folder is trusted and the Chat view is in **Agent** mode.
+- [ ] A second terminal is open in the suite folder, for showing the result.
+- [ ] You have run the demo once on this machine, in another empty suite folder, so approvals the tool remembers are already given and nothing surprises you.
 
 ## The demo
 
 | Time | Do | Say | They should see |
 |---|---|---|---|
 | 0:00 | Show the empty folder: `ls -a` (PowerShell: `Get-ChildItem -Force`) | "An empty repository. No framework, no templates, no technology chosen." | Nothing but the version control's own folder |
-| 0:30 | Paste the prompt: *"Pull in the Quorfee stack. The instruction pack for this tool is at `<pack folder>`"* | "One prompt, in plain words, in the AI tool I already use. The pack tells it how Quorfee works." | The tool reading the pack's files |
+| 0:30 | Paste the prompt: *"Pull in the Quorfee stack. The instruction pack for this tool is at `<pack folder>`"*, with the pack folder's full path, such as `E:\repos\Quorfee\dist\ai-tool\github-copilot` | "One prompt, in plain words, in the AI tool I already use. The pack tells it how Quorfee works." | The tool reading the pack's files |
 | 1:00 | Approve reading the pack's folder and running `quorfee` | "It asks before it reads outside this folder or runs anything. Who approves what is always the owner's choice." | The tool running `quorfee --version`, then `quorfee --non-interactive init` |
 | 2:00 | Let it copy the pack's files | "It copies Quorfee's instructions in, and never overwrites a file that's already there." | The tool copying the pack's files |
 | 2:30 | Let it run `quorfee status` and report | "It tells me, in plain words, what's done and what's still to do." | A valid suite named after the folder, the bundle installed, and the profile still to be set up |
