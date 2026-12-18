@@ -90,7 +90,7 @@ Each fact has one home, so nothing is synced. Only Features and Tasks are issues
 | [M9-09: Live data operations](features/M9-09.md) | 10 | M5-06, M4-02, M4-03, M3-09 | 3 | 2 | 2 |
 | [M10-01: Security assessment of Quorfee itself](features/M10-01.md) | 11 | M5-05 | 1 | 1 | 1 |
 | [M10-02: Documentation and examples library](features/M10-02.md) | 11 | M8-01, M5-08 | 1 | 1 | 1 |
-| [M10-03: Release and versioning process](features/M10-03.md) | 11 | M10-01 | 1 | 2 | 1 |
+| [M10-03: Release and versioning process](features/M10-03.md) | 11 | M10-01 | 1 | 3 | 1 |
 
 Generated once by `scripts/backlog/split_issues.py`. Add a row by hand when a Feature is added.
 

@@ -65,6 +65,8 @@ It writes `quorfee 0.0.0-dev`.
 
 ### macOS
 
+These steps haven't yet been followed on a real Mac. They will be, with a signed release that should make the `xattr` step unnecessary (M10-03.V3).
+
 In Terminal, with `osx-arm64` changed to `osx-x64` on an Intel Mac:
 
 ```bash
