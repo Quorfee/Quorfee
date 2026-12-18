@@ -46,7 +46,7 @@ public sealed class SuiteRepository
     public static readonly IReadOnlyList<string> Folders = ["rules", "roles", "responsibilities", "skills", "workflows", "theme", "changes", "decisions", "apps"];
 
     /// <summary>The notice for a profile that isn't set up.</summary>
-    public const string ProfileNotSetUp = "The profile isn't set up yet. Quorfee's setup interview will write it.";
+    public const string ProfileNotSetUp = "The profile isn't set up yet. Run quorfee interview in a terminal to answer Quorfee's setup interview, which writes it.";
 
     public SuiteRepository(string root)
     {
@@ -137,8 +137,8 @@ public sealed class SuiteRepository
                 made.Add(profile);
             }
 
-            var state = interview.Start(Root);
-            return Report(SuiteOutcome.Done, null, [], state == ProfileState.SetUp ? [] : [ProfileNotSetUp]);
+            var started = interview.Start(Root);
+            return Report(SuiteOutcome.Done, null, [], started.State == ProfileState.SetUp ? started.Notices : [.. started.Notices, ProfileNotSetUp]);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -169,7 +169,7 @@ public sealed class SuiteRepository
         var notices = report.Profile switch
         {
             ProfileState.NotSetUp => [ProfileNotSetUp],
-            ProfileState.Missing when File.Exists(SuiteFile) => ["There is no profile.md yet. Quorfee's setup interview will write it."],
+            ProfileState.Missing when File.Exists(SuiteFile) => ["There is no profile.md yet. Run quorfee interview in a terminal to answer Quorfee's setup interview, which writes it."],
             _ => Array.Empty<string>(),
         };
         return report with { Outcome = report.Problems.Count == 0 ? SuiteOutcome.Done : SuiteOutcome.Problems, Notices = notices };

@@ -27,6 +27,11 @@
       "answer": {
         "kind": "choice",
         "multiple": true,
+        "advise-one": {
+          "adds": "building, testing, signing, releasing and supporting the app on that platform too",
+          "suggest": "after the first release",
+          "short-for": ["individual"]
+        },
         "options": [
           { "id": "web", "label": "Web" },
           { "id": "desktop", "label": "Desktop" },

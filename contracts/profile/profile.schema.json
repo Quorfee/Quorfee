@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:quorfee:contract:profile/1",
+  "title": "Quorfee profile (provisional)",
+  "description": "The front matter of profile.md, format profile/1, as the setup interview writes it: the owner type, the adapter chosen for each capability, the other answers, the options planned for later and the questions left to ask later. Provisional: the profile's own Feature (M2-02) builds on it. The rules a schema can't express are in this contract's README.md.",
+  "type": "object",
+  "required": ["format", "interview", "owner-type"],
+  "properties": {
+    "format": {
+      "description": "The document's own format and major version.",
+      "const": "profile/1"
+    },
+    "interview": {
+      "description": "The id of the interview flow that wrote it, such as setup.",
+      "$ref": "#/$defs/id"
+    },
+    "owner-type": {
+      "description": "The owner type the owner chose: an option id of the flow's owner-type question, such as organisation or individual.",
+      "$ref": "#/$defs/id"
+    },
+    "adapters": {
+      "description": "The capability bindings: for each capability, the id of the adapter chosen for it. Technology is recorded here, and nowhere else.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/adapter-id" }
+    },
+    "answers": {
+      "description": "Every other answer, under its question's id: a choice's option ids (for a choice with advice, only those to start with), a workflow pattern's id in a list of one, or the owner's own words.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": {
+        "anyOf": [
+          { "type": "array", "items": { "$ref": "#/$defs/id" }, "minItems": 1, "uniqueItems": true },
+          { "$ref": "#/$defs/line" }
+        ]
+      }
+    },
+    "planned": {
+      "description": "The options the owner wants later, not at first, each with the point at which to propose it. With no propose-at, the point is asked later.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["question", "option"],
+        "properties": {
+          "question": { "$ref": "#/$defs/id" },
+          "option": { "$ref": "#/$defs/id" },
+          "propose-at": { "$ref": "#/$defs/line" }
+        }
+      }
+    },
+    "ask-later": {
+      "description": "The questions skipped to ask later, or left because nothing was installed to choose from.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/id" },
+      "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$",
+      "maxLength": 64
+    },
+    "adapter-id": {
+      "description": "An adapter's id, publisher and name (ADR 0004, decision 4).",
+      "type": "string",
+      "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*/[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$",
+      "maxLength": 129
+    },
+    "line": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]*\\S[^\\u0000-\\u001f\\u007f]*$"
+    }
+  }
+}

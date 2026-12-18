@@ -14,6 +14,7 @@ internal sealed class CommandLine
     public static readonly IReadOnlyDictionary<string, string[]> Commands = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["init"] = ["name", "id", "bundle", "app"],
+        ["interview"] = [],
         ["status"] = [],
         ["upgrade"] = ["bundle", "roll-back", "reinstall"],
         ["change"] = ["propose", "approve", "reject", "withdraw", "title", "why", "affects", "gate", "by", "drafted-by", "builds-on", "body"],

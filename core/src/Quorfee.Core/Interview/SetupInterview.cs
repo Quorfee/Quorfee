@@ -1,0 +1,69 @@
+// SPDX-FileCopyrightText: 2026 David Billingham (Quorfee)
+//
+// SPDX-License-Identifier: MPL-2.0
+
+using Quorfee.Core.Suites;
+
+namespace Quorfee.Core.Interview;
+
+/// <summary>
+/// The setup interview (M2-01): reads the flow from the suite's installed bundle, puts its questions to the owner,
+/// and writes the answers as <c>profile.md</c>. A profile that is already set up is left as it is: changing one is
+/// a Change. If the flow can't be read, or the owner stops part-way, nothing is written but the placeholder, and the
+/// owner is told why.
+/// </summary>
+public sealed class SetupInterview(IInterviewAsker asker, IAdapterCatalogue adapters, IWorkflowCatalogue workflows) : IProfileInterview
+{
+    /// <summary>The notice when the profile is already set up.</summary>
+    public const string AlreadySetUp = "The profile is already set up, so the setup interview didn't run. Changing the profile is a Change.";
+
+    /// <summary>The notice when there is a <c>profile.md</c> that the interview didn't write, which it never overwrites.</summary>
+    public const string NotOurs = "There is a profile.md that isn't Quorfee's placeholder, so the setup interview didn't run, to keep from overwriting it. Move it aside and run quorfee interview to answer the setup interview.";
+
+    /// <summary>Whether there is a <c>profile.md</c> that is neither set up nor Quorfee's placeholder.</summary>
+    public static bool HoldsSomethingElse(string repositoryRoot)
+    {
+        var profile = Path.Combine(repositoryRoot, PlaceholderProfileInterview.FileName);
+        return File.Exists(profile) && File.ReadAllText(profile) != PlaceholderProfileInterview.Placeholder; // nosemgrep: the file name is fixed.
+    }
+
+    public ProfileInterviewResult Start(string repositoryRoot)
+    {
+        if (PlaceholderProfileInterview.StateOf(repositoryRoot) == ProfileState.SetUp)
+        {
+            return new(ProfileState.SetUp, [AlreadySetUp]);
+        }
+
+        var profile = Path.Combine(repositoryRoot, PlaceholderProfileInterview.FileName);
+        if (HoldsSomethingElse(repositoryRoot))
+        {
+            return new(PlaceholderProfileInterview.StateOf(repositoryRoot), [NotOurs]);
+        }
+
+        var path = Path.Combine(repositoryRoot, InterviewFlow.SetupPath);
+        var problems = new List<string>();
+        var flow = File.Exists(path) ? InterviewFlow.Read(File.ReadAllText(path), problems) : null; // nosemgrep: the path is fixed inside the suite repository.
+        if (flow is null)
+        {
+            PlaceholderProfileInterview.WritePlaceholder(repositoryRoot);
+            var why = problems.Count == 0
+                ? $"The installed bundle has no setup interview ({InterviewFlow.SetupPath}), so the interview didn't run."
+                : $"The installed bundle's setup interview ({InterviewFlow.SetupPath}) can't be read, so the interview didn't run: {string.Join(" ", problems)}";
+            return new(PlaceholderProfileInterview.StateOf(repositoryRoot), [why]);
+        }
+
+        InterviewRecord record;
+        try
+        {
+            record = new InterviewEngine(adapters, workflows).Run(flow, asker);
+        }
+        catch (InterviewStoppedException e)
+        {
+            PlaceholderProfileInterview.WritePlaceholder(repositoryRoot);
+            return new(PlaceholderProfileInterview.StateOf(repositoryRoot), [$"{e.Message} Nothing was saved."]);
+        }
+
+        File.WriteAllText(profile, ProfileDocument.Render(record), new System.Text.UTF8Encoding(false));
+        return new(ProfileState.SetUp, record.Notices);
+    }
+}

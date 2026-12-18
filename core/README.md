@@ -26,9 +26,13 @@ The core installs bundles but doesn't build them: building reads `roles/`, `skil
 
 ### Suite repositories and the command line tool (M1-02)
 
-`SuiteRepository` makes a folder a suite repository (`Init`) and reports on one (`Status`), as the [command line contract](../contracts/cli/README.md) says. `SuiteDescription` reads and writes `suite.md` ([suite contract](../contracts/suite/README.md)). `IProfileInterview` is the hook `init` starts the profile interview through; until M2-01, `PlaceholderProfileInterview` writes a placeholder `profile.md`.
+`SuiteRepository` makes a folder a suite repository (`Init`) and reports on one (`Status`), as the [command line contract](../contracts/cli/README.md) says. `SuiteDescription` reads and writes `suite.md` ([suite contract](../contracts/suite/README.md)). `IProfileInterview` is the hook `init` starts the profile interview through: the setup interview when there is someone to ask, and otherwise `PlaceholderProfileInterview`, which writes a placeholder `profile.md`.
 
-`Quorfee.Cli` reads the command line, runs `init`, `status`, `upgrade`, `change`, `log`, `serve`, `token` and `chat`, and writes text or `--json`, with the contract's exit codes. It finds the bundle release in a `bundle` folder beside the executable, unless `--bundle` names one. The conformance tests in [`conformance/`](../conformance/README.md) drive the built tool through its contract alone.
+`Quorfee.Cli` reads the command line, runs `init`, `interview`, `status`, `upgrade`, `change`, `log`, `serve`, `token` and `chat`, and writes text or `--json`, with the contract's exit codes. It finds the bundle release in a `bundle` folder beside the executable, unless `--bundle` names one. The conformance tests in [`conformance/`](../conformance/README.md) drive the built tool through its contract alone.
+
+### The setup interview (M2-01)
+
+`InterviewFlow` reads an interview flow and checks it against the [interview contract](../contracts/interview/README.md), schema and rules alike. `InterviewEngine` runs one: it asks the questions in order through an `IInterviewAsker`, passes over those that aren't for the owner or whose condition doesn't hold, applies defaults to skipped ones, gives the advice to start with one where the flow asks for it, and offers technology only from an `IAdapterCatalogue` and workflow patterns only from an `IWorkflowCatalogue`. It holds no question and names no technology. Until the adapter manifest (M4-03) and the workflow patterns (M3-03) land, the catalogue is `NothingInstalled`, so those questions are left to ask later, and the owner is told why. `SetupInterview` reads the installed bundle's flow, runs it and writes `profile.md` with `ProfileDocument` ([profile contract](../contracts/profile/README.md), provisional). The command line's `ConsoleAsker` puts the questions at the terminal.
 
 ### The role registry (M3-01)
 
