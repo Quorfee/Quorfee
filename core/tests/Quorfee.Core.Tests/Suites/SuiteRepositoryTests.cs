@@ -192,7 +192,7 @@ public sealed class SuiteRepositoryTests : IDisposable
 
     private sealed class FailingInterview : IProfileInterview
     {
-        public ProfileState Start(string repositoryRoot)
+        public ProfileInterviewResult Start(string repositoryRoot)
         {
             File.WriteAllText(Path.Combine(repositoryRoot, "profile.md"), "half written");
             throw new IOException("the disk is full");

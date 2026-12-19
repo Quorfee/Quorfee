@@ -267,6 +267,19 @@ class TheCommandLine(unittest.TestCase):
         self.assertEqual((code, output["outcome"]), (1, "problems"))
         self.assertIn("not-a-suite", self.codes(output))
 
+    # M2-01.T2: the interview asks questions, so without a terminal it is refused and the placeholder stays.
+    def test_interview_without_a_terminal_is_refused_and_changes_nothing(self):
+        release = write_release(self.base / "r1", "1.0.0")
+        (self.base / "suite").mkdir()
+        self.run_json("--non-interactive", "init", "--repository", "suite", "--bundle", str(release))
+        before = (self.base / "suite" / "profile.md").read_bytes()
+
+        code, output = self.run_json("interview", "--repository", "suite")
+
+        self.assertEqual((code, output["outcome"], output["command"]), (1, "refused", "interview"), output)
+        self.assertEqual(self.codes(output), ["needs-a-terminal"])
+        self.assertEqual((self.base / "suite" / "profile.md").read_bytes(), before)
+
     def test_a_command_line_that_isnt_usable_is_exit_2(self):
         for args in (
             ["build"],

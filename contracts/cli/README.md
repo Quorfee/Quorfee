@@ -1,7 +1,7 @@
 # The command line contract (`cli/1`)
 
 - **Status:** Proposed, with the pull request that adds it. Changed only through a Change, like every contract.
-- **Feature / Task:** M1-02 / M1-02.T1 (Quorfee/Quorfee#98); `serve` and `token` added by M1-04 / M1-04.T1 (Quorfee/Quorfee#101); `change` and `log` added by M2-06 / M2-06.T2 (Quorfee/Quorfee#106), through [Change 0015](../../changes/0015-change-and-log-commands-in-the-cli-and-tool-server-contracts.md); `decision` added by M2-06.T3 (Quorfee/Quorfee#269), through [Change 0016](../../changes/0016-decision-command-in-the-cli-contract.md)
+- **Feature / Task:** M1-02 / M1-02.T1 (Quorfee/Quorfee#98); `serve` and `token` added by M1-04 / M1-04.T1 (Quorfee/Quorfee#101); `change` and `log` added by M2-06 / M2-06.T2 (Quorfee/Quorfee#106), through [Change 0015](../../changes/0015-change-and-log-commands-in-the-cli-and-tool-server-contracts.md); `decision` added by M2-06.T3 (Quorfee/Quorfee#269), through [Change 0016](../../changes/0016-decision-command-in-the-cli-contract.md); the setup interview in `init`, and `interview`, added by M2-01 / M2-01.T2 (Quorfee/Quorfee#104), through [Change 0017](../../changes/0017-setup-interview-profile-and-interview-command.md)
 - **Implements:** [M2-06.R1](../../backlog/features/M2-06.md#m2-06r1-every-change-to-a-profile-or-rule-is-recorded) and [M2-06.R2](../../backlog/features/M2-06.md#m2-06r2-the-decision-log-is-tamper-evident) (`change`, `log`), [M2-06.R4](../../backlog/features/M2-06.md#m2-06r4-every-governance-decision-is-recorded-in-the-decision-log) (`decision`), [M1-02.R1](../../backlog/features/M1-02.md#m1-02r1-a-project-can-be-initialised-inspected-and-upgraded-from-the-command-line-on-every-major-desktop-os), [M1-02.R2](../../backlog/features/M1-02.md#m1-02r2-every-command-can-be-automated)
 - **Drafted by:** an AI agent session, acting for the application developer role (`build-app`)
 - **Schema:** [`cli.schema.json`](cli.schema.json) (JSON Schema, draft 2020-12), for what `--json` writes. **Worked example:** [`examples/status.json`](examples/status.json)
@@ -19,6 +19,7 @@ quorfee --version
 | Command | What it does |
 |---|---|
 | `init` | Makes a folder a suite repository: installs the bundle under `.quorfee/`, writes `suite.md`, makes the suite's empty folders, and starts the profile interview |
+| `interview` | Runs the setup interview in a suite repository whose profile isn't set up yet, and writes `profile.md` from the answers. Needs a terminal |
 | `status` | Says what is in a suite repository: the suite, the installed bundle and whether it is valid, whether a roll back is possible, and whether the profile is set up |
 | `upgrade` | Moves the installed bundle to a newer release, or rolls back the last upgrade, or repairs a damaged installation |
 | `change` | Proposes a Change to the repository's governed files, or approves, rejects or withdraws one. Each step writes the Change record and adds its entry to the decision log ([change contract](../change/README.md), [decision contract](../decision/README.md)) |
@@ -58,7 +59,15 @@ Otherwise it:
 1. installs the bundle under `.quorfee/`, as the bundle contract's **Install** says;
 2. writes `suite.md` ([suite contract](../suite/README.md)) at version `0.1.0`;
 3. makes the suite's folders that aren't there yet: `rules`, `roles`, `responsibilities`, `skills`, `workflows`, `theme`, `changes`, `decisions` and `apps` ([ADR 0009](../../decisions/0009-suite-and-app-repository-layouts.md));
-4. starts the profile interview. Until the interview lands (M2-01), this writes a placeholder `profile.md` that says the profile isn't set up yet, unless a `profile.md` is already there.
+4. starts the profile interview. When the command may ask, it runs the setup interview, as `interview` does. Otherwise, with `--non-interactive` or when standard input isn't a terminal, it writes a placeholder `profile.md` that says the profile isn't set up yet, unless a `profile.md` is already there, and `interview` runs the interview later.
+
+### `interview`
+
+Takes no flags of its own. It runs the setup interview ([interview contract](../interview/README.md)) from the installed bundle's flow, `.quorfee/contracts/interview/setup.json`, putting each question on standard error and reading the answers from standard input. A choice is answered by its number, or several numbers separated by commas; an empty line skips a question that can be skipped, and says beforehand what skipping does. Then it writes `profile.md` ([profile contract](../profile/README.md)) from the answers, replacing only the placeholder.
+
+It refuses, writing nothing, when the folder isn't a valid suite repository, when the profile is already set up (changing it is a Change), when there is a `profile.md` that isn't the placeholder, and when it may not ask: with `--non-interactive`, or when standard input isn't a terminal. If the input ends before the last question, it saves nothing, and the outcome is `unchanged`.
+
+Until the adapter manifest (M4-03) and the workflow patterns (M3-03) land, nothing can be installed to choose from, so the interview leaves those questions to ask later and says so in its notices.
 
 ### `status`
 
@@ -214,3 +223,5 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 11. **`--affects` and `--builds-on` are given once per item**, rather than split on commas, since a path may hold a comma (M2-06.T2).
 12. **A decision supersedes others when it is accepted, not when it is proposed** (M2-06.T3). A proposed decision names what it would replace; the old ones stay in force until it is accepted, and stay in force if it is rejected. So `decision` has no separate supersede step, and the decision contract's rule 8 holds at every step.
 13. **`decision --propose` takes `--by` as `drafted-by`**, since a decision record has no `requested-by`: whoever proposes it is whoever writes it (M2-06.T3).
+14. **`interview` is its own command**, so a suite made with `--non-interactive`, as an AI tool makes one, can still have its interview answered later by the person, in their own terminal (M2-01.T2).
+15. **The interview's questions go to standard error**, like `init`'s question for the name, so standard output holds only the result, and `--json` stays one JSON object (M2-01.T2).

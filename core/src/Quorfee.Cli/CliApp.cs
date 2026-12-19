@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using Quorfee.Core.Bundles;
 using Quorfee.Core.Governance;
+using Quorfee.Core.Interview;
 using Quorfee.Core.Suites;
 using Quorfee.Core.Tools;
 
@@ -73,7 +74,7 @@ internal static class CliApp
         var command = line.Command is not null && CommandLine.Commands.ContainsKey(line.Command) ? line.Command : "none";
         if (line.Error is not null || line.Command is null)
         {
-            var message = line.Error ?? "Give a command: init, status, upgrade, change, decision, log, serve, token or chat.";
+            var message = line.Error ?? "Give a command: init, interview, status, upgrade, change, decision, log, serve, token or chat.";
             return Write(env, json, new Result(command, CliOutcome.Usage) { Problems = [new("usage", null, message)] });
         }
 
@@ -82,6 +83,7 @@ internal static class CliApp
             var result = command switch
             {
                 "init" => Init(line, env),
+                "interview" => Interview(line, env),
                 "status" => Status(line, env),
                 "upgrade" => Upgrade(line, env),
                 "change" => Change(line, env),
@@ -159,7 +161,44 @@ internal static class CliApp
             };
         }
 
-        return From("init", repository.Init(bundle, name, id, new PlaceholderProfileInterview())) with { Repository = repository.Root };
+        return From("init", repository.Init(bundle, name, id, InterviewFor(line, env))) with { Repository = repository.Root };
+    }
+
+    // The setup interview asks questions, so it runs only when the command may ask. Otherwise the placeholder is
+    // written, and quorfee interview runs the interview later. Until the adapter manifest (M4-03) and the workflow
+    // patterns (M3-03) land, nothing can be installed, so those questions are left to ask later, and the person is
+    // told why.
+    private static IProfileInterview InterviewFor(CommandLine line, CliEnvironment env) => CanAsk(line, env)
+        ? new SetupInterview(new ConsoleAsker(env.In, env.Error), NothingInstalled.Instance, NothingInstalled.Instance)
+        : new PlaceholderProfileInterview();
+
+    private static Result Interview(CommandLine line, CliEnvironment env)
+    {
+        var repository = new SuiteRepository(RepositoryOf(line, env));
+        var status = repository.Status();
+        if (status.Outcome != SuiteOutcome.Done)
+        {
+            return From("interview", status with { Outcome = SuiteOutcome.Refused, Notices = [] });
+        }
+
+        if (status.Profile == ProfileState.SetUp)
+        {
+            return From("interview", repository.Report(SuiteOutcome.Refused, null, [new("profile-set-up", PlaceholderProfileInterview.FileName, SetupInterview.AlreadySetUp)], []));
+        }
+
+        if (SetupInterview.HoldsSomethingElse(repository.Root))
+        {
+            return From("interview", repository.Report(SuiteOutcome.Refused, null, [new("profile-not-ours", PlaceholderProfileInterview.FileName, SetupInterview.NotOurs)], []));
+        }
+
+        if (!CanAsk(line, env))
+        {
+            return From("interview", repository.Report(SuiteOutcome.Refused, null, [new("needs-a-terminal", null, "The setup interview asks questions, so it needs a terminal. Run quorfee interview in a terminal, without --non-interactive.")], []));
+        }
+
+        var started = InterviewFor(line, env).Start(repository.Root);
+        var outcome = started.State == ProfileState.SetUp ? SuiteOutcome.Done : SuiteOutcome.Unchanged;
+        return From("interview", repository.Report(outcome, null, [], started.State == ProfileState.SetUp ? started.Notices : [.. started.Notices, SuiteRepository.ProfileNotSetUp]));
     }
 
     private static Result Status(CommandLine line, CliEnvironment env) =>
@@ -469,6 +508,8 @@ internal static class CliApp
             { Command: "log", Outcome: CliOutcome.Problems } => "The decision log doesn't verify. These entries can't be trusted until it does:",
             { Command: "log", Entries.Count: 0 } => "The decision log verifies. No entries.",
             { Command: "log" } => "The decision log verifies.",
+            { Command: "interview", Outcome: CliOutcome.Done } => "Saved your answers in profile.md.",
+            { Command: "interview" } => "The profile isn't set up. Nothing was saved.",
             { Command: "status", Outcome: CliOutcome.Done } => "This is a valid suite repository.",
             { Command: "status" } => "This folder has problems as a suite repository.",
             { Command: "token", Token: not null, Caller: { Owner: true } } => $"Made a token for {result.Caller!.Name}, the owner.",
@@ -671,6 +712,8 @@ internal static class CliApp
         Commands:
           init       Make a folder a suite repository: install the bundle, write suite.md,
                      make the suite's folders and start the profile interview.
+          interview  Answer the setup interview, which writes profile.md, in a suite
+                     whose profile isn't set up yet. Needs a terminal.
           status     Say what is in a suite repository, and whether it is valid. Changes nothing.
           upgrade    Move the installed bundle to a newer release, roll back the last
                      upgrade, or repair a damaged installation.

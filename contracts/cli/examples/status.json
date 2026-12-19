@@ -12,5 +12,5 @@
   },
   "profile": "not-set-up",
   "problems": [],
-  "notices": ["The profile isn't set up yet. Quorfee's setup interview will write it."]
+  "notices": ["The profile isn't set up yet. Run quorfee interview in a terminal to answer Quorfee's setup interview, which writes it."]
 }

@@ -1,7 +1,7 @@
 # The interview flow contract (`interview/1`)
 
 - **Status:** Proposed, with the pull request that adds it. Changed only through a Change, like every contract.
-- **Feature / Task:** M2-01 / M2-01.T1 (Quorfee/Quorfee#103)
+- **Feature / Task:** M2-01 / M2-01.T1 (Quorfee/Quorfee#103); `advise-one` added by M2-01.T2 (Quorfee/Quorfee#104), through [Change 0017](../../changes/0017-setup-interview-profile-and-interview-command.md)
 - **Implements:** [M2-01.R1](../../backlog/features/M2-01.md#m2-01r1-the-interview-is-defined-as-data-and-adapts-to-earlier-answers), [M2-01.R2](../../backlog/features/M2-01.md#m2-01r2-individuals-are-not-asked-corporate-only-questions)
 - **Drafted by:** an AI agent session, acting for the architect role (`guard-contracts`)
 - **Format decided by:** [ADR 0004](../../decisions/0004-document-formats.md) (JSON, for a file only machines read; see decision 1 below)
@@ -36,12 +36,24 @@ A JSON file ([ADR 0004](../../decisions/0004-document-formats.md), decision 2), 
 
 | `kind` | The owner gives | Options come from |
 |---|---|---|
-| `choice` | One option, or several when `multiple` is `true` | The `options` listed in the question, each with an `id` and a `label` |
+| `choice` | One option, or several when `multiple` is `true` | The `options` listed in the question, each with an `id` and a `label`. A multiple choice may carry `advise-one` (below) |
 | `text` | Their own words | Nowhere: there are no options |
 | `adapter` | One adapter for the question's `capability`, such as `repository` | The adapters that are **installed** and meet the capability. With `compatible-with`, only those that work with the answers to the earlier questions it names |
 | `workflow` | One workflow pattern for the question's `purpose`, such as `change-method` | The workflow patterns that are installed and serve that purpose |
 
 A flow never lists a technology as an option. Technology is offered only through `adapter` questions, from what is installed, so a flow never needs to change when an adapter is added or swapped (M2-01.R3, [ADAPTERS.md](../../ADAPTERS.md)).
+
+### Advice on choosing several
+
+A multiple choice may carry `advise-one`, for options that each multiply the work, such as platforms (M2-01.R4):
+
+| Field | What it holds |
+|---|---|
+| `adds` | What each option beyond the first adds, completing "Each one beyond the first adds …" |
+| `suggest` | A point at which to propose a planned option, offered as an example, such as "after the first release" |
+| `short-for` | *Optional.* The owner types who get the advice as one short confirmation |
+
+When the owner chooses more than one option, the interview says what each one beyond the first adds and recommends starting with one. It never picks one for them, and whatever they choose stands. It then asks which to start with, or all of them. Each option not started with is recorded as **planned**, and the interview asks when to propose it, giving `suggest` as an example without choosing it; skipping leaves the point to ask later. An owner type in `short-for` answers only the one question, which to start with or all of them, and the point for each planned option is left to ask later.
 
 ### Defaults
 
@@ -71,8 +83,9 @@ A `when` condition is an object with one of these:
 2. **The owner type is asked first.** Its answer decides, through `for`, which questions are for this owner.
 3. **A question is asked** when it is for the owner's type and its `when` holds. Otherwise it is **passed over**: it isn't mentioned, nothing is recorded for it, and its default isn't applied. An individual owner is never asked a question that is `for` organisations alone (M2-01.R2).
 4. **A skipped question** takes its default. One without a default can't be skipped.
-5. **Answers are recorded** under their question's id. An `adapter` answer becomes the profile's binding for its capability: it is recorded as an adapter in the profile, and never written into any app's requirements (M2-01.R3). Where each answer goes in the profile is the profile's contract (M2-02).
-6. **Never quietly.** If an `adapter` or `workflow` question has no installed option, or a `propose` default matches none or more than one, the owner is told, with the options and their consequences ([INFORMERS.md](../../INFORMERS.md)). Nothing is chosen for them and nothing is skipped in silence.
+5. **Answers are recorded** under their question's id. An `adapter` answer becomes the profile's binding for its capability: it is recorded as an adapter in the profile, and never written into any app's requirements (M2-01.R3). Where each answer goes in the profile is the [profile contract](../profile/README.md)'s.
+6. **Advice** is given as above, after a multiple choice with `advise-one` has more than one option chosen.
+7. **Never quietly.** If an `adapter` or `workflow` question has no installed option, or a `propose` default matches none or more than one, the owner is told, with the options and their consequences ([INFORMERS.md](../../INFORMERS.md)). Nothing is chosen for them and nothing is skipped in silence.
 
 ### Rules the schema can't express
 
@@ -83,8 +96,9 @@ A `when` condition is an object with one of these:
 3. **`for` names owner types**: option ids of the owner-type question.
 4. **Only earlier questions are named.** A condition, and `compatible-with`, name only questions listed before this one. `chose` names an option of a choice question. `chose-at-least` names a multiple choice, with a count no larger than its options. `compatible-with` names `adapter` or `choice` questions.
 5. **A choice's default names its own options**: `option` for a single choice and `options` for a multiple one.
-6. **No technology is named** in a flow: not in a question, an option, a capability's id or a purpose ([ETHOS.md](../../ETHOS.md), principle 5).
-7. **Unknown fields are ignored** by a reader, so a later minor version can add optional fields, **except in a condition or a default**, where a form the reader doesn't know is refused with an informer: guessing there would change who is asked what. A new major version changes `format`.
+6. **`advise-one` is on a multiple choice only**, and its `short-for` names owner types.
+7. **No technology is named** in a flow: not in a question, an option, a capability's id or a purpose ([ETHOS.md](../../ETHOS.md), principle 5).
+8. **Unknown fields are ignored** by a reader, so a later minor version can add optional fields, **except in a condition or a default**, where a form the reader doesn't know is refused with an informer: guessing there would change who is asked what. A new major version changes `format`.
 
 ## The default flow
 
@@ -94,7 +108,7 @@ A `when` condition is an object with one of these:
 |---|---|---|---|
 | `owner-type` | Everyone | Organisation or individual | Can't be skipped |
 | `app-repository` | Everyone | Adapter: `repository` | Propose the free one that runs locally |
-| `form-factors` | Everyone | Web, desktop and mobile: any of them | Ask later |
+| `form-factors` | Everyone | Web, desktop and mobile: any of them, with advice to start with one (short for individuals) | Ask later |
 | `data-location` | Everyone | Adapter: `hosting` | Propose the free one that runs locally |
 | `data-format` | Everyone | Adapter: `storage`, working with the data's location | Propose the free one that runs locally |
 | `directory` | Organisations | Adapter: `directory` | Ask later |
@@ -107,7 +121,7 @@ A `when` condition is an object with one of these:
 | `project-method` | Everyone | Workflow pattern: `project-method` | Ask later |
 | `change-method` | Everyone | Workflow pattern: `change-method` | Ask later |
 
-The four for organisations alone come from [ORGANISATIONS.md](../../ORGANISATIONS.md): directory-based security, corporate branding and operating rules, captured before first use. Modelling how the organisation works is the corporate flow [INDIVIDUALS.md](../../INDIVIDUALS.md) says individuals must never be locked into. An individual answers the ten questions Example 1 asks, and no other.
+The four for organisations alone come from [ORGANISATIONS.md](../../ORGANISATIONS.md): directory-based security, corporate branding and operating rules, captured before first use. Modelling how the organisation works is the corporate flow [INDIVIDUALS.md](../../INDIVIDUALS.md) says individuals must never be locked into. An individual answers the ten questions Example 1 asks, and no other, besides the one confirmation that choosing several platforms brings.
 
 ## Worked example
 
@@ -125,3 +139,5 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 6. **The flow doesn't say where an answer goes in the profile.** Answers are keyed by question id, and adapter answers by capability, so the profile's contract (M2-02) can shape the profile without changing the flow.
 7. **No defaults for the platforms, the look and feel, or the methods.** Each is the owner's own choice, so skipping one leaves it to ask later rather than choosing for them. In particular the interview never picks a platform for the owner (M2-01.R4).
 8. **The default flow lives beside its contract**, as the default catalogue of responsibilities does, so the bundle installs it at `.quorfee/contracts/interview/setup.json` with no new bundle folder.
+9. **The advice to start with one is data**, `advise-one`, not code that knows which question is about platforms, so the engine holds no question of its own (M2-01.R1). For an individual, the one short confirmation is the question of which to start with; when to propose the others is left to ask later, so nothing is chosen for them and nothing else is asked (M2-01.R2, R4). The owner confirmed this reading on 18 December 2026 (Quorfee/Quorfee#272).
+10. **Technology questions wait for installed adapters.** Until the adapter manifest (M4-03) and the workflow patterns (M3-03) land, nothing can be installed, so the interview leaves `adapter` and `workflow` questions to ask later and says why, with no stopgap list of adapters (the owner's choice, 18 December 2026, Quorfee/Quorfee#272). Answering the interview from inside an AI tool waits for `profile.set` (M2-02); until then the person runs `quorfee interview` in their own terminal (also the owner's choice that day).

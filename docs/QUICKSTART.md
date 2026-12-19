@@ -190,7 +190,7 @@ From your **suite folder**:
 quorfee init
 ```
 
-It asks for the suite's name; press Enter to name it after the folder. Then copy your AI tool's pack files from the pack folder into the suite folder, each at the same path it has in the pack, and run `quorfee status`.
+It asks for the suite's name; press Enter to name it after the folder. Then it runs the setup interview, which asks who the apps are for and the other suite-level questions, and writes your answers to `profile.md`. Press Enter to skip any question but the first. Questions about technology are left to ask later for now, because no adapters can be installed yet, and the interview says so. Then copy your AI tool's pack files from the pack folder into the suite folder, each at the same path it has in the pack, and run `quorfee status`.
 
 ## What you have now
 
@@ -200,7 +200,7 @@ Your suite folder is a suite repository:
 |---|---|
 | `.quorfee/` | The installed Quorfee bundle: contracts, default roles and responsibilities, skills, workflows and templates. Never edit it; `quorfee upgrade` changes it |
 | `suite.md` | Which suite this is: its name (by default the folder's) and id |
-| `profile.md` | A placeholder, until the setup interview arrives (M2-01). `quorfee status` reports the profile as not set up yet |
+| `profile.md` | Your answers to the setup interview, if you made the suite without an AI tool. Made by an AI tool, it is a placeholder, and `quorfee status` reports the profile as not set up yet: run `quorfee interview` in your own terminal, in the suite folder, to answer the interview |
 | `rules/`, `roles/`, `responsibilities/`, `skills/`, `workflows/`, `theme/`, `changes/`, `decisions/`, `apps/` | The suite's own folders, empty for now |
 | The pack's files | Your AI tool's instructions, and the settings that start Quorfee's tool server |
 

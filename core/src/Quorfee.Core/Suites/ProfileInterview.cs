@@ -17,14 +17,18 @@ public enum ProfileState
     SetUp,
 }
 
+/// <summary>What starting the profile interview left: the profile's state, and anything the owner should know.</summary>
+public sealed record ProfileInterviewResult(ProfileState State, IReadOnlyList<string> Notices);
+
 /// <summary>
 /// The profile interview, which <c>quorfee init</c> starts once the suite repository is made (M1-02.R1). The setup
-/// interview engine (M2-01) implements it. Until then, <see cref="PlaceholderProfileInterview"/> does.
+/// interview (<see cref="Quorfee.Core.Interview.SetupInterview"/>, M2-01) implements it when there is someone to ask.
+/// When there isn't, <see cref="PlaceholderProfileInterview"/> does.
 /// </summary>
 public interface IProfileInterview
 {
     /// <summary>Starts the interview in a suite repository, and says what state the profile is left in.</summary>
-    ProfileState Start(string repositoryRoot);
+    ProfileInterviewResult Start(string repositoryRoot);
 }
 
 /// <summary>Writes a placeholder <c>profile.md</c> that says the profile isn't set up yet, unless one is there.</summary>
@@ -39,7 +43,14 @@ public sealed class PlaceholderProfileInterview : IProfileInterview
         "Not set up yet. Quorfee's setup interview will write the owner's profile here: how the suite is governed, " +
         "who fills each role, who holds each gate's responsibility, and which technology adapters the suite uses.\n";
 
-    public ProfileState Start(string repositoryRoot)
+    public ProfileInterviewResult Start(string repositoryRoot)
+    {
+        WritePlaceholder(repositoryRoot);
+        return new(StateOf(repositoryRoot), []);
+    }
+
+    /// <summary>Writes the placeholder, unless there is a <c>profile.md</c> already.</summary>
+    public static void WritePlaceholder(string repositoryRoot)
     {
         var path = Path.Combine(repositoryRoot, FileName);
         if (!File.Exists(path))
@@ -47,8 +58,6 @@ public sealed class PlaceholderProfileInterview : IProfileInterview
             using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
             file.Write(System.Text.Encoding.UTF8.GetBytes(Placeholder));
         }
-
-        return StateOf(repositoryRoot);
     }
 
     /// <summary>The state of the profile in a suite repository.</summary>

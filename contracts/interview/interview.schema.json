@@ -189,6 +189,28 @@
             "multiple": {
               "description": "True when the owner may choose more than one. Left out, false.",
               "type": "boolean"
+            },
+            "advise-one": {
+              "description": "Optional. When the owner chooses more than one option, the interview says what each one beyond the first adds, recommends starting with one without picking it, and records the others as planned, each with the point at which to propose them (M2-01.R4). Only on a multiple choice.",
+              "type": "object",
+              "required": [
+                "adds",
+                "suggest"
+              ],
+              "properties": {
+                "adds": {
+                  "description": "What each option beyond the first adds, completing the sentence \"Each one beyond the first adds …\".",
+                  "$ref": "#/$defs/line"
+                },
+                "suggest": {
+                  "description": "A point to propose a planned option at, offered as an example and never chosen for the owner.",
+                  "$ref": "#/$defs/line"
+                },
+                "short-for": {
+                  "description": "The owner types who get the advice as one short confirmation, with no question about when to propose the others. Left out, none.",
+                  "$ref": "#/$defs/ids"
+                }
+              }
             }
           },
           "required": [

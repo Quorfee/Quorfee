@@ -130,6 +130,13 @@ def rule_problems(flow: dict) -> list[str]:
                 problems.append(f"{qid}'s default must be one of its options, as `option`, for a single choice")
             if "options" in default and (not multiple or not set(default["options"]) <= offered):
                 problems.append(f"{qid}'s default must be some of its options, as `options`, for a multiple choice")
+        advice = q["answer"].get("advise-one")
+        if advice is not None:
+            if q["answer"]["kind"] != "choice" or not q["answer"].get("multiple"):
+                problems.append(f"{qid} gives advice on choosing several, but isn't a multiple choice")
+            for t in advice.get("short-for", []):
+                if t not in owner_types:
+                    problems.append(f"{qid}'s advice is short for {t}, which isn't an owner type")
         earlier.setdefault(qid, q)
     return problems
 
@@ -249,6 +256,12 @@ class TheSetupFlow(unittest.TestCase):
             with self.subTest(question=q["id"]):
                 self.assertFalse({"option", "options"} & set(default))
 
+    def test_advises_starting_with_one_platform_and_keeps_it_short_for_individuals(self):
+        advice = self.by_id["form-factors"]["answer"]["advise-one"]
+        self.assertIn("building, testing, signing, releasing and supporting", advice["adds"])
+        self.assertEqual(advice["suggest"], "after the first release")
+        self.assertEqual(advice["short-for"], ["individual"])
+
     def test_adapter_choices_adapt_to_earlier_answers(self):
         self.assertEqual(self.by_id["data-format"]["answer"]["compatible-with"], ["data-location"])
         self.assertEqual(self.by_id["authentication"]["answer"]["compatible-with"], ["directory"])
@@ -338,6 +351,18 @@ class TheRules(unittest.TestCase):
 
         self.assertCaught(change, "neither an adapter nor a choice")
 
+    def test_advice_on_a_single_choice(self):
+        self.assertCaught(
+            lambda f: f["questions"][0]["answer"].__setitem__("advise-one", {"adds": "x", "suggest": "y"}),
+            "isn't a multiple choice",
+        )
+
+    def test_advice_short_for_an_unknown_owner_type(self):
+        self.assertCaught(
+            lambda f: self.q(f, "form-factors")["answer"]["advise-one"].__setitem__("short-for", ["creative"]),
+            "isn't an owner type",
+        )
+
     def test_a_default_that_isnt_an_option(self):
         self.assertCaught(lambda f: self.q(f, "form-factors").__setitem__("default", {"options": ["watch"]}), "some")
 
@@ -399,6 +424,9 @@ class AgainstTheSchema(unittest.TestCase):
             lambda f: q(f, "brand").__setitem__("when", {"sometimes": True}),
             lambda f: q(f, "brand").__setitem__("when", {"chose-at-least": {"question": "form-factors", "count": 0}}),
             lambda f: q(f, "brand").__setitem__("when", {"all": []}),
+            # Advice needs what to say.
+            lambda f: q(f, "form-factors")["answer"]["advise-one"].pop("adds"),
+            lambda f: q(f, "form-factors")["answer"]["advise-one"].__setitem__("short-for", []),
         ):
             flow = copy.deepcopy(load(SETUP))
             change(flow)
