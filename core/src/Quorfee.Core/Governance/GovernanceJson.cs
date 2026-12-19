@@ -56,6 +56,50 @@ public static class GovernanceJson
         w.WriteEndObject();
     }
 
+    /// <summary>Writes a decision as the value of the current property.</summary>
+    public static void WriteDecision(Utf8JsonWriter w, DecisionRecord decision)
+    {
+        w.WriteStartObject();
+        w.WriteString("id", decision.Id);
+        w.WriteString("path", decision.Path);
+        w.WriteString("title", decision.Title);
+        w.WriteString("status", decision.Status);
+        if (decision.DraftedBy is not null)
+        {
+            w.WriteString("draftedBy", decision.DraftedBy);
+        }
+
+        if (decision.DecidedBy is not null)
+        {
+            w.WriteString("decidedBy", decision.DecidedBy);
+            w.WriteString("decidedOn", decision.DecidedOn);
+        }
+
+        w.WriteString("gate", decision.Gate);
+        if (decision.Change is not null)
+        {
+            w.WriteString("change", decision.Change);
+        }
+
+        if (decision.Supersedes.Count > 0)
+        {
+            w.WriteStartArray("supersedes");
+            foreach (var id in decision.Supersedes)
+            {
+                w.WriteStringValue(id);
+            }
+
+            w.WriteEndArray();
+        }
+
+        if (decision.SupersededBy is not null)
+        {
+            w.WriteString("supersededBy", decision.SupersededBy);
+        }
+
+        w.WriteEndObject();
+    }
+
     /// <summary>Writes log entries as the value of the current property, each with its record's title where known.</summary>
     public static void WriteEntries(Utf8JsonWriter w, IEnumerable<LogEntry> entries, IReadOnlyDictionary<string, string> titles)
     {

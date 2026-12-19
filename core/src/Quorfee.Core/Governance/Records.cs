@@ -43,7 +43,23 @@ public sealed record ChangeRecord(
 /// <param name="Supersedes">The decisions it replaces.</param>
 /// <param name="SupersededBy">The decision that replaced it.</param>
 /// <param name="Path">Its file, relative to the repository.</param>
-public sealed record DecisionRecord(string Id, string Title, string Status, IReadOnlyList<string> Supersedes, string? SupersededBy, string Path);
+/// <param name="Gate">The responsibility whose holder decides it.</param>
+/// <param name="DraftedBy">Who wrote it.</param>
+/// <param name="DecidedBy">Who accepted or rejected it.</param>
+/// <param name="DecidedOn">When, <c>YYYY-MM-DD</c>.</param>
+/// <param name="Change">The Change it came through.</param>
+public sealed record DecisionRecord(
+    string Id,
+    string Title,
+    string Status,
+    IReadOnlyList<string> Supersedes,
+    string? SupersededBy,
+    string Path,
+    string Gate = "",
+    string? DraftedBy = null,
+    string? DecidedBy = null,
+    string? DecidedOn = null,
+    string? Change = null);
 
 /// <summary>
 /// Reads Change and decision records, checking each against its schema and the rules of its contract that need
@@ -107,11 +123,11 @@ internal static partial class Records
         var id = Text(fields, "id", true, GovernanceContract.IsNumber, NumberRule, path, problems);
         var title = Text(fields, "title", true, GovernanceContract.IsLine, LineRule, path, problems);
         var status = Text(fields, "status", true, GovernanceContract.DecisionStatuses.Contains, string.Join(", ", GovernanceContract.DecisionStatuses), path, problems);
-        Text(fields, "drafted-by", false, GovernanceContract.IsLine, LineRule, path, problems);
-        Text(fields, "decided-by", false, GovernanceContract.IsLine, LineRule, path, problems);
-        Text(fields, "decided-on", false, GovernanceContract.IsDate, DateRule, path, problems);
-        Text(fields, "gate", true, GovernanceContract.IsId, IdRule, path, problems);
-        Text(fields, "change", false, GovernanceContract.IsNumber, NumberRule, path, problems);
+        var draftedBy = Text(fields, "drafted-by", false, GovernanceContract.IsLine, LineRule, path, problems);
+        var decidedBy = Text(fields, "decided-by", false, GovernanceContract.IsLine, LineRule, path, problems);
+        var decidedOn = Text(fields, "decided-on", false, GovernanceContract.IsDate, DateRule, path, problems);
+        var gate = Text(fields, "gate", true, GovernanceContract.IsId, IdRule, path, problems);
+        var change = Text(fields, "change", false, GovernanceContract.IsNumber, NumberRule, path, problems);
         var supersedes = List(fields, "supersedes", false, GovernanceContract.IsNumber, NumberRule, path, problems);
         var supersededBy = Text(fields, "superseded-by", false, GovernanceContract.IsNumber, NumberRule, path, problems);
 
@@ -131,7 +147,7 @@ internal static partial class Records
             NamedAfter(id, path, problems);
         }
 
-        return problems.Count == before ? new DecisionRecord(id!, title!, status!, supersedes ?? [], supersededBy, path) : null;
+        return problems.Count == before ? new DecisionRecord(id!, title!, status!, supersedes ?? [], supersededBy, path, gate!, draftedBy, decidedBy, decidedOn, change) : null;
     }
 
     /// <summary>The status a record's front matter gives, if it can be read at all, so a log can be compared with it.</summary>
