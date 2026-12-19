@@ -1,0 +1,365 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:quorfee:contract:requirements/1",
+  "title": "Quorfee requirements model",
+  "description": "The requirements model, language version 1: what the core reads an app's requirements into, and the only form adapters, checks and tests use (ADR 0002). It says what must be true, in the users' terms, and never how. It has no construct for technology. The rules a schema can't express, and the Markdown the model is read from, are in this contract's README.md.",
+  "type": "object",
+  "required": ["language", "app", "things"],
+  "additionalProperties": false,
+  "properties": {
+    "language": {
+      "description": "The full language version the model is written in, major and minor. Its major version is the `requirements/<major>` of the documents it was read from.",
+      "type": "string",
+      "pattern": "^1\\.(?:0|[1-9][0-9]*)$"
+    },
+    "app": {
+      "description": "The app the requirements describe.",
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "description": "The app's name, as people see it.", "$ref": "#/$defs/line" },
+        "description": { "description": "What the app is for, in the users' words.", "$ref": "#/$defs/prose" }
+      }
+    },
+    "people": {
+      "description": "Who uses the app, and what each may do, in their own words.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/person" }
+    },
+    "things": {
+      "description": "The things the app keeps, each with its details and their rules.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/thing" },
+      "minItems": 1
+    },
+    "rules": {
+      "description": "Things that must always be true, across things or over time, that no single detail's rules say. Each is defined once, here, never per screen or per interface.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/rule" }
+    },
+    "needs": {
+      "description": "Goals that aren't about one feature, such as two people at once, keeping everything through an upgrade, accessibility, privacy, open standards and compliance.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/need" }
+    },
+    "screens": {
+      "description": "What people see and can do in one place, never how it looks.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/screen" }
+    }
+  },
+  "$defs": {
+    "slug": {
+      "description": "Lower-case words joined by single hyphens.",
+      "type": "string",
+      "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$",
+      "maxLength": 60
+    },
+    "thing-id": {
+      "type": "string",
+      "pattern": "^THING-[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$",
+      "maxLength": 66
+    },
+    "detail-id": {
+      "description": "The thing's id without THING-, a full stop, then the detail's own part.",
+      "type": "string",
+      "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*\\.[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$",
+      "maxLength": 121
+    },
+    "rule-id": {
+      "type": "string",
+      "pattern": "^RULE-[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$",
+      "maxLength": 65
+    },
+    "line": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]*\\S[^\\u0000-\\u001f\\u007f]*$"
+    },
+    "statement": {
+      "description": "One statement in the users' words, on one line.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]*\\S[^\\u0000-\\u001f\\u007f]*$"
+    },
+    "prose": {
+      "description": "Paragraphs in the users' words, separated by blank lines.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 10000,
+      "pattern": "^[^\\u0000-\\u0009\\u000b-\\u001f\\u007f]*\\S[^\\u0000-\\u0009\\u000b-\\u001f\\u007f]*$"
+    },
+    "person": {
+      "description": "A kind of person who uses the app.",
+      "type": "object",
+      "required": ["id", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^PERSON-[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$",
+          "maxLength": 67
+        },
+        "name": { "$ref": "#/$defs/line" },
+        "description": { "$ref": "#/$defs/prose" },
+        "can": {
+          "description": "What this kind of person may do, one statement each.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/statement" }
+        }
+      }
+    },
+    "thing": {
+      "description": "Something the app keeps.",
+      "type": "object",
+      "required": ["id", "name", "can-be", "history", "details"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/thing-id" },
+        "name": { "description": "The thing's name, as people say it, in the singular.", "$ref": "#/$defs/line" },
+        "description": { "$ref": "#/$defs/prose" },
+        "can-be": {
+          "description": "What people can do to one: add it, change it, remove it. Empty when only the app adds them and nobody changes or removes them.",
+          "type": "array",
+          "items": { "enum": ["added", "changed", "removed"] },
+          "uniqueItems": true
+        },
+        "history": {
+          "description": "Whether the app keeps every change to one: who changed which detail, when, and its value before and after.",
+          "type": "boolean"
+        },
+        "details": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/detail" },
+          "minItems": 1
+        }
+      }
+    },
+    "detail": {
+      "description": "One piece of a thing, with its kind in the users' terms and its rules.",
+      "type": "object",
+      "required": ["id", "name", "kind", "rules"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/detail-id" },
+        "name": { "$ref": "#/$defs/line" },
+        "kind": {
+          "description": "The kind of detail, as people name it.",
+          "enum": ["text", "whole-number", "number", "date", "date-and-time", "one-of", "link"]
+        },
+        "options": {
+          "description": "For one-of: the choices, in the order people see them.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/line" },
+          "minItems": 2,
+          "uniqueItems": true
+        },
+        "to": { "description": "For a link: the id of the thing it links to.", "$ref": "#/$defs/thing-id" },
+        "many": {
+          "description": "For a link: whether it links to any number of that thing, or to one.",
+          "type": "boolean"
+        },
+        "rules": {
+          "description": "The detail's rules. Each is defined here once.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/detail-rule" }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "one-of" } } },
+          "then": { "required": ["options"] },
+          "else": { "not": { "required": ["options"] } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "link" } } },
+          "then": { "required": ["to", "many"] },
+          "else": { "allOf": [{ "not": { "required": ["to"] } }, { "not": { "required": ["many"] } }] }
+        }
+      ]
+    },
+    "existing-data": {
+      "description": "What happens to data already kept that a tightened rule now refuses: kept as it is; kept, and must be fixed when it is next changed; or fixed during the upgrade, as `how` says.",
+      "type": "object",
+      "required": ["then"],
+      "additionalProperties": false,
+      "properties": {
+        "then": { "enum": ["keep", "fix-at-next-change", "fix-on-upgrade"] },
+        "how": { "description": "For fix-on-upgrade: how it is fixed, in the users' words.", "$ref": "#/$defs/statement" }
+      },
+      "if": { "properties": { "then": { "const": "fix-on-upgrade" } } },
+      "then": { "required": ["how"] },
+      "else": { "not": { "required": ["how"] } }
+    },
+    "detail-rule": {
+      "description": "One of a detail's rules. Its id is the detail's id, a slash, and the rule's name, so decisions and tests can point at it.",
+      "type": "object",
+      "required": ["id", "rule"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*\\.[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*/[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$",
+          "maxLength": 160
+        },
+        "rule": {
+          "enum": [
+            "required",
+            "at-most-characters",
+            "lines",
+            "between",
+            "decimal-places",
+            "no-two-the-same",
+            "starts-as",
+            "given-by-app",
+            "when-linked-removed"
+          ]
+        },
+        "existing-data": { "$ref": "#/$defs/existing-data" }
+      },
+      "oneOf": [
+        {
+          "description": "It must always have a value.",
+          "properties": { "rule": { "const": "required" } },
+          "propertyNames": { "enum": ["id", "rule", "existing-data"] }
+        },
+        {
+          "description": "A text has at most this many characters.",
+          "properties": { "rule": { "const": "at-most-characters" }, "characters": { "type": "integer", "minimum": 1 } },
+          "required": ["characters"],
+          "propertyNames": { "enum": ["id", "rule", "characters", "existing-data"] }
+        },
+        {
+          "description": "A text is one line, or can run over several lines.",
+          "properties": { "rule": { "const": "lines" }, "lines": { "enum": ["one", "several"] } },
+          "required": ["lines"],
+          "propertyNames": { "enum": ["id", "rule", "lines", "existing-data"] }
+        },
+        {
+          "description": "A number is from `from` to `to`, both included.",
+          "properties": {
+            "rule": { "const": "between" },
+            "from": { "type": "number" },
+            "to": { "type": "number" }
+          },
+          "required": ["from", "to"],
+          "propertyNames": { "enum": ["id", "rule", "from", "to", "existing-data"] }
+        },
+        {
+          "description": "A number has up to this many decimal places.",
+          "properties": { "rule": { "const": "decimal-places" }, "places": { "type": "integer", "minimum": 1 } },
+          "required": ["places"],
+          "propertyNames": { "enum": ["id", "rule", "places", "existing-data"] }
+        },
+        {
+          "description": "No two of the thing have the same value for this detail, comparing texts without regard to upper and lower case when `ignoring-case` is true.",
+          "properties": { "rule": { "const": "no-two-the-same" }, "ignoring-case": { "type": "boolean" } },
+          "required": ["ignoring-case"],
+          "propertyNames": { "enum": ["id", "rule", "ignoring-case", "existing-data"] }
+        },
+        {
+          "description": "A new one starts with this value, and the person adding it can choose otherwise, or not.",
+          "properties": {
+            "rule": { "const": "starts-as" },
+            "value": { "type": ["string", "number"] },
+            "people-can-choose": { "type": "boolean" }
+          },
+          "required": ["value", "people-can-choose"],
+          "propertyNames": { "enum": ["id", "rule", "value", "people-can-choose"] }
+        },
+        {
+          "description": "The app gives the value, and nobody types or changes it: who added the thing, when it was added, or as a rule says.",
+          "properties": {
+            "rule": { "const": "given-by-app" },
+            "gives": { "enum": ["who-added-it", "when-it-was-added", "as-rule-says"] },
+            "see": { "$ref": "#/$defs/rule-id" }
+          },
+          "required": ["gives"],
+          "propertyNames": { "enum": ["id", "rule", "gives", "see"] },
+          "if": { "properties": { "gives": { "const": "as-rule-says" } } },
+          "then": { "required": ["see"] },
+          "else": { "not": { "required": ["see"] } }
+        },
+        {
+          "description": "For a link: what happens when a linked thing is removed. It can't be removed while linked (the person is told what links to it); the link goes; or this thing goes too.",
+          "properties": {
+            "rule": { "const": "when-linked-removed" },
+            "then": { "enum": ["refuse", "unlink", "remove-this"] }
+          },
+          "required": ["then"],
+          "propertyNames": { "enum": ["id", "rule", "then"] }
+        }
+      ]
+    },
+    "rule": {
+      "description": "Something that must always be true, in the users' words.",
+      "type": "object",
+      "required": ["id", "statement"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/rule-id" },
+        "statement": { "$ref": "#/$defs/statement" },
+        "on": { "description": "The thing the rule was written with, if any.", "$ref": "#/$defs/thing-id" },
+        "existing-data": { "$ref": "#/$defs/existing-data" }
+      }
+    },
+    "need": {
+      "description": "A goal that isn't about one feature.",
+      "type": "object",
+      "required": ["id", "kind", "statement"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^NEED-[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$",
+          "maxLength": 65
+        },
+        "kind": {
+          "description": "two-people-at-once for a need about people changing things at the same time, which must say what counts as the same thing; otherwise general.",
+          "enum": ["general", "two-people-at-once"]
+        },
+        "statement": { "$ref": "#/$defs/statement" },
+        "same-thing": {
+          "description": "For two-people-at-once: for each thing it covers, whether the same thing is a whole one, or one detail of one.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["thing", "is"],
+            "additionalProperties": false,
+            "properties": {
+              "thing": { "$ref": "#/$defs/thing-id" },
+              "is": { "enum": ["whole", "one-detail"] }
+            }
+          },
+          "minItems": 1
+        }
+      },
+      "if": { "properties": { "kind": { "const": "two-people-at-once" } } },
+      "then": { "required": ["same-thing"] },
+      "else": { "not": { "required": ["same-thing"] } }
+    },
+    "screen": {
+      "description": "One place in the app: what people see there and what they can do.",
+      "type": "object",
+      "required": ["id", "name", "statements"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^SCREEN-[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$",
+          "maxLength": 67
+        },
+        "name": { "$ref": "#/$defs/line" },
+        "description": { "$ref": "#/$defs/prose" },
+        "statements": {
+          "description": "What it shows and what people can do there, one statement each.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/statement" },
+          "minItems": 1
+        }
+      }
+    }
+  }
+}
