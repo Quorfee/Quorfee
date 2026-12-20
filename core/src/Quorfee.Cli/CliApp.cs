@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using Quorfee.Core.Apps;
 using Quorfee.Core.Bundles;
 using Quorfee.Core.Governance;
 using Quorfee.Core.Interview;
@@ -74,7 +75,7 @@ internal static class CliApp
         var command = line.Command is not null && CommandLine.Commands.ContainsKey(line.Command) ? line.Command : "none";
         if (line.Error is not null || line.Command is null)
         {
-            var message = line.Error ?? "Give a command: init, interview, status, upgrade, change, decision, log, serve, token or chat.";
+            var message = line.Error ?? "Give a command: init, interview, status, check, upgrade, change, decision, log, serve, token or chat.";
             return Write(env, json, new Result(command, CliOutcome.Usage) { Problems = [new("usage", null, message)] });
         }
 
@@ -85,6 +86,7 @@ internal static class CliApp
                 "init" => Init(line, env),
                 "interview" => Interview(line, env),
                 "status" => Status(line, env),
+                "check" => Check(line, env),
                 "upgrade" => Upgrade(line, env),
                 "change" => Change(line, env),
                 "decision" => Decision(line, env),
@@ -203,6 +205,12 @@ internal static class CliApp
 
     private static Result Status(CommandLine line, CliEnvironment env) =>
         From("status", new SuiteRepository(RepositoryOf(line, env)).Status());
+
+    private static Result Check(CommandLine line, CliEnvironment env)
+    {
+        var report = RepositoryCheck.Check(RepositoryOf(line, env));
+        return new Result("check", report.IsValid ? CliOutcome.Done : CliOutcome.Problems) { Problems = report.Problems, Notices = report.Notices };
+    }
 
     private static Result Upgrade(CommandLine line, CliEnvironment env)
     {
@@ -512,6 +520,8 @@ internal static class CliApp
             { Command: "interview" } => "The profile isn't set up. Nothing was saved.",
             { Command: "status", Outcome: CliOutcome.Done } => "This is a valid suite repository.",
             { Command: "status" } => "This folder has problems as a suite repository.",
+            { Command: "check", Outcome: CliOutcome.Done } => "quorfee check found no problems.",
+            { Command: "check" } => "quorfee check found problems:",
             { Command: "token", Token: not null, Caller: { Owner: true } } => $"Made a token for {result.Caller!.Name}, the owner.",
             { Command: "token", Token: not null } => $"Made a token for {result.Caller!.Name}.",
             { Command: "token", Caller: not null } => $"Withdrew the token of {result.Caller!.Name}.",
@@ -527,6 +537,11 @@ internal static class CliApp
                 : $"Bundle:    {bundle.Id} {bundle.Version}, {(report.BundleValid ? "valid" : "not valid")}, integrity {bundle.Integrity}");
             text.AppendLine($"Roll back: {(report.CanRollBack ? "possible, to the installation before the last upgrade" : "not possible")}");
             text.AppendLine($"Profile:   {report.Profile switch { ProfileState.SetUp => "set up", ProfileState.NotSetUp => "not set up yet", _ => "missing" }}");
+            foreach (var app in report.Apps)
+            {
+                var version = app.SuiteVersion is null ? "suite version not known here" : $"on suite version {app.SuiteVersion}";
+                text.AppendLine(app.Standalone ? $"App:       {app.Id}, standalone at {app.Location}, {version}" : $"App:       {app.Id}, inside the suite, {version}");
+            }
         }
 
         foreach (var entry in result.Entries ?? [])
@@ -594,6 +609,26 @@ internal static class CliApp
             if (report?.Profile is { } profile)
             {
                 w.WriteString("profile", profile switch { ProfileState.SetUp => "set-up", ProfileState.NotSetUp => "not-set-up", _ => "missing" });
+            }
+
+            if (report is { Apps.Count: > 0 })
+            {
+                w.WriteStartArray("apps");
+                foreach (var app in report.Apps)
+                {
+                    w.WriteStartObject();
+                    w.WriteString("id", app.Id);
+                    w.WriteString("where", app.Standalone ? "standalone" : "inside");
+                    w.WriteString("suiteVersion", app.SuiteVersion);
+                    if (app.Location is not null)
+                    {
+                        w.WriteString("location", app.Location);
+                    }
+
+                    w.WriteEndObject();
+                }
+
+                w.WriteEndArray();
             }
 
             if (result.Caller is { } made)
@@ -715,6 +750,8 @@ internal static class CliApp
           interview  Answer the setup interview, which writes profile.md, in a suite
                      whose profile isn't set up yet. Needs a terminal.
           status     Say what is in a suite repository, and whether it is valid. Changes nothing.
+          check      Check a suite or app repository: every app against what it inherits,
+                     and no secret or live data in it. Changes nothing.
           upgrade    Move the installed bundle to a newer release, roll back the last
                      upgrade, or repair a damaged installation.
           change     Propose a Change to the suite, or approve, reject or withdraw one.

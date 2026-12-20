@@ -12,9 +12,11 @@ namespace Quorfee.Core.Suites;
 /// <summary>
 /// Writes and reads a flat front matter block between two <c>---</c> lines (ADR 0004, decision 1): one
 /// <c>key: value</c> per field, each value a string, a list of strings or a boolean. A list is written in brackets
-/// (<c>key: ["a", "b"]</c>) or as indented <c>- item</c> lines under <c>key:</c>. That is all a suite description, a
-/// role manifest and a responsibility need; a suite description is read with strings only. Nested values and the
-/// rest of the safe YAML subset come with <c>quorfee check</c> (M2), which reads every kind of document.
+/// (<c>key: ["a", "b"]</c>) or as indented <c>- item</c> lines under <c>key:</c>. An indented list's items may instead
+/// each be a flat map of strings (<c>- id: "a"</c>, then its other <c>key: value</c> lines indented further), as a
+/// suite description's <c>apps</c> is (M2-07). That is all a suite description, a role manifest and a responsibility
+/// need. Deeper nesting and the rest of the safe YAML subset come with <c>quorfee check</c> (M2), which reads every
+/// kind of document.
 /// </summary>
 internal static partial class FrontMatter
 {
@@ -130,11 +132,11 @@ internal static partial class FrontMatter
     }
 
     /// <summary>
-    /// A field's value: a string (<see cref="Text"/>), a list of strings (<see cref="Items"/>) or a boolean
-    /// (<see cref="Flag"/>).
+    /// A field's value: a string (<see cref="Text"/>), a list of strings (<see cref="Items"/>), a boolean
+    /// (<see cref="Flag"/>) or a list of flat maps of strings (<see cref="Maps"/>).
     /// </summary>
     /// <param name="Line">The line of the document the field starts on, counted from 1.</param>
-    public sealed record Value(string? Text, IReadOnlyList<string>? Items, int Line, bool? Flag = null);
+    public sealed record Value(string? Text, IReadOnlyList<string>? Items, int Line, bool? Flag = null, IReadOnlyList<IReadOnlyDictionary<string, string>>? Maps = null);
 
     // A plain true or false, in any of the forms YAML 1.2's core schema reads as a boolean, with an optional comment.
     private static bool? Flag(string raw)
@@ -150,12 +152,14 @@ internal static partial class FrontMatter
 
     private static bool IsBlank(string line) => line.Trim().Length == 0 || line.TrimStart().StartsWith('#');
 
-    // The indented "- item" lines after "key:", each item a string. Moves n to the last of them. A key with none is
-    // refused, as YAML would read it as null.
+    // The indented "- item" lines after "key:", each item a string, or each a flat map of strings: "- key: value",
+    // then the map's other "key: value" lines, indented further than its dash. Moves n to the last line read. A key
+    // with no item is refused, as YAML would read it as null; so is a list that mixes strings and maps.
     private static Value? BlockList(string[] lines, ref int n)
     {
         var start = n;
         var items = new List<string>();
+        var maps = new List<IReadOnlyDictionary<string, string>>();
         while (n + 1 < lines.Length && lines[n + 1] != Fence)
         {
             var next = lines[n + 1];
@@ -171,7 +175,45 @@ internal static partial class FrontMatter
                 break;
             }
 
-            var text = Scalar(item.Groups[1].Value.Trim());
+            var raw = item.Groups[2].Value.Trim();
+            var pair = Field().Match(raw);
+            if (pair.Success && !raw.StartsWith('"') && !raw.StartsWith('\''))
+            {
+                var map = new Dictionary<string, string>(StringComparer.Ordinal);
+                if (!AddPair(map, pair))
+                {
+                    return null;
+                }
+
+                n++;
+                var dash = item.Groups[1].Value.Length;
+                while (n + 1 < lines.Length && lines[n + 1] != Fence)
+                {
+                    var more = MapLine().Match(lines[n + 1]);
+                    if (IsBlank(lines[n + 1]))
+                    {
+                        n++;
+                        continue;
+                    }
+
+                    if (!more.Success || more.Groups[1].Value.Length <= dash)
+                    {
+                        break;
+                    }
+
+                    if (!AddPair(map, Field().Match(lines[n + 1].Trim())))
+                    {
+                        return null;
+                    }
+
+                    n++;
+                }
+
+                maps.Add(map);
+                continue;
+            }
+
+            var text = Scalar(raw);
             if (text is null)
             {
                 return null;
@@ -181,7 +223,32 @@ internal static partial class FrontMatter
             n++;
         }
 
-        return items.Count == 0 ? null : new Value(null, items, start + 1);
+        if (items.Count > 0 && maps.Count > 0)
+        {
+            return null;
+        }
+
+        return items.Count > 0 ? new Value(null, items, start + 1)
+            : maps.Count > 0 ? new Value(null, null, start + 1, Maps: maps)
+            : null;
+    }
+
+    // One "key: value" of a map item, its value a string. Refused when the key is given twice or the value isn't a string.
+    private static bool AddPair(Dictionary<string, string> map, Match pair)
+    {
+        if (!pair.Success || map.ContainsKey(pair.Groups[1].Value))
+        {
+            return false;
+        }
+
+        var text = Scalar(pair.Groups[2].Value.Trim());
+        if (text is null)
+        {
+            return false;
+        }
+
+        map[pair.Groups[1].Value] = text;
+        return true;
     }
 
     // A bracketed list of strings, with an optional comment after it: [], ["a", b, 'c']. Nested lists and maps are
@@ -326,8 +393,11 @@ internal static partial class FrontMatter
     [GeneratedRegex("^([A-Za-z][A-Za-z0-9_-]*):(?: (.*))?$", RegexOptions.CultureInvariant)]
     private static partial Regex Field();
 
-    [GeneratedRegex("^ +- (.*)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^( +)- (.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex BlockItem();
+
+    [GeneratedRegex("^( +)[A-Za-z][A-Za-z0-9_-]*:(?: .*)?$", RegexOptions.CultureInvariant)]
+    private static partial Regex MapLine();
 
     // YAML 1.2's core schema: null, booleans, integers and floats.
     [GeneratedRegex(@"^(?:~|null|Null|NULL|true|True|TRUE|false|False|FALSE|[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+|[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$", RegexOptions.CultureInvariant)]

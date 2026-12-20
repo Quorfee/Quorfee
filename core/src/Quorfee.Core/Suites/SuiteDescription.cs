@@ -17,10 +17,9 @@ public sealed record SuiteDescription(string Id, string Name, string Version)
     /// <summary>Reads and checks a suite description. Returns null, with the problems, when it isn't valid.</summary>
     public static SuiteDescription? Read(string document, List<SuiteProblem> problems)
     {
-        var fields = FrontMatter.Read(document, out var error);
+        var fields = Strings(document, problems);
         if (fields is null)
         {
-            problems.Add(new("suite-unreadable", SuiteContract.FileName, $"{SuiteContract.FileName} can't be read: {error}."));
             return null;
         }
 
@@ -41,6 +40,68 @@ public sealed record SuiteDescription(string Id, string Name, string Version)
         var name = Field(fields, "name", SuiteContract.IsName, "one line of at most 200 characters", problems);
         var version = Field(fields, "version", SuiteContract.IsVersion, "a semantic version, such as 0.1.0", problems);
         return problems.Count == before ? new SuiteDescription(id!, name!, version!) : null;
+    }
+
+    /// <summary>
+    /// Reads the standalone app repositories <c>suite.md</c> lists under <c>apps</c> (suite/1, M2-07): none when it
+    /// lists none. Returns null, with the problems, when the list isn't valid.
+    /// </summary>
+    public static IReadOnlyList<StandaloneApp>? ReadApps(string document, List<SuiteProblem> problems)
+    {
+        var fields = FrontMatter.ReadFields(document, out var error);
+        if (fields is null)
+        {
+            problems.Add(new("suite-unreadable", SuiteContract.FileName, $"{SuiteContract.FileName} can't be read: {error}."));
+            return null;
+        }
+
+        if (!fields.TryGetValue("apps", out var value))
+        {
+            return [];
+        }
+
+        if (value.Maps is null)
+        {
+            problems.Add(new("apps-invalid", SuiteContract.FileName, $"{SuiteContract.FileName}'s `apps` isn't a list of apps, each with an `id` and a `location`."));
+            return null;
+        }
+
+        var apps = new List<StandaloneApp>();
+        var before = problems.Count;
+        foreach (var map in value.Maps)
+        {
+            if (!map.TryGetValue("id", out var id) || !SuiteContract.IsId(id) || !map.TryGetValue("location", out var location) || !SuiteContract.IsLocation(location))
+            {
+                problems.Add(new("apps-invalid", SuiteContract.FileName, $"An app in {SuiteContract.FileName}'s `apps` needs an `id`, in lower-case kebab case, and a `location` of one line."));
+                continue;
+            }
+
+            if (apps.Any(a => a.Id == id))
+            {
+                problems.Add(new("apps-invalid", SuiteContract.FileName, $"{SuiteContract.FileName}'s `apps` lists {id} twice."));
+                continue;
+            }
+
+            apps.Add(new(id, location));
+        }
+
+        return problems.Count == before ? apps : null;
+    }
+
+    // The front matter's fields, each but `apps` a string. A field that isn't, or front matter that can't be read,
+    // makes the document unreadable, as it was before `apps` could be read.
+    private static Dictionary<string, string>? Strings(string document, List<SuiteProblem> problems)
+    {
+        var fields = FrontMatter.ReadFields(document, out var error);
+        var notText = fields?.FirstOrDefault(f => f.Key != "apps" && f.Value.Text is null).Key;
+        if (fields is null || notText is not null)
+        {
+            var why = error ?? $"the value of `{notText}` isn't a string";
+            problems.Add(new("suite-unreadable", SuiteContract.FileName, $"{SuiteContract.FileName} can't be read: {why}."));
+            return null;
+        }
+
+        return fields.Where(f => f.Key != "apps").ToDictionary(f => f.Key, f => f.Value.Text!, StringComparer.Ordinal);
     }
 
     private static string? Field(Dictionary<string, string> fields, string key, Func<string, bool> allows, string rule, List<SuiteProblem> problems)
@@ -89,3 +150,8 @@ public sealed record SuiteDescription(string Id, string Name, string Version)
         return SuiteContract.IsId(text) ? text : null;
     }
 }
+
+/// <summary>A standalone app repository a suite lists in its <c>suite.md</c> (suite/1, <c>apps</c>).</summary>
+/// <param name="Id">The app's id, as its <c>app.md</c> gives it.</param>
+/// <param name="Location">Where it is, as text the suite's repository adapter understands. Never read by the core.</param>
+public sealed record StandaloneApp(string Id, string Location);

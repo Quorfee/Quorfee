@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
+using Quorfee.Core.Apps;
 using Quorfee.Core.Bundles;
 
 namespace Quorfee.Core.Suites;
@@ -34,7 +35,18 @@ public sealed record SuiteReport(
     bool CanRollBack,
     ProfileState? Profile,
     IReadOnlyList<SuiteProblem> Problems,
-    IReadOnlyList<string> Notices);
+    IReadOnlyList<string> Notices)
+{
+    /// <summary>The suite's apps, inside it and standalone, sorted by id (M2-07.R4). Empty when it has none.</summary>
+    public IReadOnlyList<SuiteApp> Apps { get; init; } = [];
+}
+
+/// <summary>One of a suite's apps, as <c>quorfee status</c> shows it.</summary>
+/// <param name="Id">The app's id.</param>
+/// <param name="Standalone">Whether it is a standalone app repository, listed in <c>suite.md</c>, rather than inside the suite.</param>
+/// <param name="SuiteVersion">The suite version it is on; null when it can't be read here.</param>
+/// <param name="Location">A standalone app's location, as <c>suite.md</c> lists it.</param>
+public sealed record SuiteApp(string Id, bool Standalone, string? SuiteVersion, string? Location);
 
 /// <summary>
 /// Makes a folder a suite repository and reports on one (M1-02.R1, ADR 0009). Until the repository capability
@@ -172,7 +184,7 @@ public sealed class SuiteRepository
             ProfileState.Missing when File.Exists(SuiteFile) => ["There is no profile.md yet. Run quorfee interview in a terminal to answer Quorfee's setup interview, which writes it."],
             _ => Array.Empty<string>(),
         };
-        return report with { Outcome = report.Problems.Count == 0 ? SuiteOutcome.Done : SuiteOutcome.Problems, Notices = notices };
+        return report with { Outcome = report.Problems.Count == 0 ? SuiteOutcome.Done : SuiteOutcome.Problems, Notices = [.. notices, .. report.Notices] };
     }
 
     /// <summary>
@@ -193,6 +205,12 @@ public sealed class SuiteRepository
             }
         }
 
+        var (apps, appProblems, appNotices) = ReadApps();
+        if (checkSuite)
+        {
+            all.AddRange(appProblems);
+        }
+
         var check = Installer.IsInstalled ? Installer.Check() : null;
         var manifest = bundle ?? check?.Manifest ?? (Installer.IsInstalled ? BundleTree.ReadManifest(Installer.Root, []) : null);
         return new(
@@ -203,7 +221,63 @@ public sealed class SuiteRepository
             Installer.CanRollBack,
             Directory.Exists(Root) ? PlaceholderProfileInterview.StateOf(Root) : null,
             all,
-            notices);
+            checkSuite ? [.. notices, .. appNotices] : notices)
+        {
+            Apps = apps,
+        };
+    }
+
+    /// <summary>The notice for standalone apps, whose suite versions are read through the repository adapter.</summary>
+    public const string StandaloneVersionsNotice =
+        "The suite versions of standalone app repositories are read through the suite's repository adapter, which this version of quorfee doesn't reach yet (M2-07), so they aren't shown.";
+
+    // The apps inside the suite, from apps/<id>/app.md, and the standalone ones suite.md lists, sorted by id.
+    private (IReadOnlyList<SuiteApp> Apps, List<SuiteProblem> Problems, List<string> Notices) ReadApps()
+    {
+        var apps = new List<SuiteApp>();
+        var problems = new List<SuiteProblem>();
+        var notices = new List<string>();
+        var folder = Path.Combine(Root, AppContract.AppsFolder);
+        if (Directory.Exists(folder))
+        {
+            foreach (var appRoot in Directory.EnumerateDirectories(folder).Order(StringComparer.Ordinal))
+            {
+                var id = Path.GetFileName(appRoot);
+                var file = Path.Combine(appRoot, AppContract.FileName);
+                var path = $"{AppContract.AppsFolder}/{id}/{AppContract.FileName}";
+                if (!File.Exists(file))
+                {
+                    problems.Add(new("app-missing", path, $"There is no {AppContract.FileName} in {AppContract.AppsFolder}/{id}/, so there is no telling which app it is."));
+                    apps.Add(new(id, false, null, null));
+                    continue;
+                }
+
+                var app = AppDescription.Read(File.ReadAllText(file), path, problems);
+                apps.Add(new(id, false, app?.SuiteVersion, null));
+            }
+        }
+
+        if (File.Exists(SuiteFile))
+        {
+            var listed = SuiteDescription.ReadApps(File.ReadAllText(SuiteFile), problems) ?? [];
+            foreach (var app in listed)
+            {
+                if (apps.Any(a => a.Id == app.Id))
+                {
+                    problems.Add(new("apps-invalid", SuiteContract.FileName, $"{SuiteContract.FileName} lists {app.Id} as a standalone app, but it is also inside the suite, under {AppContract.AppsFolder}/."));
+                    continue;
+                }
+
+                apps.Add(new(app.Id, true, null, app.Location));
+            }
+
+            if (listed.Count > 0)
+            {
+                notices.Add(StandaloneVersionsNotice);
+            }
+        }
+
+        return ([.. apps.OrderBy(a => a.Id, StringComparer.Ordinal)], problems, notices);
     }
 
     // Removes what a failed step made, newest first. Best effort: what can't be removed is left, and a later

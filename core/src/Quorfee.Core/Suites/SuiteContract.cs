@@ -34,6 +34,9 @@ public static class SuiteContract
 
     public static bool IsVersion(string value) => Loaded.Value.Version.Allows(value);
 
+    /// <summary>Whether a standalone app's <c>location</c> is allowed (M2-07): one line, of at most the contract's length.</summary>
+    public static bool IsLocation(string value) => Loaded.Value.Location.Allows(value);
+
     private static Rules Load()
     {
         using var stream = typeof(SuiteContract).Assembly.GetManifestResourceStream("contracts/suite/suite.schema.json")
@@ -49,7 +52,8 @@ public static class SuiteContract
             properties.GetProperty("format").GetProperty("const").GetString()!,
             Make(properties.GetProperty("id")),
             Make(properties.GetProperty("name")),
-            Make(properties.GetProperty("version")));
+            Make(properties.GetProperty("version")),
+            Make(properties.GetProperty("apps").GetProperty("items").GetProperty("properties").GetProperty("location")));
     }
 
     private sealed record Rule(Regex Pattern, int MinLength, int MaxLength)
@@ -69,5 +73,5 @@ public static class SuiteContract
         }
     }
 
-    private sealed record Rules(string Format, Rule Id, Rule Name, Rule Version);
+    private sealed record Rules(string Format, Rule Id, Rule Name, Rule Version, Rule Location);
 }
