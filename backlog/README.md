@@ -49,6 +49,7 @@ Each fact has one home, so nothing is synced. Only Features and Tasks are issues
 | [M4-01: Technology-free requirements and data model language](features/M4-01.md) | 4 | M0-02 | 5 | 4 | 2 |
 | [M4-07: Sample domain requirement sets](features/M4-07.md) | 4 | M4-01 | 2 | 2 | 3 |
 | [M4-08: Ready to build: when a suite is set up and an app is defined](features/M4-08.md) | 4 | M2-07, M2-08, M3-03, M3-10, M4-01 | 3 | 2 | 2 |
+| [M4-09: Share a suite repository across a team's machines](features/M4-09.md) | 4 | M2-07, M4-03 | 4 | 4 | 3 |
 | [M5-01: Requirements drafting (chat, document, or by example)](features/M5-01.md) | 4 | M2-03, M3-02, M3-03 | 4 | 3 | 2 |
 | [M4-02: Versioned migrations](features/M4-02.md) | 5 | M4-01, M4-03 | 2 | 3 | 2 |
 | [M4-03: Adapter interface and the two reference profiles' storage adapters](features/M4-03.md) | 5 | M4-01, M4-04, M4-07, M3-09 | 6 | 5 | 4 |
