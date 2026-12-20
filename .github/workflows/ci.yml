@@ -109,6 +109,10 @@ jobs:
         run: |
           mapfile -t tests < <(find scripts -name 'test_*.py' | sort)
           python -m unittest "${tests[@]}"
+      - name: Test the reference adapters
+        run: |
+          mapfile -t tests < <(find adapters -name 'test_*.py' | sort)
+          if [ "${#tests[@]}" -gt 0 ]; then python -m unittest "${tests[@]}"; fi
 
   build-core:
     name: Build and test the core
@@ -162,6 +166,8 @@ jobs:
           QUORFEE_CLI: ${{ github.workspace }}/core/src/Quorfee.Cli/bin/Release/net10.0/quorfee
           QUORFEE_REQUIRE_CLI: "1"
           QUORFEE_REQUIRE_JSONSCHEMA: "1"
+          QUORFEE_REPOSITORY_ADAPTER: ${{ github.workspace }}/adapters/repository/git
+          QUORFEE_REQUIRE_REPOSITORY_ADAPTER: "1"
         run: |
           mapfile -t tests < <(find conformance -name 'test_*.py' | sort)
           python -m unittest "${tests[@]}"

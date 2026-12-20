@@ -1,0 +1,49 @@
+# Repository adapter: git
+
+The reference adapter for the repository capability ([contract](../../../contracts/capabilities/repository/README.md), `repository/1`; [ADR 0010](../../../decisions/0010-repository-capability.md)). Feature M2-07, Task M2-07.T3.
+
+It keeps a suite or app repository with git, on the owner's own machine: free, offline, and nothing to buy (M2-07.R2). It is a proof that the capability can be met by wrapping existing tooling, not a default: the core binds to the capability and never names git, and the capability's contract tests run it beside a test-only adapter with no version control at all (M2-07.V1).
+
+| File | What it is |
+|---|---|
+| [`adapter.py`](adapter.py) | The adapter: one process per operation, as [ADR 0003](../../../decisions/0003-adapter-mechanism.md) decides. A JSON request on standard input, a JSON response on standard output, run in the repository's folder |
+| [`repository.json`](repository.json) | Its declaration: the contract it meets, all ten operations, where it runs and its limits. The adapter manifest holds it from M4-03 on |
+| [`test_adapter.py`](test_adapter.py) | Its own tests, of what only git shows. CI's Test job runs them |
+
+The capability's contract tests, which live with Quorfee's other conformance tests, drive it through the contract alone; CI runs them against this adapter on Linux, and on each native target (Windows, macOS and Linux, x64 and Arm).
+
+## Needs
+
+Python 3.10 or later, standard library only, and git 2.28 or later (2020) on the `PATH`. It uses only long-standing plumbing commands, and `git init --initial-branch`.
+
+```bash
+echo '{"protocol":"1.0","capability":"repository","operation":"history","input":{}}' | python /path/to/adapter.py
+```
+
+## How the capability maps onto git
+
+| Capability | git |
+|---|---|
+| The accepted state | The branch `HEAD` names. In a folder with no repository yet, `record`, `propose` and `import` make one, on `main` |
+| A point | A commit id |
+| A recorded change | A commit. Its message is the change's why, then trailers: `Quorfee-By:` holds the actor, as JSON. Its author is who made the change; its committer, who recorded it |
+| A commit not made through Quorfee | Read as a person's change, named by its author, with its message as the why |
+| A proposal | A commit on its base, under `refs/quorfee/proposals/<id>`, so it is shared with the repository but kept off the accepted branch. Ids are `p1`, `p2` and on |
+| Accepting | A merge commit on the accepted branch, whose first parent is the accepted state and second the proposal. Its author is the proposer and its committer the person who accepted; `Quorfee-Accepted:` records them, the gate and the Change. The proposal moves to `refs/quorfee/accepted/<id>` |
+| Withdrawing | A commit on top of the proposal recording who and why (`Quorfee-Withdrawn:`), under `refs/quorfee/withdrawn/<id>`. Nothing is deleted |
+| `history` | The commits reachable from the accepted state, newest first. A proposal's own commit isn't listed: its merge is the recorded change |
+| `access` | `none`: anyone who can reach the folder can read and change all of it. A grant or revoke stops with an informer |
+| `export`, `import` | The neutral history format, `repository-history/1`. Import rebuilds the commits, with their actors, times and parents, and the proposals in their states |
+
+## Decisions made beyond the requirements
+
+Recorded so the next change reads them rather than re-deciding them:
+
+1. **Python, standard library only.** Quorfee's own tooling outside the core is Python, an adapter may be in any language (ADR 0003), and having no dependencies means nothing to install or lock beyond git itself.
+2. **Plumbing, a private index and none of the owner's settings.** Commits are built with `hash-object`, `update-index`, `write-tree` and `commit-tree`, in an index of the adapter's own, never the owner's. git's system and global settings are switched off for every command, and commits are never signed, so an owner's aliases, hooks, signing or line-ending settings can't change what is recorded. The bytes recorded are the bytes given (contract rule 3).
+3. **The owner's own files are moved on, never overwritten.** When the accepted branch is checked out, a change moves the checked-out files with it where nobody has edited them. A file the owner has edited and not recorded is left as it is, and git shows the owner the difference.
+4. **The accepted state is whatever branch `HEAD` names**, not a fixed name, so an existing repository on another branch name works as it is.
+5. **A proposal that touches a file changed since its base is not accepted**, even where git could merge the lines: the contract's rule 5 says so, and a merge of lines nobody reviewed together would pass a gate that saw neither. The response is `needs-choice`, with an informer. Otherwise the proposal's files are written onto the accepted state as it is now.
+6. **Actors and acceptances travel in trailers, as JSON.** git names an author and a committer, not an AI role with its provider and model, nor a gate. Trailers keep them in the commit itself, so they are shared, exported and survive a copy of the repository. The author name is still readable to git's own tools: a person's name, or `role (provider, model)`.
+7. **`history-alterable` is `true`.** Anyone with the folder can rewrite git's history, so the decision log's hash chain, not the repository, is what shows tampering (contract, "Limits and informers").
+8. **Files are kept byte for byte; file modes and links aren't.** Every file is recorded as a regular file with exactly the bytes given, line endings included. A commit made outside Quorfee with a link or an executable bit is read by its content; `largest-file-bytes` is 100 MB, past which git, and most hosts, handle files poorly.

@@ -20,6 +20,7 @@ on:
       - core/**
       - conformance/**
       - contracts/**
+      - adapters/repository/**
       - scripts/bundle/**
       - .github/workflows/native.yml
   push:
@@ -28,6 +29,7 @@ on:
       - core/**
       - conformance/**
       - contracts/**
+      - adapters/repository/**
       - scripts/bundle/**
       - .github/workflows/native.yml
   workflow_dispatch:
@@ -158,6 +160,8 @@ jobs:
           QUORFEE_CLI: ${{ env.PACKAGE }}/${{ matrix.exe }}
           QUORFEE_REQUIRE_CLI: "1"
           QUORFEE_REQUIRE_JSONSCHEMA: "1"
+          QUORFEE_REPOSITORY_ADAPTER: ${{ github.workspace }}/adapters/repository/git
+          QUORFEE_REQUIRE_REPOSITORY_ADAPTER: "1"
         run: |
           # macOS ships bash 3.2, which has no mapfile.
           tests=()
