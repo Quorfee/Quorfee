@@ -13,7 +13,8 @@ namespace Quorfee.Core.Requirements;
 /// <param name="Rule">The id of the rule as it is after the change: a detail's rule, such as <c>tool.name/at-most-characters</c>.</param>
 /// <param name="What">What tightened, in plain words.</param>
 /// <param name="ExistingData">What the requirements say happens to data the rule now refuses, if they say.</param>
-public sealed record Tightening(string Rule, string What, ExistingData? ExistingData);
+/// <param name="Stage">For a removed choice: the stage its removal has reached (language 1.1).</param>
+public sealed record Tightening(string Rule, string What, ExistingData? ExistingData, string? Stage = null);
 
 /// <summary>One of an informer's options: the choice, the sentence that makes it, and what follows from it.</summary>
 /// <param name="Choice"><c>keep</c>, <c>fix-at-next-change</c> or <c>fix-on-upgrade</c>, as the model names it.</param>
@@ -33,7 +34,7 @@ public sealed record Informer(string About, string Limit, IReadOnlyList<Informer
 
 /// <summary>What comparing the requirements before and after a change found.</summary>
 /// <param name="Tightenings">Every rule the change tightened, with or without a clause for existing data.</param>
-/// <param name="Problems">Each tightening refused: one with no clause for existing data, or one the language has no place for a clause about.</param>
+/// <param name="Problems">Each tightening refused for having no clause for existing data, and each removed choice whose stage went back or was dropped too soon.</param>
 /// <param name="Informers">For each tightening with no clause, the informer with the three options.</param>
 /// <param name="ToJudge">
 /// Rules of their own that are new or changed and say nothing about existing data. A rule of its own is a statement, so
@@ -71,15 +72,22 @@ public static class RequirementsChange
             if (rule.ExistingData is null)
             {
                 problems.Add(RequirementsProblem.At("tightened-without-clause", after.PlaceOf(rule.Id), $"{rule.Id}: {what}, so it may refuse data the app already keeps. Say what happens to that data, in a sentence after the rule (M4-01.R5)"));
-                informers.Add(InformerFor(detail, rule, what));
+                informers.Add(ExistingDataInformer(rule.Id, $"{rule.Id}, a rule of {detail.Name} ({detail.Id}), {what}", "after the rule"));
             }
         }
 
-        void NoPlace(RequirementsDetail detail, string what)
+        // A change to the detail's kind: its clause opens the Rules cell (language 1.1).
+        void KindChanged(RequirementsDetail detail, string what)
         {
-            tightenings.Add(new Tightening(detail.Id, what, null));
-            problems.Add(RequirementsProblem.At("tightened-without-place", after.PlaceOf(detail.Id), $"{detail.Id}: {what}, so it may refuse data the app already keeps, and {RequirementsContract.Format} has no place for a sentence about that data. Until a Change gives it one, make it a new detail instead (M4-01.R5)"));
+            tightenings.Add(new Tightening(detail.Id, what, detail.ExistingData));
+            if (detail.ExistingData is null)
+            {
+                problems.Add(RequirementsProblem.At("tightened-without-clause", after.PlaceOf(detail.Id), $"{detail.Id}: {what}, so it may refuse data the app already keeps. Say what happens to that data, in a sentence that opens its Rules cell (M4-01.R5)"));
+                informers.Add(ExistingDataInformer(detail.Id, $"{detail.Name} ({detail.Id}) {what}", "as the first sentence of its Rules cell"));
+            }
         }
+
+        void Problem(string code, string id, string message) => problems.Add(RequirementsProblem.At(code, after.PlaceOf(id), message));
 
         foreach (var thing in after.Things)
         {
@@ -91,7 +99,7 @@ public static class RequirementsChange
             var earlierDetails = earlier.Details.ToDictionary(d => d.Id, StringComparer.Ordinal);
             foreach (var detail in thing.Details)
             {
-                var rules = detail.Rules.ToDictionary(r => r.Rule, StringComparer.Ordinal);
+                var rules = Single(detail);
                 if (!earlierDetails.TryGetValue(detail.Id, out var was))
                 {
                     // A new detail of a thing the app already keeps: every one kept has no value for it.
@@ -105,21 +113,23 @@ public static class RequirementsChange
 
                 if (was.Kind != detail.Kind || was.To != detail.To)
                 {
-                    NoPlace(detail, $"its kind changed from {Kind(was)} to {Kind(detail)}");
+                    // Every whole number is a number, so that change refuses nothing.
+                    if (!(was.Kind == "whole-number" && detail.Kind == "number"))
+                    {
+                        KindChanged(detail, $"changed its kind from {Kind(was)} to {Kind(detail)}");
+                    }
+
                     continue;
                 }
 
                 if (was.Many == true && detail.Many == false)
                 {
-                    NoPlace(detail, $"links to one {Name(after, detail.To)} where it linked to many");
+                    KindChanged(detail, $"links to one {Name(after, detail.To)} where it linked to many");
                 }
 
-                if (was.Options is { } options && detail.Options is { } now && options.Except(now, StringComparer.Ordinal).ToList() is { Count: > 0 } removed)
-                {
-                    NoPlace(detail, $"no longer has the choice{(removed.Count > 1 ? "s" : "")} {string.Join(", ", removed)}");
-                }
+                RemovedChoices(was, detail, tightenings, informers, Problem);
 
-                var old = was.Rules.ToDictionary(r => r.Rule, StringComparer.Ordinal);
+                var old = Single(was);
                 foreach (var rule in detail.Rules)
                 {
                     var prior = old.GetValueOrDefault(rule.Rule);
@@ -138,6 +148,68 @@ public static class RequirementsChange
             .Select(r => r.Id)
             .ToList();
         return new RequirementsComparison(tightenings, problems, informers, toJudge);
+    }
+
+    // A detail's rules by name, leaving out its removed choices, of which it can have several.
+    private static Dictionary<string, DetailRule> Single(RequirementsDetail detail) =>
+        detail.Rules.Where(r => r.Rule != DetailRules.RemovedChoice).ToDictionary(r => r.Rule, StringComparer.Ordinal);
+
+    // A choice a one-of no longer offers goes through three stages, forward only, and its sentence stays until it is
+    // deleted or the choice is offered again (language 1.1; Change 0019).
+    private static void RemovedChoices(RequirementsDetail was, RequirementsDetail detail, List<Tightening> tightenings, List<Informer> informers, Action<string, string, string> problem)
+    {
+        if (was.Kind != "one-of")
+        {
+            return;
+        }
+
+        static Dictionary<string, DetailRule> Removed(RequirementsDetail d) =>
+            d.Rules.Where(r => r.Rule == DetailRules.RemovedChoice && r.Choice is not null).GroupBy(r => r.Choice!, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+
+        var before = Removed(was);
+        var after = Removed(detail);
+        var offered = detail.Options ?? [];
+        foreach (var choice in (was.Options ?? []).Except(offered, StringComparer.Ordinal))
+        {
+            if (after.TryGetValue(choice, out var removal))
+            {
+                tightenings.Add(new Tightening(removal.Id, $"no longer offers {choice}", null, removal.Stage));
+                continue;
+            }
+
+            tightenings.Add(new Tightening(detail.Id, $"no longer offers {choice}", null));
+            problem("tightened-without-clause", detail.Id, $"{detail.Id}: no longer offers {choice}, which things already kept may hold. Say how far its removal has gone: deactivated, archived or deleted (M4-01.R5)");
+            informers.Add(RemovedChoiceInformer(detail, choice));
+        }
+
+        foreach (var (choice, earlier) in before)
+        {
+            if (offered.Contains(choice, StringComparer.Ordinal))
+            {
+                continue; // Offered again: deactivated and archived are reversed; a deleted one is a new choice.
+            }
+
+            if (!after.TryGetValue(choice, out var now))
+            {
+                if (earlier.Stage != "deleted")
+                {
+                    problem("removed-choice-dropped", detail.Id, $"{detail.Id}: no longer says what happened to {choice}, which was {earlier.Stage}. Its sentence stays until it is deleted, or the choice is offered again");
+                }
+
+                continue;
+            }
+
+            var from = DetailRules.Stages.ToList().IndexOf(earlier.Stage ?? "");
+            var to = DetailRules.Stages.ToList().IndexOf(now.Stage ?? "");
+            if (to < from)
+            {
+                problem("stage-backwards", now.Id, $"{now.Id}: goes back from {earlier.Stage} to {now.Stage}. A removal's stages only go forward{(earlier.Stage == "deleted" ? ", and the upgrade has already changed the data" : "; to reverse it, offer the choice again")}");
+            }
+            else if (to > from)
+            {
+                tightenings.Add(new Tightening(now.Id, $"{choice} moved from {earlier.Stage} to {now.Stage}", null, now.Stage));
+            }
+        }
     }
 
     // How a rule tightened since its earlier form, or null if it didn't.
@@ -171,11 +243,11 @@ public static class RequirementsChange
         }
     }
 
-    private static Informer InformerFor(RequirementsDetail detail, DetailRule rule, string what)
+    private static Informer ExistingDataInformer(string about, string what, string where)
     {
-        var limit = $"{rule.Id}, a rule of {detail.Name} ({detail.Id}), {what}. Data the app already keeps may break it, and the requirements don't say what happens to that data (M4-01.R5).";
+        var limit = $"{what}. Data the app already keeps may break it, and the requirements don't say what happens to that data (M4-01.R5). The chosen sentence goes {where}.";
         return new Informer(
-            rule.Id,
+            about,
             limit,
             [
                 new InformerOption(
@@ -193,6 +265,27 @@ public static class RequirementsChange
             ],
             null);
     }
+
+    // The owner's three stages for removing a choice (Change 0019). Deactivating first is recommended: it breaks
+    // nothing and can be reversed, and the later stages can follow once the ones that have it are reviewed.
+    private static Informer RemovedChoiceInformer(RequirementsDetail detail, string choice) => new(
+        detail.Id,
+        $"{detail.Name} ({detail.Id}) no longer offers {choice}. Things already kept may hold it, and the requirements don't say how far its removal has gone (M4-01.R5). The chosen sentence goes in its Rules cell.",
+        [
+            new InformerOption(
+                "deactivated",
+                $"{choice} is no longer offered, and ones that have it keep it.",
+                "A quick fix: nobody can choose it any more, the ones that have it keep it, and nothing breaks. Offering it again reverses it. The ones that have it still need clearing up later."),
+            new InformerOption(
+                "archived",
+                $"{choice} is archived, and ones that have it must be changed soon.",
+                "Nothing is destroyed, but the ones that have it are shown as out of date and needing to be resolved soon. Offering it again still reverses it."),
+            new InformerOption(
+                "deleted",
+                $"{choice} is deleted: during the upgrade, <what happens to the ones that have it>.",
+                "The tidy-up: the upgrade changes every one that has it, as the sentence says, and records each change. The data changes, so it can't be reversed by editing the requirements."),
+        ],
+        "deactivated");
 
     private static string Kind(RequirementsDetail detail) => detail.Kind switch
     {

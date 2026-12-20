@@ -1,5 +1,5 @@
 {
-  "language": "1.0",
+  "language": "1.1",
   "app": {
     "name": "Tool library",
     "description": "Neighbours lend each other tools. Volunteers keep track of the tools and who has borrowed them."
@@ -152,6 +152,19 @@
               "rule": "starts-as",
               "value": "Good",
               "people-can-choose": true
+            },
+            {
+              "id": "tool.condition/removed-choice-broken",
+              "rule": "removed-choice",
+              "choice": "Broken",
+              "stage": "deactivated"
+            },
+            {
+              "id": "tool.condition/removed-choice-lost",
+              "rule": "removed-choice",
+              "choice": "Lost",
+              "stage": "deleted",
+              "how": "ones that have it become Needs repair"
             }
           ]
         },
@@ -182,6 +195,10 @@
           "id": "tool.weight",
           "name": "Weight in kilograms",
           "kind": "number",
+          "existing-data": {
+            "then": "fix-on-upgrade",
+            "how": "a weight written in words becomes the number it says"
+          },
           "rules": [
             {
               "id": "tool.weight/decimal-places",

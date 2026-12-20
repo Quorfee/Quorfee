@@ -44,9 +44,9 @@ Something the library lends, for example "Hedge trimmer".
 | tool.reference | Reference | Text | Given by the app, as RULE-tool-reference says. |
 | tool.name | Name | Text | Required. One line. At most 60 characters. Existing data it refuses is kept, and must be fixed when it is next changed. No two the same, ignoring upper and lower case. |
 | tool.notes | Notes | Text | Optional. Can run over several lines. At most 500 characters. |
-| tool.condition | Condition | One of: Good, Worn, Needs repair | Required. Starts as Good. People can choose otherwise. |
+| tool.condition | Condition | One of: Good, Worn, Needs repair | Required. Starts as Good. People can choose otherwise. Broken is no longer offered, and ones that have it keep it. Lost is deleted: during the upgrade, ones that have it become Needs repair. |
 | tool.loan-days | Loan days | Whole number | Required. Between 1 and 28. Starts as 7. People can choose otherwise. |
-| tool.weight | Weight in kilograms | Number | Optional. Up to 1 decimal place. Between 0 and 100. |
+| tool.weight | Weight in kilograms | Number | Existing data it refuses is fixed during the upgrade: a weight written in words becomes the number it says. Optional. Up to 1 decimal place. Between 0 and 100. |
 | tool.categories | Categories | Links to Category | Optional. Removing a linked Category removes the link. |
 | tool.added-at | Added | Date and time | Given by the app: when it was added. |
 

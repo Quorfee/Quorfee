@@ -167,6 +167,7 @@ public sealed record RequirementsModel(
             json.WriteBoolean("many", detail.Many ?? false);
         }
 
+        WriteExistingData(json, detail.ExistingData);
         json.WriteStartArray("rules");
         foreach (var rule in detail.Rules)
         {
@@ -209,6 +210,11 @@ public sealed record RequirementsModel(
                     break;
                 case DetailRules.WhenLinkedRemoved:
                     json.WriteString("then", rule.Then);
+                    break;
+                case DetailRules.RemovedChoice:
+                    json.WriteString("choice", rule.Choice);
+                    json.WriteString("stage", rule.Stage);
+                    Optional(json, "how", rule.How);
                     break;
                 default:
                     break;
@@ -271,7 +277,11 @@ public sealed record RequirementsThing(string Id, string Name, string? Descripti
 /// <param name="Options">For a one-of: its choices, in the order people see them.</param>
 /// <param name="To">For a link: the id of the thing it links to.</param>
 /// <param name="Many">For a link: whether it links to any number of that thing.</param>
-public sealed record RequirementsDetail(string Id, string Name, string Kind, IReadOnlyList<string>? Options, string? To, bool? Many, IReadOnlyList<DetailRule> Rules);
+public sealed record RequirementsDetail(string Id, string Name, string Kind, IReadOnlyList<string>? Options, string? To, bool? Many, IReadOnlyList<DetailRule> Rules)
+{
+    /// <summary>What happens to data already kept when the detail's kind changes, when it says (language 1.1).</summary>
+    public ExistingData? ExistingData { get; init; }
+}
 
 /// <summary>
 /// One of a detail's rules. <see cref="Rule"/> names it, as in <see cref="DetailRules"/>, and only the values that rule
@@ -314,6 +324,15 @@ public sealed record DetailRule(string Id, string Rule)
 
     /// <summary>What happens to data already kept that the rule now refuses, when it says.</summary>
     public ExistingData? ExistingData { get; init; }
+
+    /// <summary>For removed-choice: the choice a one-of no longer offers.</summary>
+    public string? Choice { get; init; }
+
+    /// <summary>For removed-choice: <c>deactivated</c>, <c>archived</c> or <c>deleted</c>.</summary>
+    public string? Stage { get; init; }
+
+    /// <summary>For removed-choice, deleted: what the upgrade does to the ones that have it, in the users' words.</summary>
+    public string? How { get; init; }
 }
 
 /// <summary>A starting value: a text or one of a one-of's options (<see cref="Text"/>), or a number (<see cref="Number"/>).</summary>
@@ -358,4 +377,8 @@ public static class DetailRules
     public const string StartsAs = "starts-as";
     public const string GivenByApp = "given-by-app";
     public const string WhenLinkedRemoved = "when-linked-removed";
+    public const string RemovedChoice = "removed-choice";
+
+    /// <summary>The stages of a removed choice, in the order they go (language 1.1).</summary>
+    public static readonly IReadOnlyList<string> Stages = ["deactivated", "archived", "deleted"];
 }

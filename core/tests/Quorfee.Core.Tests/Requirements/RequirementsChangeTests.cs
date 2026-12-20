@@ -98,18 +98,88 @@ public sealed class RequirementsChangeTests
         Assert.Empty(comparison.Tightenings);
     }
 
+    private const string Sizes = "| item.size | Size | One of: Small, Large, Huge | Required. |";
+
+    private static string Size(string rest) => $"| item.size | Size | One of: Small, Large | Required.{rest} |";
+
+    private const string Deactivated = " Huge is no longer offered, and ones that have it keep it.";
+    private const string Archived = " Huge is archived, and ones that have it must be changed soon.";
+    private const string Deleted = " Huge is deleted: during the upgrade, ones that have it become Large.";
+
+    [Fact]
+    public void Refuses_a_removed_choice_with_no_stage_and_raises_an_informer_with_the_three_stages()
+    {
+        var comparison = Compare(Join(NameRow, Sizes), Join(NameRow, Size("")));
+
+        var problem = Assert.Single(comparison.Problems);
+        Assert.Equal("tightened-without-clause", problem.Code);
+        Assert.Contains("no longer offers Huge", problem.Message, StringComparison.Ordinal);
+        var informer = Assert.Single(comparison.Informers);
+        Assert.Equal(["deactivated", "archived", "deleted"], informer.Options.Select(o => o.Choice));
+        Assert.Equal("deactivated", informer.Recommendation);
+        Assert.StartsWith("Huge is no longer offered", informer.Options[0].Sentence, StringComparison.Ordinal);
+    }
+
     [Theory]
-    [InlineData("| item.size | Size | One of: Small, Large, Huge | Required. |", "| item.size | Size | One of: Small, Large | Required. |", "no longer has the choice Huge")]
-    [InlineData("| item.size | Size | Text | Required. One line. |", "| item.size | Size | Whole number | Required. |", "its kind changed")]
-    public void Refuses_a_tightening_the_language_has_no_place_for_a_clause_about(string before, string after, string what)
+    [InlineData(Deactivated, "deactivated")]
+    [InlineData(Archived, "archived")]
+    [InlineData(Deleted, "deleted")]
+    public void Accepts_a_removed_choice_at_any_stage(string sentence, string stage)
+    {
+        var comparison = Compare(Join(NameRow, Sizes), Join(NameRow, Size(sentence)));
+
+        Assert.True(comparison.Accepted, string.Join("\n", comparison.Problems));
+        Assert.Equal(stage, Assert.Single(comparison.Tightenings).Stage);
+    }
+
+    [Theory]
+    [InlineData(Deactivated, Archived, true)]
+    [InlineData(Archived, Deleted, true)]
+    [InlineData(Deactivated, Deleted, true)]
+    [InlineData(Archived, Deactivated, false)]
+    [InlineData(Deleted, Archived, false)]
+    [InlineData(Deleted, "", true)]
+    [InlineData(Archived, "", false)]
+    [InlineData(Deactivated, "", false)]
+    public void Moves_a_removed_choice_forward_only_and_keeps_its_sentence_until_it_is_deleted(string before, string after, bool accepted)
+    {
+        var comparison = Compare(Join(NameRow, Size(before)), Join(NameRow, Size(after)));
+
+        Assert.Equal(accepted, comparison.Accepted);
+        if (!accepted)
+        {
+            Assert.Contains(Assert.Single(comparison.Problems).Code, new[] { "stage-backwards", "removed-choice-dropped" });
+        }
+    }
+
+    [Theory]
+    [InlineData(Deactivated)]
+    [InlineData(Archived)]
+    [InlineData(Deleted)]
+    public void Accepts_a_removed_choice_offered_again(string before) =>
+        Assert.True(Compare(Join(NameRow, Size(before)), Join(NameRow, Sizes)).Accepted);
+
+    [Theory]
+    [InlineData("| item.size | Size | Text | Required. One line. |", "| item.size | Size | Whole number | Required. |", "changed its kind")]
+    [InlineData("| item.box | Box | Links to Item | Optional. Removing a linked Item removes the link. |", "| item.box | Box | Link to Item | Optional. Removing a linked Item removes the link. |", "links to one Item where it linked to many")]
+    public void Refuses_a_change_of_kind_with_no_clause_and_accepts_one_that_opens_the_rules(string before, string after, string what)
     {
         var comparison = Compare(Join(NameRow, before), Join(NameRow, after));
 
         var problem = Assert.Single(comparison.Problems);
-        Assert.Equal("tightened-without-place", problem.Code);
+        Assert.Equal("tightened-without-clause", problem.Code);
         Assert.Contains(what, problem.Message, StringComparison.Ordinal);
-        Assert.Empty(comparison.Informers);
+        Assert.Contains("first sentence of its Rules cell", Assert.Single(comparison.Informers).Limit, StringComparison.Ordinal);
+
+        var cells = after.Split(" | ");
+        cells[3] = "Existing data it refuses is kept as it is. " + cells[3];
+        var withClause = Compare(Join(NameRow, before), Join(NameRow, string.Join(" | ", cells)));
+        Assert.True(withClause.Accepted, string.Join("\n", withClause.Problems));
     }
+
+    [Fact]
+    public void Finds_nothing_tightened_when_a_whole_number_becomes_a_number() =>
+        Assert.Empty(Compare(Join(NameRow, "| item.count | Count | Whole number | Optional. |"), Join(NameRow, "| item.count | Count | Number | Optional. Up to 1 decimal place. |")).Tightenings);
 
     [Fact]
     public void Asks_whoever_changed_a_rule_of_its_own_to_judge_it()

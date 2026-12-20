@@ -27,6 +27,8 @@ public sealed class RequirementsCheckTests
     [InlineData("| item.count | Count | Whole number | Required. No two the same, ignoring upper and lower case. |", "ignoring-case")]
     [InlineData("| item.size | Size | One of: Small, Large | Required. Starts as Huge. People can choose otherwise. |", "starts-as")]
     [InlineData("| box.name | Name | Text | Required. One line. |", "detail-id")]
+    [InlineData("| item.size | Size | One of: Small, Large | Required. Large is no longer offered, and ones that have it keep it. |", "removed-choice-offered")]
+    [InlineData("| item.size | Size | One of: Small, Large | Required. Huge is no longer offered, and ones that have it keep it. Huge is archived, and ones that have it must be changed soon. |", "rule-twice")]
     public void Refuses_a_detail_that_breaks_a_rule_the_schema_cant_express(string row, string code)
     {
         var result = Read(Document(NameRow + "\n" + row));

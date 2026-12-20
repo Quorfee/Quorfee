@@ -21,7 +21,7 @@ public static partial class RequirementsCheck
         ["number"] = [DetailRules.Required, DetailRules.Between, DetailRules.DecimalPlaces, DetailRules.NoTwoTheSame, DetailRules.StartsAs],
         ["date"] = [DetailRules.Required, DetailRules.NoTwoTheSame, DetailRules.GivenByApp],
         ["date-and-time"] = [DetailRules.Required, DetailRules.GivenByApp],
-        ["one-of"] = [DetailRules.Required, DetailRules.StartsAs],
+        ["one-of"] = [DetailRules.Required, DetailRules.StartsAs, DetailRules.RemovedChoice],
         ["link"] = [DetailRules.Required, DetailRules.NoTwoTheSame, DetailRules.WhenLinkedRemoved],
     };
 
@@ -93,7 +93,8 @@ public static partial class RequirementsCheck
                 var rules = new Dictionary<string, DetailRule>(StringComparer.Ordinal);
                 foreach (var rule in detail.Rules)
                 {
-                    if (!rules.TryAdd(rule.Rule, rule))
+                    // A one-of has a removed-choice rule for each choice removed, each with its own id.
+                    if (!rules.TryAdd(rule.Rule == DetailRules.RemovedChoice ? rule.Id : rule.Rule, rule))
                     {
                         problem("rule-twice", rule.Id, $"{id} has its {rule.Rule} rule twice: a detail has each rule once");
                     }
@@ -147,6 +148,11 @@ public static partial class RequirementsCheck
                 if (rules.GetValueOrDefault(DetailRules.StartsAs) is { Value: { } start } && detail.Kind == "one-of" && detail.Options?.Contains(start.Text ?? "") != true)
                 {
                     problem("starts-as", id, $"{id}: starts as {start}, which isn't one of its choices");
+                }
+
+                foreach (var removed in detail.Rules.Where(r => r.Rule == DetailRules.RemovedChoice && detail.Options?.Contains(r.Choice ?? "") == true))
+                {
+                    problem("removed-choice-offered", removed.Id, $"{id}: {removed.Choice} is removed, so it isn't one of its choices; a choice offered again has no removal sentence");
                 }
 
                 if (detail.Kind != "link")
