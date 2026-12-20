@@ -31,3 +31,7 @@ ADR 0002 decided how requirements are written (structured Markdown, read by the 
 - **Explicit where the spike found drift**: one line or several, decimal places, defaults people can or can't change, what happens when a linked thing is removed, and the granularity of two people at once.
 - **A strict model.** It is written only by the core, so a field outside the schema is refused, and nothing technical can be added to it outside a Change.
 - **The trace with the samples, not the contract**, because the layout's dependency rule keeps sample-domain terms out of `contracts/`.
+
+## After approval
+
+- **20 December 2026, the owner's answers to the pull request's informers:** M4-01.T3 is folded into M4-01.T2 (Quorfee/Quorfee#140), which now implements M4-01.R5 as well as M4-01.R3; #273 is closed. The sample requirements the [trace](../samples/requirements-language-trace.md) adds are accepted as inputs to M4-07.
