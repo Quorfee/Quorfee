@@ -18,7 +18,8 @@ The quick start has three parts, and each has its own section for your platform:
 You need:
 
 - **A GitHub account**, to download the `quorfee` test build. It's free.
-- **Python 3**, any version still supported, to generate the instruction packs. Quorfee's CI uses 3.13. On Windows, install it from [python.org](https://www.python.org/downloads/) and use the `py` command it adds; the `python` command may open the Microsoft Store instead.
+- **Python 3**, any version from 3.10 still supported, to generate the instruction packs and to run the repository adapter. Quorfee's CI uses 3.13. On Windows, install it from [python.org](https://www.python.org/downloads/) and use the `py` command it adds; the `python` command may open the Microsoft Store instead.
+- **Git**, any recent version, on the PATH: `quorfee init` keeps your suite's history with it, through the repository adapter that comes beside the program. On Windows, install it from [git-scm.com](https://git-scm.com/downloads).
 - **A copy of this repository**: `git clone https://github.com/Quorfee/Quorfee`, or **Code → Download ZIP** on GitHub, unpacked.
 - **An AI tool**, already installed and signed in: [Claude Code](https://code.claude.com/docs), or [Visual Studio Code](https://code.visualstudio.com/) with GitHub Copilot. Each tool's own terms and plans apply; Quorfee needs nothing paid of its own.
 
@@ -56,7 +57,7 @@ The test builds are made by the [Native builds](https://github.com/Quorfee/Quorf
 
 A test build is kept for 14 days. If the latest green run on `main` has no artifacts left, anyone with write access can start a new run with **Run workflow**.
 
-The zip holds one folder, `quorfee-<target>`, with the `quorfee` program and a `bundle` folder beside it. Once unzipped, that folder is your **tool folder**. **Keep them together**: `quorfee init` installs the bundle it finds beside the program. So put the tool folder on your PATH, not the program alone.
+The zip holds one folder, `quorfee-<target>`, with the `quorfee` program and, beside it, a `bundle` folder and an `adapters` folder. Once unzipped, that folder is your **tool folder**. **Keep them together**: `quorfee init` installs the bundle it finds beside the program, and makes your suite repository with the repository adapter it finds there. So put the tool folder on your PATH, not the program alone.
 
 ### Windows
 
@@ -145,15 +146,14 @@ Note the full path of your AI tool's pack folder: you put it in the prompt in st
 
 ## 3. Pull in the stack from your AI tool
 
-Make your **suite folder**: a new, empty folder outside the Quorfee checkout. Make it a repository with the version control you use. For example, on Windows:
+Make your **suite folder**: a new, empty folder outside the Quorfee checkout. `quorfee init` makes it a repository, with the free repository adapter that comes beside the program, which keeps its history with Git on your own machine. For example, on Windows:
 
 ```powershell
 mkdir E:\my-suite
 cd E:\my-suite
-git init
 ```
 
-On macOS or Linux: `mkdir ~/my-suite && cd ~/my-suite && git init`. Then follow the section for your AI tool.
+On macOS or Linux: `mkdir ~/my-suite && cd ~/my-suite`. Then follow the section for your AI tool.
 
 Either way, the tool reads the pack from the pack folder, checks for `quorfee`, runs `quorfee --non-interactive init` in the suite folder, copies the pack's files into the suite folder without overwriting anything, and tells you what `quorfee status` reports. Nothing in the Quorfee checkout changes. If it says it can't find `quorfee`, it stops and changes nothing: see [If something goes wrong](#if-something-goes-wrong).
 
@@ -228,6 +228,8 @@ It shows the token once. The first token made on a machine is the owner's. Never
 | The AI tool asks to install `quorfee`, .NET or anything else | Say no. The pack tells it not to install anything without your say, and nothing needs installing: put the test build on your PATH (step 1) |
 | Visual Studio Code says it's in Restricted Mode | **Manage Workspace Trust**, and trust the folder |
 | `quorfee init` says the bundle is missing or invalid | The `bundle` folder must stay beside the program. Unzip the download again and keep the folder whole |
+| `quorfee init` says no repository adapter is installed | The `adapters` folder must stay beside the program too. Unzip the download again and keep the folder whole. The suite is still made, as a plain folder whose history isn't kept |
+| `quorfee init` fails because Git or Python isn't installed | The repository adapter needs both on the PATH (see [Before you start](#before-you-start)). Install them, open a new terminal, and run it again: a failed `init` leaves the folder as it was |
 | macOS says the program can't be opened because the developer can't be verified | Run the `xattr` line from the macOS steps |
 | `permission denied` on macOS or Linux | Run the `chmod` line from your platform's steps |
 | `quorfee init` refuses because a bundle or `suite.md` is already there | The folder is already a suite. Run `quorfee status` instead |

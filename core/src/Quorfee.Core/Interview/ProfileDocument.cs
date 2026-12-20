@@ -23,21 +23,32 @@ public static class ProfileDocument
         "The owner's answers to Quorfee's setup interview: who the suite is for, the adapter chosen for each capability, " +
         "and the other suite-level choices. Change it only through a Change.\n";
 
-    /// <summary>Renders the record as a profile document.</summary>
-    public static string Render(InterviewRecord record)
+    /// <summary>
+    /// Renders the record as a profile document. <paramref name="kept"/> are bindings already in the profile, which
+    /// <c>quorfee init</c> provisioned with: they are kept, and a question for one of their capabilities, whose id
+    /// <paramref name="capabilities"/> maps to it, is neither answered again nor left to ask later.
+    /// </summary>
+    public static string Render(InterviewRecord record, IReadOnlyDictionary<string, string>? kept = null, IReadOnlyDictionary<string, string>? capabilities = null)
     {
+        kept ??= new Dictionary<string, string>();
+        bool Bound(string questionId) => capabilities is not null && capabilities.TryGetValue(questionId, out var c) && kept.ContainsKey(c);
         var text = new StringBuilder("---\n");
         text.Append("format: ").Append(Format).Append('\n');
         text.Append("interview: ").Append(FrontMatter.Quote(record.FlowId)).Append('\n');
         text.Append("owner-type: ").Append(FrontMatter.Quote(record.OwnerType)).Append('\n');
 
-        var adapters = record.Answers.Where(a => a.Kind == AnswerKind.Adapter).ToList();
+        var adapters = new SortedDictionary<string, string>(kept.ToDictionary(), StringComparer.Ordinal);
+        foreach (var a in record.Answers.Where(a => a.Kind == AnswerKind.Adapter && !kept.ContainsKey(a.Capability!)))
+        {
+            adapters[a.Capability!] = a.Values[0];
+        }
+
         if (adapters.Count > 0)
         {
             text.Append("adapters:\n");
-            foreach (var a in adapters)
+            foreach (var (capability, adapter) in adapters)
             {
-                text.Append("  ").Append(a.Capability).Append(": ").Append(FrontMatter.Quote(a.Values[0])).Append('\n');
+                text.Append("  ").Append(capability).Append(": ").Append(FrontMatter.Quote(adapter)).Append('\n');
             }
         }
 
@@ -66,9 +77,10 @@ public static class ProfileDocument
             }
         }
 
-        if (record.AskLater.Count > 0)
+        var askLater = record.AskLater.Where(q => !Bound(q)).ToList();
+        if (askLater.Count > 0)
         {
-            text.Append("ask-later: ").Append(List(record.AskLater)).Append('\n');
+            text.Append("ask-later: ").Append(List(askLater)).Append('\n');
         }
 
         return text.Append("---\n").Append(Body).ToString();

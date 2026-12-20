@@ -10,10 +10,13 @@ public enum ProfileState
     /// <summary>There is no <c>profile.md</c>.</summary>
     Missing,
 
-    /// <summary>There is a <c>profile.md</c>, but it is the placeholder: it has no front matter.</summary>
+    /// <summary>
+    /// There is a <c>profile.md</c>, but the setup interview hasn't written it: it is the placeholder, or holds only
+    /// the bindings <c>quorfee init</c> provisioned with.
+    /// </summary>
     NotSetUp,
 
-    /// <summary>There is a <c>profile.md</c> with front matter.</summary>
+    /// <summary>There is a <c>profile.md</c> the setup interview wrote: its front matter has an <c>interview</c> field.</summary>
     SetUp,
 }
 
@@ -71,6 +74,6 @@ public sealed class PlaceholderProfileInterview : IProfileInterview
 
         // The folder is the suite repository the person running Quorfee chose, and the file name is fixed, so
         // this isn't traversal.
-        return FrontMatter.StartsWithFence(File.ReadAllText(path)) ? ProfileState.SetUp : ProfileState.NotSetUp; // nosemgrep
+        return ProfileBindings.IsSetUp(File.ReadAllText(path)) ? ProfileState.SetUp : ProfileState.NotSetUp; // nosemgrep
     }
 }

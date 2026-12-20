@@ -9,5 +9,12 @@
     "largest-file-bytes": null,
     "binary-files": true,
     "offline": true
+  },
+  "own-folders": [".history"],
+  "package": {
+    "id": "quorfee-test/plain-folder",
+    "name": "A plain folder with a change log (for tests only)",
+    "free": true,
+    "run": [["py", "-3", "./adapter.py"], ["python3", "./adapter.py"], ["python", "./adapter.py"]]
   }
 }

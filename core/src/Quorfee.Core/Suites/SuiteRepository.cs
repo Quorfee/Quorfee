@@ -4,6 +4,7 @@
 
 using Quorfee.Core.Apps;
 using Quorfee.Core.Bundles;
+using Quorfee.Core.Repositories;
 
 namespace Quorfee.Core.Suites;
 
@@ -39,7 +40,16 @@ public sealed record SuiteReport(
 {
     /// <summary>The suite's apps, inside it and standalone, sorted by id (M2-07.R4). Empty when it has none.</summary>
     public IReadOnlyList<SuiteApp> Apps { get; init; } = [];
+
+    /// <summary>The repository adapter the profile binds, and whether it is installed; null when it binds none.</summary>
+    public SuiteRepositoryAdapter? RepositoryAdapter { get; init; }
 }
+
+/// <summary>The repository adapter a suite's profile binds (M2-07.R1).</summary>
+/// <param name="Id">The adapter's id, as the profile binds it.</param>
+/// <param name="Name">Its name, when it is installed.</param>
+/// <param name="Installed">Whether it is installed where quorfee looks for adapters.</param>
+public sealed record SuiteRepositoryAdapter(string Id, string? Name, bool Installed);
 
 /// <summary>One of a suite's apps, as <c>quorfee status</c> shows it.</summary>
 /// <param name="Id">The app's id.</param>
@@ -49,8 +59,8 @@ public sealed record SuiteReport(
 public sealed record SuiteApp(string Id, bool Standalone, string? SuiteVersion, string? Location);
 
 /// <summary>
-/// Makes a folder a suite repository and reports on one (M1-02.R1, ADR 0009). Until the repository capability
-/// lands (M2-07), the folder is the repository: nothing is provisioned through an adapter.
+/// Makes a folder a suite repository and reports on one (M1-02.R1, ADR 0009), provisioned through the repository
+/// adapter the owner prefers or, with no preference, the free one on their own machine (M2-07.R2).
 /// </summary>
 public sealed class SuiteRepository
 {
@@ -60,11 +70,17 @@ public sealed class SuiteRepository
     /// <summary>The notice for a profile that isn't set up.</summary>
     public const string ProfileNotSetUp = "The profile isn't set up yet. Run quorfee interview in a terminal to answer Quorfee's setup interview, which writes it.";
 
-    public SuiteRepository(string root)
+    /// <param name="root">The repository's folder.</param>
+    /// <param name="installed">The repository adapters installed where quorfee looks for them, for reports.</param>
+    public SuiteRepository(string root, IReadOnlyList<InstalledAdapter>? installed = null)
     {
         Root = Path.GetFullPath(root);
         Installer = new BundleInstaller(Root);
+        Installed = installed ?? [];
     }
+
+    /// <summary>The repository adapters installed where quorfee looks for them.</summary>
+    public IReadOnlyList<InstalledAdapter> Installed { get; }
 
     /// <summary>The repository's folder.</summary>
     public string Root { get; }
@@ -74,12 +90,49 @@ public sealed class SuiteRepository
 
     private string SuiteFile => Path.Combine(Root, SuiteContract.FileName);
 
+    private string ProfileFile => Path.Combine(Root, PlaceholderProfileInterview.FileName);
+
+    /// <summary>The repository adapter the profile binds, by its id; null when it binds none.</summary>
+    public string? BoundAdapter() =>
+        File.Exists(ProfileFile) && ProfileBindings.Read(File.ReadAllText(ProfileFile)).TryGetValue(ProfileBindings.Repository, out var id) ? id : null;
+
+    /// <summary>
+    /// Exports the whole repository, history included, through its adapter, in the neutral history format, into
+    /// <paramref name="to"/> (M2-07.R2). Changes nothing in the repository.
+    /// </summary>
+    public (SuiteOutcome Outcome, IReadOnlyList<SuiteProblem> Problems, IReadOnlyList<string> Notices) Export(InstalledAdapter adapter, string to)
+    {
+        var exported = adapter.Open().Export(Root, to);
+        return exported.Status switch
+        {
+            AdapterStatus.Done => (SuiteOutcome.Done, [], [$"Exported {exported.Value.Changes} changes and {exported.Value.Proposals} proposals to {to}, in the neutral history format.", .. exported.Informers.Select(i => i.ToString())]),
+            AdapterStatus.Failed => (SuiteOutcome.Failed, [new("export-failed", null, $"The repository adapter {adapter.Package.Id} couldn't export the repository: {exported.Reason}")], []),
+            _ => (SuiteOutcome.Refused, [new("export-refused", null, exported.Status == AdapterStatus.NeedsChoice ? string.Join(" ", exported.Informers) : exported.Reason!)], []),
+        };
+    }
+
+    // Every file in the folder, but those in the adapter's own folders, to be recorded as they are now.
+    private List<RepositoryFileChange> FilesToRecord(RepositoryDeclaration declaration)
+    {
+        var own = declaration.OwnFolders.ToHashSet(StringComparer.Ordinal);
+        return [.. Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(Root, f).Replace('\\', '/'))
+            .Where(p => !own.Contains(p.Split('/')[0]))
+            .Order(StringComparer.Ordinal)
+            .Select(p => new RepositoryFileChange(p, File.ReadAllBytes(Path.Combine(Root, p))))];
+    }
+
     /// <summary>
     /// Makes the folder a suite repository: installs the release, writes <c>suite.md</c>, makes the suite's folders
     /// and starts the profile interview. Refused, writing nothing, if the folder is already a suite or the release,
     /// name or id isn't allowed. If a step fails part-way, everything this call made is removed again.
     /// </summary>
-    public SuiteReport Init(string releaseDirectory, string name, string id, IProfileInterview interview)
+    /// <remarks>
+    /// With an <paramref name="adapter"/>, the suite repository is provisioned through it (M2-07.R2): its binding is
+    /// written to the profile before the interview starts, and every file in the folder but the adapter's own is
+    /// recorded as the first change, by <paramref name="by"/>. Without one, the folder is the repository.
+    /// </remarks>
+    public SuiteReport Init(string releaseDirectory, string name, string id, IProfileInterview interview, InstalledAdapter? adapter = null, RepositoryActor? by = null)
     {
         var problems = new List<SuiteProblem>();
         if (!SuiteContract.IsName(name))
@@ -101,6 +154,11 @@ public sealed class SuiteRepository
             problems.Add(new("already-installed", BundleContract.InstallFolder, "This folder already has a bundle installed. Use quorfee status to see it, or quorfee upgrade to change it."));
         }
 
+        if (adapter is not null && File.Exists(ProfileFile))
+        {
+            problems.Add(new("profile-exists", PlaceholderProfileInterview.FileName, $"This folder already has a {PlaceholderProfileInterview.FileName}, so the repository adapter can't be recorded in it. Move it aside, or make the suite in another folder."));
+        }
+
         var release = BundleTree.CheckRelease(releaseDirectory);
         problems.AddRange(release.Problems.Select(p => new SuiteProblem(p.Code, p.Path is null ? releaseDirectory : Path.Combine(releaseDirectory, p.Path), $"The bundle release can't be installed: {p.Message}")));
         if (problems.Count > 0)
@@ -109,6 +167,7 @@ public sealed class SuiteRepository
         }
 
         var made = new List<string>();
+        var before = Directory.Exists(Root) ? Directory.EnumerateFileSystemEntries(Root).ToHashSet(StringComparer.Ordinal) : null;
         try
         {
             if (!Directory.Exists(Root))
@@ -143,18 +202,39 @@ public sealed class SuiteRepository
                 made.Add(folder);
             }
 
-            var profile = Path.Combine(Root, PlaceholderProfileInterview.FileName);
-            if (!File.Exists(profile))
+            if (!File.Exists(ProfileFile))
             {
-                made.Add(profile);
+                made.Add(ProfileFile);
+            }
+
+            if (adapter is not null)
+            {
+                // Provisioned before the profile is written (M2-07.R2): the binding goes in first, and the interview keeps it.
+                File.WriteAllText(ProfileFile, ProfileBindings.RenderBindingsOnly(new Dictionary<string, string> { [ProfileBindings.Repository] = adapter.Package.Id }), new System.Text.UTF8Encoding(false));
             }
 
             var started = interview.Start(Root);
-            return Report(SuiteOutcome.Done, null, [], started.State == ProfileState.SetUp ? started.Notices : [.. started.Notices, ProfileNotSetUp]);
+            var notices = started.State == ProfileState.SetUp ? started.Notices : [.. started.Notices, ProfileNotSetUp];
+            if (adapter is null)
+            {
+                return Report(SuiteOutcome.Done, null, [], notices);
+            }
+
+            var recorded = adapter.Open().Record(Root, by ?? RepositoryActor.Person(Environment.UserName), "Make the suite repository.", FilesToRecord(adapter.Declaration));
+            if (!recorded.Done)
+            {
+                Undo(made);
+                UndoNew(before);
+                var why = recorded.Status == AdapterStatus.NeedsChoice ? string.Join(" ", recorded.Informers) : recorded.Reason;
+                return Report(SuiteOutcome.Failed, null, [new("repository-failed", null, $"The repository adapter {adapter.Package.Id} couldn't record the suite, so what was made was removed again: {why}")], []);
+            }
+
+            return Report(SuiteOutcome.Done, null, [], [.. notices, .. recorded.Informers.Select(i => i.ToString())]);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             Undo(made);
+            UndoNew(before);
             return Report(SuiteOutcome.Failed, null, [new("step-failed", null, $"Making the suite repository failed part-way, and what was made was removed again: {e.Message}")], []);
         }
     }
@@ -224,6 +304,9 @@ public sealed class SuiteRepository
             checkSuite ? [.. notices, .. appNotices] : notices)
         {
             Apps = apps,
+            RepositoryAdapter = BoundAdapter() is { } bound
+                ? new SuiteRepositoryAdapter(bound, Installed.FirstOrDefault(a => a.Package.Id == bound)?.Package.Name, Installed.Any(a => a.Package.Id == bound))
+                : null,
         };
     }
 
@@ -278,6 +361,17 @@ public sealed class SuiteRepository
         }
 
         return ([.. apps.OrderBy(a => a.Id, StringComparer.Ordinal)], problems, notices);
+    }
+
+    // Removes what a step left at the repository's root that wasn't there before it, such as an adapter's own store.
+    private void UndoNew(HashSet<string>? before)
+    {
+        if (before is null || !Directory.Exists(Root))
+        {
+            return;
+        }
+
+        Undo([.. Directory.EnumerateFileSystemEntries(Root).Where(e => !before.Contains(e))]);
     }
 
     // Removes what a failed step made, newest first. Best effort: what can't be removed is left, and a later

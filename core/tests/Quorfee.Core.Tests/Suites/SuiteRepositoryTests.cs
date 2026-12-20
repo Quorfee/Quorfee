@@ -60,7 +60,7 @@ public sealed class SuiteRepositoryTests : IDisposable
     {
         var root = scratch.Make("existing");
         File.WriteAllText(Path.Combine(root, "notes.txt"), "mine\n");
-        File.WriteAllText(Path.Combine(root, "profile.md"), "---\nformat: profile/1\n---\n# Already here\n");
+        File.WriteAllText(Path.Combine(root, "profile.md"), "---\nformat: profile/1\ninterview: \"setup\"\nowner-type: \"individual\"\n---\n# Already here\n");
         Directory.CreateDirectory(Path.Combine(root, "rules"));
         File.WriteAllText(Path.Combine(root, "rules", "a-rule.md"), "# A rule\n");
 
@@ -68,7 +68,7 @@ public sealed class SuiteRepositoryTests : IDisposable
 
         Assert.Equal(SuiteOutcome.Done, report.Outcome);
         Assert.Equal("mine\n", File.ReadAllText(Path.Combine(root, "notes.txt")));
-        Assert.Equal("---\nformat: profile/1\n---\n# Already here\n", File.ReadAllText(Path.Combine(root, "profile.md")));
+        Assert.Equal("---\nformat: profile/1\ninterview: \"setup\"\nowner-type: \"individual\"\n---\n# Already here\n", File.ReadAllText(Path.Combine(root, "profile.md")));
         Assert.Equal("# A rule\n", File.ReadAllText(Path.Combine(root, "rules", "a-rule.md")));
         Assert.Equal(ProfileState.SetUp, report.Profile);
         Assert.Empty(report.Notices);
@@ -181,7 +181,7 @@ public sealed class SuiteRepositoryTests : IDisposable
         repository.Init(release, "Profile", "profile", new PlaceholderProfileInterview());
         Assert.Equal(ProfileState.NotSetUp, repository.Status().Profile);
 
-        File.WriteAllText(Path.Combine(root, "profile.md"), "---\nformat: profile/1\n---\n");
+        File.WriteAllText(Path.Combine(root, "profile.md"), "---\nformat: profile/1\ninterview: \"setup\"\nowner-type: \"individual\"\n---\n");
         Assert.Equal(ProfileState.SetUp, repository.Status().Profile);
         Assert.Empty(repository.Status().Notices);
 

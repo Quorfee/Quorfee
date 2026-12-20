@@ -12,7 +12,7 @@
     },
     "command": {
       "description": "The command that ran. `quorfee` alone, or a command line that names no command, is `none`.",
-      "enum": ["init", "interview", "status", "check", "upgrade", "change", "decision", "log", "serve", "token", "chat", "none"]
+      "enum": ["init", "interview", "status", "check", "export", "upgrade", "change", "decision", "log", "serve", "token", "chat", "none"]
     },
     "outcome": {
       "description": "What happened, matching the exit code (README.md, Exit codes).",
@@ -41,8 +41,18 @@
       }
     },
     "profile": {
-      "description": "Whether the suite's profile is set up: `missing` when there is no profile.md, `not-set-up` when it is the placeholder `quorfee init` writes, `set-up` otherwise.",
+      "description": "Whether the suite's profile is set up: `missing` when there is no profile.md, `not-set-up` when the setup interview hasn't written it yet (the placeholder, or only the bindings `quorfee init` provisioned with), `set-up` otherwise.",
       "enum": ["missing", "not-set-up", "set-up"]
+    },
+    "repository": {
+      "description": "From `status`, `init` and `export`: the repository adapter the profile binds for the suite repository. Absent when it binds none.",
+      "type": "object",
+      "required": ["adapter", "installed"],
+      "properties": {
+        "adapter": { "description": "The adapter's id, as the profile binds it.", "type": "string" },
+        "name": { "description": "The adapter's name, in plain words, when it is installed.", "type": "string" },
+        "installed": { "description": "Whether the adapter is installed where quorfee looks for it.", "type": "boolean" }
+      }
     },
     "apps": {
       "description": "From `status`: the suite's apps, those inside it under apps/ and the standalone app repositories its suite.md lists, sorted by id, each with the suite version it is on. Absent when the suite has none.",

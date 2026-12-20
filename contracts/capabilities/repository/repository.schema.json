@@ -30,7 +30,29 @@
       "description": "Where the repository is kept: on the owner's own machine, or by a hosted service.",
       "enum": ["owner-machine", "hosted"]
     },
-    "limits": { "$ref": "#/$defs/limits" }
+    "limits": { "$ref": "#/$defs/limits" },
+    "own-folders": {
+      "description": "Optional. Folders at the repository's root where the adapter keeps its own data, never the repository's files. The core leaves them out of what it records and scans. Absent: none.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[^/\\\\\\u0000-\\u001f\\u007f]+$", "not": { "enum": [".", ".."] } }
+    },
+    "package": {
+      "description": "Interim, until the adapter manifest (M4-03) holds it: who the adapter is and how its program is started. An adapter shipped beside the quorfee executable carries it, so quorfee can find and run it (the owner's choice, 20 December 2026, M2-07.T4).",
+      "type": "object",
+      "required": ["id", "name", "free", "run"],
+      "properties": {
+        "id": { "description": "The adapter's id, publisher and name, as the profile binds it.", "type": "string", "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*/[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$", "maxLength": 129 },
+        "name": { "description": "The adapter's name, in plain words, as an owner is shown it.", "$ref": "#/$defs/line" },
+        "free": { "description": "Whether the adapter, and what it wraps, cost nothing to buy or subscribe to.", "type": "boolean" },
+        "run": {
+          "description": "Ways to start the program, tried in order until one starts: each a program and its arguments, run with no shell. An argument that starts with ./ is a file inside the adapter's package, given to the program as its full path.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 1000 } }
+        }
+      }
+    }
   },
   "$defs": {
     "id": { "type": "string", "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$", "maxLength": 64 },

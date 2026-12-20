@@ -120,6 +120,12 @@ class TheCommandLine(unittest.TestCase):
         self._tmp.cleanup()
 
     def run_cli(self, *args: str) -> subprocess.CompletedProcess:
+        if "init" in args and "--bundle" in args and not any(a.startswith("--adapters") for a in args):
+            # These tests are of a suite repository that is a plain folder. A package may ship repository adapters
+            # beside the program, which init would provision with, so they name an empty folder of adapters instead.
+            # Provisioning through an adapter is tested in test_repository_provisioning.py.
+            (self.base / "no-adapters").mkdir(exist_ok=True)
+            args = (*args, "--adapters", str(self.base / "no-adapters"))
         # The command is the program under test, which the person running these tests names in QUORFEE_CLI, and
         # the arguments are this file's own. It runs from an argument list with no shell, so nothing is injected.
         result = subprocess.run(  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit

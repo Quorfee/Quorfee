@@ -108,11 +108,12 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - name: Package the binary with the bundle beside it
+      - name: Package the binary with the bundle and the repository adapter beside it
         run: |
-          mkdir -p "$PACKAGE"
+          mkdir -p "$PACKAGE/adapters/repository/git"
           cp "$WORK/publish/${{ matrix.exe }}" "$PACKAGE/"
           python scripts/bundle/build_bundle.py --version 0.0.0-dev --out "$PACKAGE/bundle"
+          cp adapters/repository/git/adapter.py adapters/repository/git/repository.json adapters/repository/git/README.md "$PACKAGE/adapters/repository/git/"
       - name: Check the Linux binary needs no newer glibc than the floor
         if: runner.os == 'Linux'
         run: |
@@ -167,7 +168,7 @@ jobs:
           tests=()
           while IFS= read -r test; do tests+=("$test"); done < <(find conformance -name 'test_*.py' | sort)
           python -m unittest "${tests[@]}"
-      - name: Make a suite repository with the bundle shipped beside the binary
+      - name: Make a suite repository with the bundle and repository adapter shipped beside the binary
         env:
           DOTNET_ROOT: ""
         run: |
@@ -175,12 +176,16 @@ jobs:
           "$quorfee" --non-interactive init --repository "$WORK/suite" --name "First suite"
           "$quorfee" status --repository "$WORK/suite"
           "$quorfee" --json status --repository "$WORK/suite" > "$WORK/status.json"
-          python - "$WORK/status.json" <<'EOF'
+          "$quorfee" export --repository "$WORK/suite" --to "$WORK/export"
+          python - "$WORK/status.json" "$WORK/export/history.json" <<'EOF'
           import json, sys
           status = json.load(open(sys.argv[1], encoding="utf-8"))
           assert status["outcome"] == "done" and status["bundle"]["valid"], status
           assert status["bundle"]["version"] == "0.0.0-dev", status
-          print("A valid suite repository, with the bundle that shipped beside the binary.")
+          assert status["repository"] == {"adapter": "quorfee/git", "name": "Git, on this machine", "installed": True}, status
+          history = json.load(open(sys.argv[2], encoding="utf-8"))
+          assert len(history["changes"]) == 1 and any(f["path"] == "suite.md" for f in history["changes"][0]["files"]), history
+          print("A valid suite repository, kept by the repository adapter that shipped beside the binary, and exported.")
           EOF
 
   # osx-arm64 only (decision 15). A job GitHub never gave a runner has no steps

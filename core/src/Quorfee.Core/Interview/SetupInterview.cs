@@ -27,7 +27,14 @@ public sealed class SetupInterview(IInterviewAsker asker, IAdapterCatalogue adap
 
         // The folder is the suite repository the person running Quorfee chose, and the file name is fixed, so this
         // isn't traversal.
-        return File.Exists(profile) && File.ReadAllText(profile) != PlaceholderProfileInterview.Placeholder; // nosemgrep
+        if (!File.Exists(profile))
+        {
+            return false;
+        }
+
+        // As above.
+        var text = File.ReadAllText(profile); // nosemgrep
+        return text != PlaceholderProfileInterview.Placeholder && !ProfileBindings.IsBindingsOnly(text);
     }
 
     public ProfileInterviewResult Start(string repositoryRoot)
@@ -68,8 +75,18 @@ public sealed class SetupInterview(IInterviewAsker asker, IAdapterCatalogue adap
             return new(PlaceholderProfileInterview.StateOf(repositoryRoot), [$"{e.Message} Nothing was saved."]);
         }
 
+        // The bindings quorfee init provisioned with are kept (the profile contract's rule 5). Choosing another
+        // adapter for one of them is a Change, so an answer that differs is left out, and the owner told.
         // As above: a fixed file name in the chosen suite repository.
-        File.WriteAllText(profile, ProfileDocument.Render(record), new System.Text.UTF8Encoding(false)); // nosemgrep
-        return new(ProfileState.SetUp, record.Notices);
+        var kept = File.Exists(profile) ? ProfileBindings.Read(File.ReadAllText(profile)) : new Dictionary<string, string>(); // nosemgrep
+        var notices = record.Answers
+            .Where(a => a.Kind == AnswerKind.Adapter && a.Capability is { } c && kept.TryGetValue(c, out var bound) && bound != a.Values[0])
+            .Select(a => $"The suite repository was made with {kept[a.Capability!]}, so it stays the profile's {a.Capability} adapter. Choosing {a.Values[0]} instead is a Change that moves the whole history.")
+            .ToList();
+        var capabilities = flow.Questions.Where(q => q.Answer.Capability is not null).ToDictionary(q => q.Id, q => q.Answer.Capability!, StringComparer.Ordinal);
+
+        // As above: a fixed file name in the chosen suite repository.
+        File.WriteAllText(profile, ProfileDocument.Render(record, kept, capabilities), new System.Text.UTF8Encoding(false)); // nosemgrep
+        return new(ProfileState.SetUp, [.. record.Notices, .. notices]);
     }
 }

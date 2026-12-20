@@ -4,7 +4,10 @@
   "title": "Quorfee profile (provisional)",
   "description": "The front matter of profile.md, format profile/1, as the setup interview writes it: the owner type, the adapter chosen for each capability, the other answers, the options planned for later and the questions left to ask later. Provisional: the profile's own Feature (M2-02) builds on it. The rules a schema can't express are in this contract's README.md.",
   "type": "object",
-  "required": ["format", "interview", "owner-type"],
+  "required": ["format"],
+  "dependentRequired": { "interview": ["owner-type"], "owner-type": ["interview"] },
+  "if": { "not": { "required": ["interview"] } },
+  "then": { "description": "A profile that isn't set up yet holds only the bindings quorfee init provisioned with (README.md, rule 5).", "propertyNames": { "enum": ["format", "adapters"] } },
   "properties": {
     "format": {
       "description": "The document's own format and major version.",

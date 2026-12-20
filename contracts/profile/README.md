@@ -16,8 +16,8 @@ Markdown with a front matter block, checked by [`profile.schema.json`](profile.s
 | Field | What it holds |
 |---|---|
 | `format` | Always `profile/1` for this version of the contract |
-| `interview` | The id of the flow that wrote it: `setup` |
-| `owner-type` | The owner type chosen, such as `organisation` or `individual` |
+| `interview` | The id of the flow that wrote it: `setup`. Absent until the setup interview has run (rule 5) |
+| `owner-type` | The owner type chosen, such as `organisation` or `individual`. Present exactly when `interview` is |
 | `adapters` | *Optional.* The capability bindings: for each capability, the id of the adapter chosen for it, `<publisher>/<name>` |
 | `answers` | *Optional.* Every other answer, under its question's id: a list of option ids for a choice, a list of one pattern id for a workflow question, or the owner's own words |
 | `planned` | *Optional.* The options wanted later, not at first, each with its `question`, its `option` and, if the owner gave one, `propose-at`: when to propose it |
@@ -31,6 +31,7 @@ The body is for people. Nothing in it is read by a machine.
 2. **A question's answer is in one place**: under `adapters` (by its capability), under `answers`, or in `ask-later`. A choice whose other options are planned keeps only the options to start with under `answers`.
 3. **A profile that is set up changes only through a Change.** The setup interview writes it once, and refuses to run again once it is set up.
 4. **Unknown fields are ignored** by a reader, so a later minor version, or M2-02, can add optional fields. A new major version changes `format`.
+5. **Before the interview, only the bindings `init` provisioned with.** `quorfee init` provisions the suite repository through a repository adapter before the profile is written (M2-07.R2), and records that binding under `adapters` in a profile with no `interview` field: a profile that isn't set up yet, holding `format` and `adapters` and nothing else. The setup interview, when it runs, keeps every binding already there, and adds the rest of the profile around it. Choosing another adapter for a bound capability later is a Change (for the repository, one that moves the whole history).
 
 ## Decisions made beyond the requirements
 

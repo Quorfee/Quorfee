@@ -4,6 +4,7 @@
 
 using System.Text;
 using Quorfee.Cli;
+using Quorfee.Core.Repositories;
 
 Console.OutputEncoding = new UTF8Encoding(false);
 
@@ -28,4 +29,5 @@ return CliApp.Run(args, new CliEnvironment(
     LogDirectory: Path.Combine(Path.GetTempPath(), "quorfee"))
 {
     Stop = stop.Token,
+    DefaultAdapters = Path.Combine(AppContext.BaseDirectory, InstalledAdapters.FolderName),
 });

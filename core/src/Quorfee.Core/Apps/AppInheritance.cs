@@ -2,7 +2,6 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-using System.Text.RegularExpressions;
 using Quorfee.Core.Bundles;
 using Quorfee.Core.Suites;
 
@@ -193,41 +192,7 @@ public static partial class AppInheritance
         }
     }
 
-    // A profile's capability bindings: the indented "capability: adapter" lines under its front matter's "adapters:"
-    // (contracts/profile). None when there is no profile, or it binds nothing.
-    private static Dictionary<string, string> Bindings(string profile)
-    {
-        var bindings = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (!File.Exists(profile))
-        {
-            return bindings;
-        }
-
-        var lines = File.ReadAllText(profile).Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
-        if (lines.Length == 0 || lines[0] != "---")
-        {
-            return bindings;
-        }
-
-        var inAdapters = false;
-        for (var n = 1; n < lines.Length && lines[n] != "---"; n++)
-        {
-            if (!lines[n].StartsWith(' '))
-            {
-                inAdapters = lines[n].TrimEnd() == "adapters:";
-                continue;
-            }
-
-            var binding = Binding().Match(lines[n]);
-            if (inAdapters && binding.Success)
-            {
-                bindings[binding.Groups[1].Value] = binding.Groups[2].Value.Trim().Trim('"', '\'');
-            }
-        }
-
-        return bindings;
-    }
-
-    [GeneratedRegex("^ +([a-z][a-z0-9-]*): *(\\S.*)$", RegexOptions.CultureInvariant)]
-    private static partial Regex Binding();
+    // A profile's capability bindings (contracts/profile). None when there is no profile, or it binds nothing.
+    private static IReadOnlyDictionary<string, string> Bindings(string profile) =>
+        File.Exists(profile) ? ProfileBindings.Read(File.ReadAllText(profile)) : new Dictionary<string, string>();
 }
