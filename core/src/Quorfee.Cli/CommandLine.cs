@@ -16,6 +16,7 @@ internal sealed class CommandLine
         ["init"] = ["name", "id", "bundle", "app"],
         ["interview"] = [],
         ["status"] = [],
+        ["check"] = [],
         ["upgrade"] = ["bundle", "roll-back", "reinstall"],
         ["change"] = ["propose", "approve", "reject", "withdraw", "title", "why", "affects", "gate", "by", "drafted-by", "builds-on", "body"],
         ["decision"] = ["propose", "accept", "reject", "title", "gate", "by", "change", "supersedes", "body"],

@@ -20,7 +20,8 @@ quorfee --version
 |---|---|
 | `init` | Makes a folder a suite repository: installs the bundle under `.quorfee/`, writes `suite.md`, makes the suite's empty folders, and starts the profile interview |
 | `interview` | Runs the setup interview in a suite repository whose profile isn't set up yet, and writes `profile.md` from the answers. Needs a terminal |
-| `status` | Says what is in a suite repository: the suite, the installed bundle and whether it is valid, whether a roll back is possible, and whether the profile is set up |
+| `status` | Says what is in a suite repository: the suite, the installed bundle and whether it is valid, whether a roll back is possible, whether the profile is set up, and the suite version each of its apps is on |
+| `check` | Checks a suite or app repository: every app against what it inherits, and no secret or live data in it. Changes nothing |
 | `upgrade` | Moves the installed bundle to a newer release, or rolls back the last upgrade, or repairs a damaged installation |
 | `change` | Proposes a Change to the repository's governed files, or approves, rejects or withdraws one. Each step writes the Change record and adds its entry to the decision log ([change contract](../change/README.md), [decision contract](../decision/README.md)) |
 | `decision` | Proposes a governance or architecture decision, or accepts or rejects one. Accepting one that supersedes others makes them `superseded` in the same step. Each step writes the decision records and adds their entries to the decision log ([decision contract](../decision/README.md)) |
@@ -73,7 +74,15 @@ Until the adapter manifest (M4-03) and the workflow patterns (M3-03) land, nothi
 
 Reads the repository and changes nothing. It reports the suite from `suite.md`, the installed bundle with its version and integrity hash, whether the installation is valid, whether a roll back is possible, and whether the profile is set up.
 
+It also lists the suite's apps (M2-07.R4): each app inside the suite, under `apps/`, with the suite version its `app.md` says it is on, and each standalone app repository `suite.md` lists under `apps`. A standalone app's suite version is read through the suite's repository adapter, so until `status` reaches it through one, it is shown as not known here (`null`), with a notice. An `app.md` that can't be read is a problem.
+
 The outcome is `done` (exit 0) when there is a readable `suite.md` and a valid installation, and `problems` (exit 1) otherwise, with each problem listed.
+
+### `check`
+
+Reads the repository and changes nothing (M2-07.R3, M2-07.R5). In a suite repository, it checks `suite.md` and every app under `apps/` against the suite's files; in a standalone app repository (an `app.md` and no `suite.md`), the app against its inherited copy, with nothing needing the suite to be reachable ([app contract](../app/README.md)). In both, it looks for secrets and the owner's live data in every file. Each problem names the file; a secret's is never repeated.
+
+The outcome is `done` (exit 0) when it finds nothing, and `problems` (exit 1) otherwise. The checks a suite's own rules ask for are added by M2-04.
 
 ### `upgrade`
 

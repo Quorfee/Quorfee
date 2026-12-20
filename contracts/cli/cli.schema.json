@@ -12,7 +12,7 @@
     },
     "command": {
       "description": "The command that ran. `quorfee` alone, or a command line that names no command, is `none`.",
-      "enum": ["init", "interview", "status", "upgrade", "change", "decision", "log", "serve", "token", "chat", "none"]
+      "enum": ["init", "interview", "status", "check", "upgrade", "change", "decision", "log", "serve", "token", "chat", "none"]
     },
     "outcome": {
       "description": "What happened, matching the exit code (README.md, Exit codes).",
@@ -43,6 +43,23 @@
     "profile": {
       "description": "Whether the suite's profile is set up: `missing` when there is no profile.md, `not-set-up` when it is the placeholder `quorfee init` writes, `set-up` otherwise.",
       "enum": ["missing", "not-set-up", "set-up"]
+    },
+    "apps": {
+      "description": "From `status`: the suite's apps, those inside it under apps/ and the standalone app repositories its suite.md lists, sorted by id, each with the suite version it is on. Absent when the suite has none.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "where", "suiteVersion"],
+        "properties": {
+          "id": { "type": "string" },
+          "where": { "description": "`inside` the suite repository, or a `standalone` app repository.", "enum": ["inside", "standalone"] },
+          "suiteVersion": {
+            "description": "The suite version the app is on. null when it can't be read here: a standalone app's version is read through the suite's repository adapter, or an app's app.md can't be read.",
+            "type": ["string", "null"]
+          },
+          "location": { "description": "A standalone app's location, as suite.md lists it.", "type": "string" }
+        }
+      }
     },
     "caller": {
       "description": "From `token --name` or `token --revoke`: the caller made or withdrawn.",
