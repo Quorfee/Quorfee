@@ -1,0 +1,111 @@
+{
+  "format": "repository-history/1",
+  "exported-at": "2026-12-20T12:00:00Z",
+  "changes": [
+    {
+      "id": "c1",
+      "parents": [],
+      "by": {
+        "kind": "person",
+        "name": "Sam Example"
+      },
+      "time": "2026-12-01T09:00:00Z",
+      "why": "Start the suite.",
+      "files": [
+        {
+          "path": "suite.md",
+          "action": "write",
+          "sha256": "28b2d86f9e3ffb360918fe11de4a742ac53fe2eee8195702e11931cf4cf71152"
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "parents": [
+        "c1"
+      ],
+      "by": {
+        "kind": "ai-role",
+        "role": "architect",
+        "provider": "example-provider",
+        "model": "example-model-1"
+      },
+      "time": "2026-12-02T10:30:00Z",
+      "why": "Add a rule that every change is reviewed.",
+      "files": [
+        {
+          "path": "rules/review-every-change.md",
+          "action": "write",
+          "sha256": "9cd614ed58daf3a6943dc2314f77e1b1e5cca44d0ffceddcad4557f1e51095c1"
+        },
+        {
+          "path": "suite.md",
+          "action": "write",
+          "sha256": "fbf3ddec158d3b69f8f2e86c1da2e282c83c01f15ecbeeb68b747ccb7c3053b6"
+        }
+      ],
+      "accepted": {
+        "proposal": "p1",
+        "by": {
+          "kind": "person",
+          "name": "Sam Example"
+        },
+        "gate": "approve-suite-change",
+        "change": "0001"
+      }
+    }
+  ],
+  "proposals": [
+    {
+      "id": "p1",
+      "by": {
+        "kind": "ai-role",
+        "role": "architect",
+        "provider": "example-provider",
+        "model": "example-model-1"
+      },
+      "time": "2026-12-02T09:00:00Z",
+      "why": "Add a rule that every change is reviewed.",
+      "base": "c1",
+      "state": "accepted",
+      "files": [
+        {
+          "path": "rules/review-every-change.md",
+          "action": "write",
+          "sha256": "9cd614ed58daf3a6943dc2314f77e1b1e5cca44d0ffceddcad4557f1e51095c1"
+        },
+        {
+          "path": "suite.md",
+          "action": "write",
+          "sha256": "fbf3ddec158d3b69f8f2e86c1da2e282c83c01f15ecbeeb68b747ccb7c3053b6"
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "by": {
+        "kind": "person",
+        "name": "Sam Example"
+      },
+      "time": "2026-12-03T14:00:00Z",
+      "why": "Try a theme.",
+      "base": "c2",
+      "state": "withdrawn",
+      "files": [
+        {
+          "path": "theme/theme.md",
+          "action": "write",
+          "sha256": "533ecdf9ec558eb7a0395c518f4f7de44fddb1e71155d9932bfdca72ccda77aa"
+        }
+      ],
+      "withdrawn": {
+        "by": {
+          "kind": "person",
+          "name": "Sam Example"
+        },
+        "time": "2026-12-04T08:15:00Z",
+        "why": "Not needed yet."
+      }
+    }
+  ]
+}

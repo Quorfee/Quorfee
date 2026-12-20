@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:quorfee:contract:app/1",
+  "title": "Quorfee app description",
+  "description": "The front matter of an app's app.md, format app/1 (ADR 0009): which app this is, its name, who owns it, and the suite and suite version it is on. The same inside a suite (apps/<id>/app.md) and at the root of a standalone app repository. The rules a schema can't express are in this contract's README.md.",
+  "type": "object",
+  "required": ["format", "id", "name", "owner", "suite", "suite-version"],
+  "properties": {
+    "format": { "description": "The document's own format and major version.", "const": "app/1" },
+    "id": {
+      "description": "The app's id, as ADR 0004 shapes shared ids. It never changes once the app is made.",
+      "$ref": "#/$defs/id"
+    },
+    "name": { "description": "The app's name, as people see it.", "$ref": "#/$defs/line" },
+    "owner": { "description": "Who owns the app, as the profile names them.", "$ref": "#/$defs/line" },
+    "suite": { "description": "The id of the suite the app inherits from.", "$ref": "#/$defs/id" },
+    "suite-version": {
+      "description": "The suite version the app is on, in semantic versioning 2.0.0. It moves only through a Change in the app, through the app's own gate.",
+      "$ref": "#/$defs/version"
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$", "maxLength": 64 },
+    "line": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]*\\S[^\\u0000-\\u001f\\u007f]*$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?$",
+      "maxLength": 64
+    }
+  }
+}
