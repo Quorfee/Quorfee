@@ -1,0 +1,24 @@
+{
+  "capability": "repository",
+  "contract": "repository/1",
+  "operations": [
+    "read",
+    "history",
+    "record",
+    "propose",
+    "proposals",
+    "accept",
+    "withdraw",
+    "access",
+    "export",
+    "import"
+  ],
+  "runs": "hosted",
+  "limits": {
+    "access": "folder",
+    "history-alterable": false,
+    "largest-file-bytes": 52428800,
+    "binary-files": true,
+    "offline": false
+  }
+}

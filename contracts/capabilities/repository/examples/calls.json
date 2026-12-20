@@ -1,0 +1,104 @@
+[
+  {
+    "operation": "propose",
+    "input": {
+      "by": { "kind": "ai-role", "role": "architect", "provider": "example-provider", "model": "example-model-1" },
+      "why": "Add a rule that every change is reviewed.",
+      "base": "c1",
+      "files": [
+        {
+          "path": "rules/review-every-change.md",
+          "action": "write",
+          "encoding": "utf-8",
+          "content": "# Every change is reviewed\n\nNo change is accepted until someone other than its author has read it.\n"
+        }
+      ]
+    },
+    "response": { "status": "done", "result": { "proposal": "p1" }, "informers": [] }
+  },
+  {
+    "operation": "proposals",
+    "input": { "state": "open" },
+    "response": {
+      "status": "done",
+      "result": {
+        "proposals": [
+          {
+            "id": "p1",
+            "by": { "kind": "ai-role", "role": "architect", "provider": "example-provider", "model": "example-model-1" },
+            "time": "2026-12-02T09:00:00Z",
+            "why": "Add a rule that every change is reviewed.",
+            "base": "c1",
+            "state": "open"
+          }
+        ]
+      },
+      "informers": []
+    }
+  },
+  {
+    "operation": "accept",
+    "input": { "proposal": "p1", "by": { "kind": "person", "name": "Sam Example" }, "gate": "approve-suite-change", "change": "0001" },
+    "response": { "status": "done", "result": { "point": "c2" }, "informers": [] }
+  },
+  {
+    "operation": "history",
+    "input": { "path": "rules", "limit": 10 },
+    "response": {
+      "status": "done",
+      "result": {
+        "changes": [
+          {
+            "id": "c2",
+            "parents": ["c1"],
+            "by": { "kind": "ai-role", "role": "architect", "provider": "example-provider", "model": "example-model-1" },
+            "time": "2026-12-02T10:30:00Z",
+            "why": "Add a rule that every change is reviewed.",
+            "files": [{ "path": "rules/review-every-change.md", "action": "write" }],
+            "accepted": { "proposal": "p1", "by": { "kind": "person", "name": "Sam Example" }, "gate": "approve-suite-change", "change": "0001" }
+          }
+        ]
+      },
+      "informers": []
+    }
+  },
+  {
+    "operation": "read",
+    "input": { "paths": ["suite.md", "theme"], "at": "c1" },
+    "response": {
+      "status": "done",
+      "result": {
+        "at": "c1",
+        "files": [
+          {
+            "path": "suite.md",
+            "encoding": "utf-8",
+            "content": "---\nformat: suite/1\nid: \"example-suite\"\nname: \"Example Suite\"\nversion: \"0.1.0\"\n---\n# Example Suite\n\nThe suite repository for Example Suite.\n"
+          }
+        ],
+        "missing": ["theme"]
+      },
+      "informers": []
+    }
+  },
+  {
+    "operation": "access",
+    "input": {
+      "grant": [{ "who": { "kind": "person", "name": "Alex Example" }, "can": ["read", "propose"], "scope": "apps/first-app" }]
+    },
+    "response": {
+      "status": "needs-choice",
+      "informers": [
+        {
+          "summary": "This repository can't limit access to one folder: anyone who can reach it can read and change all of it.",
+          "options": [
+            { "choice": "Grant access to the whole repository", "consequence": "Alex can read and propose changes anywhere, not only in the app's folder." },
+            { "choice": "Move the app to its own app repository", "consequence": "Alex gets access to that repository alone; the app keeps its history." },
+            { "choice": "Choose a repository adapter that grants access per folder", "consequence": "A suite-level Change that moves the whole history; it may be hosted or paid." }
+          ],
+          "recommended": "Move the app to its own app repository"
+        }
+      ]
+    }
+  }
+]

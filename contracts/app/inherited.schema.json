@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:quorfee:contract:inherited/1",
+  "title": "Quorfee inherited copy stamp",
+  "description": "A standalone app repository's .quorfee/inherited/inherited.json, format inherited/1 (ADR 0009): which suite, and which suite version, the pinned copy beside it was taken from, every file in the copy with its SHA-256 hash, and one integrity hash over the stamp. The app is checked against the copy alone, so it needs no live link to its suite. The rules a schema can't express are in this contract's README.md.",
+  "type": "object",
+  "required": [
+    "format",
+    "suite",
+    "suite-version",
+    "files",
+    "integrity"
+  ],
+  "properties": {
+    "format": {
+      "description": "The stamp's own format and major version.",
+      "const": "inherited/1"
+    },
+    "suite": {
+      "description": "The id of the suite the copy was taken from.",
+      "$ref": "#/$defs/id"
+    },
+    "suite-version": {
+      "description": "The suite version the copy is of.",
+      "$ref": "#/$defs/version"
+    },
+    "source": {
+      "description": "Optional. Where new suite versions can be fetched from: text the suite's repository adapter understands, such as a folder or an address. Only fetching an update reads it; using and checking the app never do.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "files": {
+      "description": "Every file in the copy except this stamp, sorted by path, each with the SHA-256 hash of its exact bytes.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/file"
+      }
+    },
+    "integrity": {
+      "description": "sha256: the hash of this stamp with its integrity field removed, in canonical JSON (RFC 8785).",
+      "type": "object",
+      "required": [
+        "sha256"
+      ],
+      "properties": {
+        "sha256": {
+          "$ref": "#/$defs/hash"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$",
+      "maxLength": 64
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?$",
+      "maxLength": 64
+    },
+    "hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "file": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "description": "The file's path in the suite, which is also its path under .quorfee/inherited/. It starts with one of the kinds an app inherits.",
+          "type": "string",
+          "maxLength": 400,
+          "pattern": "^(?:profile\\.md|pins\\.json|(?:rules|roles|responsibilities|skills|workflows|theme|\\.quorfee)(?:/(?!\\.\\.?(?:/|$))[^/\\u0000-\\u001f\\u007f\\\\]+)+)$"
+        },
+        "sha256": {
+          "$ref": "#/$defs/hash"
+        }
+      }
+    }
+  }
+}

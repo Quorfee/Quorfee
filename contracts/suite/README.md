@@ -18,6 +18,7 @@ Markdown with a front matter block ([ADR 0004](../../decisions/0004-document-for
 | `id` | The suite's id: lower-case kebab case, at most 64 characters ([ADR 0004](../../decisions/0004-document-formats.md), decision 4) |
 | `name` | The suite's name as people see it: one line, at most 200 characters |
 | `version` | The current suite version, in [semantic versioning 2.0.0](https://semver.org/spec/v2.0.0.html). A new suite starts at `0.1.0` |
+| `apps` | *Optional, added by M2-07.* The standalone app repositories that inherit from this suite: each one's `id`, and its `location`, as text the suite's repository adapter understands. Apps kept inside the suite, under `apps/`, are found there and never listed. See the [app contract](../app/README.md) |
 
 The body is for people: what the suite is for. Nothing in it is read by a machine.
 
@@ -26,6 +27,7 @@ The body is for people: what the suite is for. Nothing in it is read by a machin
 1. **The id never changes.** Renaming the suite changes its `name`, not its `id`.
 2. **The version only moves forward**, and only through a suite-level Change. Apps record the suite version they are on, so a version is never reused for different suite files ([ADR 0009](../../decisions/0009-suite-and-app-repository-layouts.md)).
 3. **Unknown fields are ignored** by a reader, so a later minor version can add optional fields. A new major version changes `format`.
+4. **Each app in `apps` is listed once**, by the id its own `app.md` gives, and no app under `apps/` is listed too.
 
 ## Decisions made beyond the requirements
 
@@ -34,3 +36,4 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 1. **Only the three fields ADR 0009 names, for now.** What the suite is for is written in the body for people. M2-07 adds what its inheritance needs as optional fields, in minor versions.
 2. **A new suite starts at version `0.1.0`**, the usual first version in semantic versioning, before anything has been released.
 3. **Strings are quoted in the front matter `quorfee init` writes**, so an id such as `null` or `no` can't be read as something else ([ADR 0004](../../decisions/0004-document-formats.md), decision 1). `format` is left unquoted, as ADR 0004's examples write it.
+4. **The suite lists its standalone apps** (`apps`, M2-07.T1), because a new suite version is offered to each app repository (M2-07.R4) and `quorfee status` shows the version each is on: the suite can't find a standalone app any other way. Its `location` is read only by the suite's repository adapter, never by the core.

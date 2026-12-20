@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:quorfee:contract:repository-history/1",
+  "title": "Quorfee neutral repository history",
+  "description": "history.json, the index of the neutral history format, format repository-history/1 (ADR 0010): every recorded change in order, oldest first, with its parents, who made it, when, why and the files it wrote or removed, and every proposal with its state. Each file's content is kept once beside it, in files/<sha256>. The repository capability's export writes it and import reads it, so a whole repository, history included, can be taken away or moved to another repository adapter. The rules a schema can't express are in this contract's README.md.",
+  "type": "object",
+  "required": ["format", "exported-at", "changes", "proposals"],
+  "properties": {
+    "format": { "description": "The document's own format and major version.", "const": "repository-history/1" },
+    "exported-at": { "description": "When the export was written.", "$ref": "urn:quorfee:contract:repository/1#/$defs/time" },
+    "changes": {
+      "description": "Every recorded change, oldest first: a change comes after each of its parents.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/change" }
+    },
+    "proposals": {
+      "description": "Every proposal, in the order they were made, whatever their state.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/proposal" }
+    }
+  },
+  "$defs": {
+    "stored": {
+      "description": "A path a change or proposal wrote, with the SHA-256 of its whole new content, kept in files/<sha256>; or a path it removed.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["path", "action", "sha256"],
+          "properties": {
+            "path": { "$ref": "urn:quorfee:contract:repository/1#/$defs/path" },
+            "action": { "const": "write" },
+            "sha256": { "$ref": "urn:quorfee:contract:repository/1#/$defs/hash" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["path", "action"],
+          "properties": { "path": { "$ref": "urn:quorfee:contract:repository/1#/$defs/path" }, "action": { "const": "remove" } },
+          "not": { "required": ["sha256"] }
+        }
+      ]
+    },
+    "change": {
+      "type": "object",
+      "required": ["id", "parents", "by", "time", "why", "files"],
+      "properties": {
+        "id": { "description": "The change's point in the adapter that exported it.", "$ref": "urn:quorfee:contract:repository/1#/$defs/point" },
+        "parents": {
+          "description": "The changes it follows. Empty for the first change only; more than one where histories joined.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "urn:quorfee:contract:repository/1#/$defs/point" }
+        },
+        "by": { "$ref": "urn:quorfee:contract:repository/1#/$defs/actor" },
+        "time": { "$ref": "urn:quorfee:contract:repository/1#/$defs/time" },
+        "why": { "$ref": "urn:quorfee:contract:repository/1#/$defs/text" },
+        "files": { "type": "array", "items": { "$ref": "#/$defs/stored" } },
+        "accepted": { "$ref": "urn:quorfee:contract:repository/1#/$defs/acceptance" }
+      }
+    },
+    "proposal": {
+      "type": "object",
+      "required": ["id", "by", "time", "why", "base", "state", "files"],
+      "properties": {
+        "id": { "$ref": "urn:quorfee:contract:repository/1#/$defs/proposal-id" },
+        "by": { "$ref": "urn:quorfee:contract:repository/1#/$defs/actor" },
+        "time": { "$ref": "urn:quorfee:contract:repository/1#/$defs/time" },
+        "why": { "$ref": "urn:quorfee:contract:repository/1#/$defs/text" },
+        "base": { "$ref": "urn:quorfee:contract:repository/1#/$defs/point" },
+        "state": { "enum": ["open", "accepted", "withdrawn"] },
+        "files": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/stored" } },
+        "withdrawn": { "$ref": "urn:quorfee:contract:repository/1#/$defs/withdrawal" }
+      },
+      "if": { "properties": { "state": { "const": "withdrawn" } }, "required": ["state"] },
+      "then": { "required": ["withdrawn"] },
+      "else": { "not": { "required": ["withdrawn"] } }
+    }
+  }
+}

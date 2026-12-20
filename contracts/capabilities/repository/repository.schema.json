@@ -1,0 +1,364 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:quorfee:contract:repository/1",
+  "title": "Quorfee repository capability",
+  "description": "The repository capability, format repository/1 (ADR 0010). The document itself is what a repository adapter declares about the capability in its manifest: the contract version it meets, the operations it offers, where it runs and its limits. $defs holds each operation's input and result, which travel inside the adapter protocol's request and response (ADR 0003). The rules a schema can't express are in this contract's README.md.",
+  "type": "object",
+  "required": ["capability", "contract", "operations", "runs", "limits"],
+  "properties": {
+    "capability": { "description": "The capability declared.", "const": "repository" },
+    "contract": { "description": "The capability contract's format and major version that the adapter meets.", "const": "repository/1" },
+    "operations": {
+      "description": "Every operation the adapter offers. The ten of this version are required. A later minor version may add optional operations, which an adapter that offers them lists here; the core calls only operations listed.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/id" },
+      "allOf": [
+        { "contains": { "const": "read" } },
+        { "contains": { "const": "history" } },
+        { "contains": { "const": "record" } },
+        { "contains": { "const": "propose" } },
+        { "contains": { "const": "proposals" } },
+        { "contains": { "const": "accept" } },
+        { "contains": { "const": "withdraw" } },
+        { "contains": { "const": "access" } },
+        { "contains": { "const": "export" } },
+        { "contains": { "const": "import" } }
+      ]
+    },
+    "runs": {
+      "description": "Where the repository is kept: on the owner's own machine, or by a hosted service.",
+      "enum": ["owner-machine", "hosted"]
+    },
+    "limits": { "$ref": "#/$defs/limits" }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$", "maxLength": 64 },
+    "line": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]*\\S[^\\u0000-\\u001f\\u007f]*$"
+    },
+    "text": {
+      "description": "Plain words, one or more lines.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000,
+      "pattern": "\\S"
+    },
+    "time": {
+      "description": "A moment in UTC, to the second: YYYY-MM-DDThh:mm:ssZ.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+    },
+    "hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "point": {
+      "description": "The id the adapter gives a recorded change: a point in the history. Opaque to the core, which never reads meaning into it and never stores it in a file Quorfee keeps.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[\\u0021-\\u007e]+$"
+    },
+    "proposal-id": {
+      "description": "The id the adapter gives a proposal. Opaque to the core, like a point.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[\\u0021-\\u007e]+$"
+    },
+    "path": {
+      "description": "A file's path from the repository's root, with forward slashes. No empty, `.` or `..` segment, and no leading slash.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400,
+      "pattern": "^(?!/)(?!.*//)(?!.*/$)(?!(.*/)?\\.\\.?(/|$))[^\\u0000-\\u001f\\u007f\\\\]+$"
+    },
+    "folder": {
+      "description": "A folder on the machine the adapter runs on, as that machine writes it. Given by the core for export and import.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "actor": {
+      "description": "Who made a change, proposed, accepted or withdrew: a person as the profile names them, or an AI role with its provider and model (ADR 0007).",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "name"],
+          "properties": { "kind": { "const": "person" }, "name": { "$ref": "#/$defs/line" } }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "role", "provider", "model"],
+          "properties": {
+            "kind": { "const": "ai-role" },
+            "role": { "$ref": "#/$defs/id" },
+            "provider": { "$ref": "#/$defs/line" },
+            "model": { "$ref": "#/$defs/line" }
+          }
+        }
+      ]
+    },
+    "file-change": {
+      "description": "One file changed: written with its whole new content, or removed.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["path", "action", "encoding", "content"],
+          "properties": {
+            "path": { "$ref": "#/$defs/path" },
+            "action": { "const": "write" },
+            "encoding": { "description": "utf-8 for text; base64 for any other bytes.", "enum": ["utf-8", "base64"] },
+            "content": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["path", "action"],
+          "properties": { "path": { "$ref": "#/$defs/path" }, "action": { "const": "remove" } },
+          "not": { "anyOf": [{ "required": ["content"] }, { "required": ["encoding"] }] }
+        }
+      ]
+    },
+    "file-changes": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/file-change" } },
+    "file": {
+      "description": "One file as it is at a point.",
+      "type": "object",
+      "required": ["path", "encoding", "content"],
+      "properties": {
+        "path": { "$ref": "#/$defs/path" },
+        "encoding": { "enum": ["utf-8", "base64"] },
+        "content": { "type": "string" }
+      }
+    },
+    "touched": {
+      "description": "A path a change wrote or removed, without its content.",
+      "type": "object",
+      "required": ["path", "action"],
+      "properties": { "path": { "$ref": "#/$defs/path" }, "action": { "enum": ["write", "remove"] } }
+    },
+    "acceptance": {
+      "description": "How a change came to be accepted: the proposal, who accepted it, the responsibility whose gate passed, and the Change record it went through, if any.",
+      "type": "object",
+      "required": ["proposal", "by", "gate"],
+      "properties": {
+        "proposal": { "$ref": "#/$defs/proposal-id" },
+        "by": { "$ref": "#/$defs/actor" },
+        "gate": { "$ref": "#/$defs/id" },
+        "change": { "description": "The id of the Change record the proposal went through.", "type": "string", "pattern": "^[0-9]{4,}$" }
+      }
+    },
+    "change-summary": {
+      "description": "One recorded change, as history lists it.",
+      "type": "object",
+      "required": ["id", "parents", "by", "time", "why", "files"],
+      "properties": {
+        "id": { "$ref": "#/$defs/point" },
+        "parents": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/point" } },
+        "by": { "$ref": "#/$defs/actor" },
+        "time": { "$ref": "#/$defs/time" },
+        "why": { "$ref": "#/$defs/text" },
+        "files": { "type": "array", "items": { "$ref": "#/$defs/touched" } },
+        "accepted": { "$ref": "#/$defs/acceptance" }
+      }
+    },
+    "withdrawal": {
+      "type": "object",
+      "required": ["by", "time", "why"],
+      "properties": { "by": { "$ref": "#/$defs/actor" }, "time": { "$ref": "#/$defs/time" }, "why": { "$ref": "#/$defs/text" } }
+    },
+    "proposal": {
+      "description": "One proposal and its state. files is given only when one proposal is asked for by its id.",
+      "type": "object",
+      "required": ["id", "by", "time", "why", "base", "state"],
+      "properties": {
+        "id": { "$ref": "#/$defs/proposal-id" },
+        "by": { "$ref": "#/$defs/actor" },
+        "time": { "$ref": "#/$defs/time" },
+        "why": { "$ref": "#/$defs/text" },
+        "base": { "description": "The point of the accepted state the proposal was made from.", "$ref": "#/$defs/point" },
+        "state": { "enum": ["open", "accepted", "withdrawn"] },
+        "files": { "$ref": "#/$defs/file-changes" },
+        "withdrawn": { "$ref": "#/$defs/withdrawal" }
+      },
+      "if": { "properties": { "state": { "const": "withdrawn" } }, "required": ["state"] },
+      "then": { "required": ["withdrawn"] },
+      "else": { "not": { "required": ["withdrawn"] } }
+    },
+    "permission": { "enum": ["read", "propose", "accept"] },
+    "grant": {
+      "description": "What one actor may do, in the whole repository or, where the adapter's access granularity allows, under one path.",
+      "type": "object",
+      "required": ["who", "can"],
+      "properties": {
+        "who": { "$ref": "#/$defs/actor" },
+        "can": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/permission" } },
+        "scope": { "description": "A folder or file path. Absent: the whole repository.", "$ref": "#/$defs/path" }
+      }
+    },
+    "limits": {
+      "description": "What the adapter can't do, declared so that the core can raise an informer before a gate or need is weakened (ADR 0010, Limits and informers).",
+      "type": "object",
+      "required": ["access", "history-alterable", "largest-file-bytes", "binary-files", "offline"],
+      "properties": {
+        "access": {
+          "description": "The finest granularity at which access can be granted: none (anyone who can reach the repository can do everything), the whole repository, a folder, or a file.",
+          "enum": ["none", "repository", "folder", "file"]
+        },
+        "history-alterable": {
+          "description": "true when someone with enough access to the technology could alter or remove recorded history outside Quorfee.",
+          "type": "boolean"
+        },
+        "largest-file-bytes": {
+          "description": "The largest file the adapter handles well, in bytes; null for no limit it knows of.",
+          "oneOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }]
+        },
+        "binary-files": { "description": "Whether files that aren't text are kept as well as text.", "type": "boolean" },
+        "offline": { "description": "Whether every operation works with no network.", "type": "boolean" }
+      }
+    },
+    "inputs": {
+      "description": "Each operation's input, keyed by operation.",
+      "type": "object",
+      "properties": {
+        "read": {
+          "type": "object",
+          "required": ["paths"],
+          "properties": {
+            "paths": { "description": "Files or folders; a folder returns every file under it.", "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/path" } },
+            "at": { "description": "The point to read at. Absent: the accepted state as it is now.", "$ref": "#/$defs/point" }
+          }
+        },
+        "history": {
+          "type": "object",
+          "properties": {
+            "path": { "description": "Only changes that touched this file or folder. Absent: every change.", "$ref": "#/$defs/path" },
+            "from": { "description": "Only this point and the changes before it. Absent: from the latest.", "$ref": "#/$defs/point" },
+            "limit": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "record": {
+          "type": "object",
+          "required": ["by", "why", "files"],
+          "properties": {
+            "by": { "$ref": "#/$defs/actor" },
+            "why": { "$ref": "#/$defs/text" },
+            "files": { "$ref": "#/$defs/file-changes" },
+            "base": { "description": "The point the caller read from. If the accepted state has moved on since, the change is refused.", "$ref": "#/$defs/point" }
+          }
+        },
+        "propose": {
+          "type": "object",
+          "required": ["by", "why", "files"],
+          "properties": {
+            "by": { "$ref": "#/$defs/actor" },
+            "why": { "$ref": "#/$defs/text" },
+            "files": { "$ref": "#/$defs/file-changes" },
+            "base": { "description": "The point the proposal is made from. Absent: the accepted state as it is now.", "$ref": "#/$defs/point" }
+          }
+        },
+        "proposals": {
+          "type": "object",
+          "properties": {
+            "id": { "description": "One proposal, returned with its files.", "$ref": "#/$defs/proposal-id" },
+            "state": { "description": "Only proposals in this state.", "enum": ["open", "accepted", "withdrawn"] }
+          }
+        },
+        "accept": {
+          "type": "object",
+          "required": ["proposal", "by", "gate"],
+          "properties": {
+            "proposal": { "$ref": "#/$defs/proposal-id" },
+            "by": { "$ref": "#/$defs/actor" },
+            "gate": { "description": "The responsibility whose gate passed. The core calls accept only once it has.", "$ref": "#/$defs/id" },
+            "change": { "type": "string", "pattern": "^[0-9]{4,}$" }
+          }
+        },
+        "withdraw": {
+          "type": "object",
+          "required": ["proposal", "by", "why"],
+          "properties": { "proposal": { "$ref": "#/$defs/proposal-id" }, "by": { "$ref": "#/$defs/actor" }, "why": { "$ref": "#/$defs/text" } }
+        },
+        "access": {
+          "description": "No field: report access as it is. grant and revoke change it, as the owner asked.",
+          "type": "object",
+          "properties": {
+            "grant": { "type": "array", "items": { "$ref": "#/$defs/grant" } },
+            "revoke": { "type": "array", "items": { "$ref": "#/$defs/grant" } }
+          }
+        },
+        "export": {
+          "type": "object",
+          "required": ["to"],
+          "properties": { "to": { "description": "An empty folder to write the neutral history format into.", "$ref": "#/$defs/folder" } }
+        },
+        "import": {
+          "type": "object",
+          "required": ["from"],
+          "properties": { "from": { "description": "A folder holding the neutral history format.", "$ref": "#/$defs/folder" } }
+        }
+      }
+    },
+    "results": {
+      "description": "Each operation's result when its status is done, keyed by operation.",
+      "type": "object",
+      "properties": {
+        "read": {
+          "type": "object",
+          "required": ["at", "files"],
+          "properties": {
+            "at": { "$ref": "#/$defs/point" },
+            "files": { "type": "array", "items": { "$ref": "#/$defs/file" } },
+            "missing": { "description": "Paths asked for that weren't there at that point.", "type": "array", "items": { "$ref": "#/$defs/path" } }
+          }
+        },
+        "history": {
+          "type": "object",
+          "required": ["changes"],
+          "properties": { "changes": { "description": "Newest first.", "type": "array", "items": { "$ref": "#/$defs/change-summary" } } }
+        },
+        "record": { "type": "object", "required": ["point"], "properties": { "point": { "$ref": "#/$defs/point" } } },
+        "propose": { "type": "object", "required": ["proposal"], "properties": { "proposal": { "$ref": "#/$defs/proposal-id" } } },
+        "proposals": {
+          "type": "object",
+          "required": ["proposals"],
+          "properties": { "proposals": { "type": "array", "items": { "$ref": "#/$defs/proposal" } } }
+        },
+        "accept": { "type": "object", "required": ["point"], "properties": { "point": { "$ref": "#/$defs/point" } } },
+        "withdraw": {
+          "type": "object",
+          "required": ["proposal", "state"],
+          "properties": { "proposal": { "$ref": "#/$defs/proposal-id" }, "state": { "const": "withdrawn" } }
+        },
+        "access": {
+          "type": "object",
+          "required": ["granularity", "grants"],
+          "properties": {
+            "granularity": { "enum": ["none", "repository", "folder", "file"] },
+            "grants": { "type": "array", "items": { "$ref": "#/$defs/grant" } }
+          }
+        },
+        "export": {
+          "type": "object",
+          "required": ["changes", "proposals"],
+          "properties": { "changes": { "type": "integer", "minimum": 0 }, "proposals": { "type": "integer", "minimum": 0 } }
+        },
+        "import": {
+          "type": "object",
+          "required": ["changes", "proposals", "ids"],
+          "properties": {
+            "changes": { "type": "integer", "minimum": 0 },
+            "proposals": { "type": "integer", "minimum": 0 },
+            "ids": {
+              "description": "Each exported point and proposal id, mapped to the id this adapter gave it. The same where the adapter could keep it.",
+              "type": "object",
+              "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[\\u0021-\\u007e]+$" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

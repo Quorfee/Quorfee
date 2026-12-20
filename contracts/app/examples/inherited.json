@@ -1,0 +1,31 @@
+{
+  "format": "inherited/1",
+  "suite": "example-suite",
+  "suite-version": "0.2.0",
+  "source": "../example-suite",
+  "files": [
+    {
+      "path": ".quorfee/bundle.json",
+      "sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+    },
+    {
+      "path": "pins.json",
+      "sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+    },
+    {
+      "path": "profile.md",
+      "sha256": "b9af75fc8ceb908a4250bf1b3f570b09febe58cb80b4f1c78c053a271ef67d93"
+    },
+    {
+      "path": "responsibilities/review-changes.md",
+      "sha256": "70c512fb1ccb64848a13d87a2859e0dbea88076b9447768eb31b13426f038be2"
+    },
+    {
+      "path": "rules/review-every-change.md",
+      "sha256": "014e59120ee3151beb2fefe7a9b7293bdc276dfbf37c9180b6a02cd0e070d50d"
+    }
+  ],
+  "integrity": {
+    "sha256": "8cd189828e874ae1451a4922ee3c7fa56cc05c39b05c1866f5a75af4d8693f6f"
+  }
+}
