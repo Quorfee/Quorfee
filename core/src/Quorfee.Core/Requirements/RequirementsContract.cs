@@ -17,7 +17,7 @@ public static class RequirementsContract
     /// The full language version the core reads requirements into. The schema fixes only its major version; the minor
     /// version is the contract's (contracts/requirements/README.md, "Versions").
     /// </summary>
-    public const string Language = "1.0";
+    public const string Language = "1.1";
 
     /// <summary>Where an app's requirements are, relative to the app's root (ADR 0009).</summary>
     public const string Folder = "requirements";

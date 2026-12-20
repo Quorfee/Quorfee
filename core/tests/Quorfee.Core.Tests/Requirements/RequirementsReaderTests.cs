@@ -119,7 +119,8 @@ public sealed class RequirementsReaderTests
     [InlineData("| item.size | Size | One of: Small | Required. |", "kind")]
     [InlineData("| item.count | Count | Whole number | Required. Starts as 3. |", "starts-as")]
     [InlineData("| item.count | Count | Whole number | Required. Starts as three. People can choose otherwise. |", "starts-as")]
-    [InlineData("| item.name | Name | Text | Existing data it refuses is kept as it is. Required. One line. |", "existing-data")]
+    [InlineData("| item.name | Name | Text | Required. Small is no longer offered, and ones that have it keep it. One line. |", "removed-choice")]
+    [InlineData("| item.size | Size | One of: Small, Large | Required. 9 is archived, and ones that have it must be changed soon. |", "removed-choice")]
     [InlineData("| item.name | Name | Text | Optional. Existing data it refuses is kept as it is. One line. |", "existing-data")]
     [InlineData("| item.name | Name | Text | Required. One line. Existing data it refuses is kept as it is. Existing data it refuses is kept as it is. |", "existing-data")]
     [InlineData("| Item.Name | Name | Text | Required. One line. |", "id")]
@@ -181,6 +182,19 @@ public sealed class RequirementsReaderTests
 
         Assert.Equal(new ExistingData("fix-on-upgrade", "each name is cut to fit"), model.Rules.Single().ExistingData);
         Assert.Equal("THING-item", model.Rules.Single().On);
+    }
+
+    [Fact]
+    public void Reads_removed_choices_and_a_kinds_existing_data_clause()
+    {
+        var model = Model(Document(NameRow + "\n| item.size | Size | One of: Small, Large | Existing data it refuses is kept as it is. Required. Extra large is archived, and ones that have it must be changed soon. Tiny is deleted: during the upgrade, ones that have it become Small. |"));
+
+        var size = model.Things.Single().Details[1];
+        Assert.Equal(new ExistingData("keep", null), size.ExistingData);
+        Assert.Null(size.Rules[0].ExistingData);
+        Assert.Equal(["item.size/required", "item.size/removed-choice-extra-large", "item.size/removed-choice-tiny"], size.Rules.Select(r => r.Id));
+        Assert.Equal(("Extra large", "archived", (string?)null), (size.Rules[1].Choice, size.Rules[1].Stage, size.Rules[1].How));
+        Assert.Equal(("Tiny", "deleted", "ones that have it become Small"), (size.Rules[2].Choice, size.Rules[2].Stage, size.Rules[2].How));
     }
 
     [Fact]

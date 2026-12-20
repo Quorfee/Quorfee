@@ -665,7 +665,8 @@ public static partial class RequirementsReader
             }
 
             var detail = kind with { Id = detailId, Name = detailName };
-            t.Details.Add(detail with { Rules = DetailRulesOf(detail, rulesCell, place) });
+            var rules = DetailRulesOf(detail, rulesCell, place, out var kindData);
+            t.Details.Add(detail with { Rules = rules, ExistingData = kindData });
         }
 
         private RequirementsDetail? Kind(string detailId, string text, RequirementsPlace place)
@@ -711,8 +712,9 @@ public static partial class RequirementsReader
             return null;
         }
 
-        private List<DetailRule> DetailRulesOf(RequirementsDetail detail, string cell, RequirementsPlace place)
+        private List<DetailRule> DetailRulesOf(RequirementsDetail detail, string cell, RequirementsPlace place, out ExistingData? kindData)
         {
+            kindData = null;
             var result = new List<DetailRule>();
             var parts = Sentences(cell);
             var choices = 0;
@@ -803,9 +805,57 @@ public static partial class RequirementsReader
                         Then = m.Groups[1].Success ? "refuse" : m.Groups[3].Value == "the link" ? "unlink" : "remove-this",
                     };
                 }
+                else if ((m = RemovedChoiceSentence().Match(s)).Success)
+                {
+                    var choice = m.Groups[1].Value;
+                    var slug = Slug().Replace(choice.ToLowerInvariant(), "-").Trim('-');
+                    if (detail.Kind != "one-of")
+                    {
+                        Problem("removed-choice", place, $"{detail.Id}: `{s}` removes a choice, and only a one-of has choices");
+                        continue;
+                    }
+
+                    if (slug.Length == 0 || !char.IsAsciiLetterLower(slug[0]) || !RequirementsContract.IsLine(choice))
+                    {
+                        Problem("removed-choice", place, $"{detail.Id}: a removed choice is a name on one line that starts with a letter");
+                        continue;
+                    }
+
+                    var how = m.Groups[4].Success ? m.Groups[4].Value : null;
+                    if (how is not null && !RequirementsContract.IsStatement(how))
+                    {
+                        Problem("removed-choice", place, $"{detail.Id}: what the upgrade does to the ones that have {choice} must be said in words");
+                        continue;
+                    }
+
+                    var removed = new DetailRule($"{detail.Id}/{DetailRules.RemovedChoice}-{slug}", DetailRules.RemovedChoice)
+                    {
+                        Choice = choice,
+                        Stage = m.Groups[2].Success ? "deactivated" : m.Groups[3].Success ? "archived" : "deleted",
+                        How = how,
+                    };
+                    lastWasOptional = false;
+                    Place(removed.Id, place);
+                    result.Add(removed);
+                    continue;
+                }
+                else if (ReadExistingData(s) is { } kindClause && i == 0)
+                {
+                    // The cell's first sentence is about the detail's kind (language 1.1).
+                    if (kindClause.How is { } how && !RequirementsContract.IsStatement(how))
+                    {
+                        Problem("existing-data", place, $"{detail.Id}: how existing data is fixed must be said in words");
+                    }
+                    else
+                    {
+                        kindData = kindClause;
+                    }
+
+                    continue;
+                }
                 else if (ReadExistingData(s) is { } data)
                 {
-                    if (lastWasOptional || result.Count == 0 || result[^1].Rule is DetailRules.StartsAs or DetailRules.GivenByApp or DetailRules.WhenLinkedRemoved)
+                    if (lastWasOptional || result.Count == 0 || result[^1].Rule is DetailRules.StartsAs or DetailRules.GivenByApp or DetailRules.WhenLinkedRemoved or DetailRules.RemovedChoice)
                     {
                         Problem("existing-data", place, $"{detail.Id}: a sentence about existing data follows the rule it is about, which can't be a starting value, a value the app gives or what happens when a linked thing is removed");
                     }
@@ -904,6 +954,12 @@ public static partial class RequirementsReader
 
     [GeneratedRegex(@"^Existing data it refuses is (?:(kept as it is)|(kept, and must be fixed when it is next changed)|fixed during the upgrade: (\S.*))\.$", RegexOptions.CultureInvariant)]
     private static partial Regex ExistingDataSentence();
+
+    [GeneratedRegex(@"^(\S.*?) is (?:(no longer offered, and ones that have it keep it)|(archived, and ones that have it must be changed soon)|deleted: during the upgrade, (\S.*))\.$", RegexOptions.CultureInvariant)]
+    private static partial Regex RemovedChoiceSentence();
+
+    [GeneratedRegex(@"[^a-z0-9]+", RegexOptions.CultureInvariant)]
+    private static partial Regex Slug();
 
     [GeneratedRegex(@"^-?(?:0|[1-9][0-9]*)$", RegexOptions.CultureInvariant)]
     private static partial Regex WholeNumber();

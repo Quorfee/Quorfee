@@ -1,7 +1,7 @@
 # The requirements language contract (`requirements/1`)
 
-- **Status:** Proposed, with the pull request that adds it, through [Change 0018](../../changes/0018-requirements-language-contract.md). Changed only through a Change, like every contract.
-- **Feature / Task:** M4-01 / M4-01.T1 (Quorfee/Quorfee#139)
+- **Status:** Proposed, with the pull request that adds it, through [Change 0018](../../changes/0018-requirements-language-contract.md); language 1.1 through [Change 0019](../../changes/0019-staged-removal-of-a-choice.md). Changed only through a Change, like every contract.
+- **Feature / Task:** M4-01 / M4-01.T1 (Quorfee/Quorfee#139); language 1.1, M4-01.T4 (Quorfee/Quorfee#277)
 - **Implements:** [M4-01.R1](../../backlog/features/M4-01.md#m4-01r1-the-requirements-language-has-no-technology-concepts), [M4-01.R2](../../backlog/features/M4-01.md#m4-01r2-the-language-is-as-small-as-the-sample-domains-need), [M4-01.R4](../../backlog/features/M4-01.md#m4-01r4-the-language-can-express-both-sample-domains-without-domain-specific-constructs). It also gives M4-01.R3 and M4-01.R5 their place in the language; the core's checks for both are M4-01.T2 (Quorfee/Quorfee#140).
 - **Drafted by:** an AI agent session, acting for the business analyst role (`capture-requirements`)
 - **Shape decided by:** [ADR 0002](../../decisions/0002-requirements-language.md) (structured Markdown, read into a language-neutral model), with [ADR 0004](../../decisions/0004-document-formats.md) (Markdown with front matter for what people write, JSON with a JSON Schema for what machines read)
@@ -64,6 +64,10 @@ Written in the detail's Rules cell, one sentence each, in any order, except wher
 | `Existing data it refuses is kept as it is.` | `existing-data`, with `then: keep`, on the rule before it | the rule just before it | See [When a rule is tightened](#when-a-rule-is-tightened) |
 | `Existing data it refuses is kept, and must be fixed when it is next changed.` | `existing-data`, with `then: fix-at-next-change` | the rule just before it | |
 | `Existing data it refuses is fixed during the upgrade: how.` | `existing-data`, with `then: fix-on-upgrade` and `how` | the rule just before it | `how` says, in the users' words, what the fix is |
+| Any of the three `Existing data it refuses …` sentences, as the **first** sentence of the cell | `existing-data` on the detail itself | the detail's kind | What happens to data already kept when the detail's kind changes (1.1). See [When a rule is tightened](#when-a-rule-is-tightened) |
+| `C is no longer offered, and ones that have it keep it.` | `removed-choice`, with `choice: C` and `stage: deactivated` | one-of | A choice it used to offer, removed in the first of three stages (1.1). See [Removing a choice](#removing-a-choice) |
+| `C is archived, and ones that have it must be changed soon.` | `removed-choice`, with `stage: archived` | one-of | The second stage |
+| `C is deleted: during the upgrade, how.` | `removed-choice`, with `stage: deleted` and `how` | one-of | The third stage. `how` says, in the users' words, what the upgrade does to the ones that have it |
 
 A link to a thing that people can remove says what happens when the linked thing is removed. A required link to one thing can't just lose its link.
 
@@ -72,6 +76,18 @@ A link to a thing that people can remove says what happens when the linked thing
 A rule that now refuses data the app may already keep says what happens to that data, in users' terms ([M4-01.R5](../../backlog/features/M4-01.md#m4-01r5-a-changed-rule-says-what-happens-to-data-it-now-refuses)): keep it as it is; keep it, but require a fix when it is next changed; or fix it during the upgrade, saying how. The sentence follows the rule it is about, in a Rules cell or at the end of a rule of its own. The model carries it as `existing-data` on that rule, and adapters carry it into their migrations ([ADR 0003](../../decisions/0003-adapter-mechanism.md), `apply`; M4-02).
 
 A tightened rule is found by comparing the requirements before and after a change. Making a text one line where it could run over several, making a detail required, lowering a limit, narrowing a range, keeping fewer decimal places, removing an option or adding no-two-the-same are tightenings the core finds by itself. A rule of its own is a statement, so whoever changes it says whether it now refuses what was allowed, and if it does, adds the clause. The clause stays with the rule until the rule is next changed, when it is replaced or removed.
+
+**A change to a detail's kind** (1.1), such as a link to many becoming a link to one, or a text becoming a date, may refuse data too, but a kind isn't a rule. So its clause is the first sentence of the detail's Rules cell, before any rule, and the model carries it as `existing-data` on the detail. A whole number becoming a number refuses nothing, so it needs none.
+
+### Removing a choice
+
+Removing a choice from a one-of (1.1) never just drops it, because things already kept may hold it. The Rules cell says, for each choice removed, how far its removal has gone, in three stages. Each is recorded in the model as a `removed-choice` rule, with the choice and the stage:
+
+1. **Deactivated:** `C is no longer offered, and ones that have it keep it.` Nobody can choose it, for a new one or a change. The ones that have it keep it, and nothing breaks. Offering the choice again, by putting it back in the kind, reverses it.
+2. **Archived:** `C is archived, and ones that have it must be changed soon.` Still nothing is destroyed. The ones that have it are shown as holding an out-of-date choice, which needs resolving soon.
+3. **Deleted:** `C is deleted: during the upgrade, how.` The tidy-up. The upgrade changes every one that has it, as `how` says, and records each change it makes: which one, and its value before and after, whether or not the thing keeps a change history.
+
+The stages go forward, one change at a time or straight to a later stage. A removed choice's sentence stays until it is deleted, and can then be taken out in a later change; before that, the choice is either still removed or offered again. Once deleted, a choice can't go back to an earlier stage, since the data has been changed. A choice offered again has no `removed-choice` rule.
 
 ## Writing it: the requirements document
 
@@ -125,11 +141,11 @@ A JSON document ([ADR 0004](../../decisions/0004-document-formats.md), decision 
 
 | Field | What it holds |
 |---|---|
-| `language` | The full language version, major and minor, such as `1.0` |
+| `language` | The full language version, major and minor, such as `1.1` |
 | `app` | `name`, and *optionally* `description` |
 | `people` | *Optional.* Each person's `id`, `name`, *optional* `description` and `can` |
 | `things` | Each thing's `id`, `name`, *optional* `description`, `can-be` (any of `added`, `changed`, `removed`), `history` (true or false) and `details` |
-| `details` (of a thing) | Each detail's `id`, `name`, `kind`, for a one-of its `options`, for a link its `to` and `many`, and its `rules` |
+| `details` (of a thing) | Each detail's `id`, `name`, `kind`, for a one-of its `options`, for a link its `to` and `many`, *optionally* `existing-data` about a change to its kind (1.1), and its `rules` |
 | `rules` (of a detail) | Each rule's `id`, `rule` and the values that rule takes, as in [A detail's rules](#a-details-rules), and *optionally* `existing-data` |
 | `rules` | *Optional.* Each rule of its own: `id`, `statement`, *optional* `on` (a thing's id) and *optional* `existing-data` |
 | `needs` | *Optional.* Each need's `id`, `kind` (`general` or `two-people-at-once`), `statement`, and for two people at once its `same-thing`: each thing it covers, and whether the same thing `is` a `whole` one or `one-detail` |
@@ -141,9 +157,9 @@ The model has no field a technology could use: no stored form, no type of a tech
 
 1. **Ids are unique** across the model, and a detail's id starts with its thing's id without `THING-`, then a full stop.
 2. **Two things never have the same name**, so a link's `<Thing>` names exactly one.
-3. **A detail has each rule at most once**, and only the rules its kind allows, as in [A detail's rules](#a-details-rules). A text says `lines`, and a number says `decimal-places`, unless the app gives it. Only a text is compared `ignoring-case`.
+3. **A detail has each rule at most once**, except `removed-choice`, which it has once for each choice removed, and only the rules its kind allows, as in [A detail's rules](#a-details-rules). A text says `lines`, and a number says `decimal-places`, unless the app gives it. Only a text is compared `ignoring-case`.
 4. **A detail the app gives** has no `required` and no `starts-as` rule. `who-added-it` is a text; `when-it-was-added` is a date, or a date and time; `as-rule-says` is a text, a whole number or a date, and its `see` names a rule of its own.
-5. **A one-of starts as one of its options.**
+5. **A one-of starts as one of its options.** A removed choice isn't one of its options, and its id is the detail's id, a slash, `removed-choice-` and the choice in lower-case words joined by hyphens (1.1).
 6. **A link** links to a thing in the model. A link to a thing that people can remove has a `when-linked-removed` rule. A required link to one thing doesn't `unlink`.
 7. **`on` and `same-thing`** name things in the model.
 8. **Each rule is defined once** ([M4-01.R3](../../backlog/features/M4-01.md#m4-01r3-one-set-of-definitions-is-written-to-drive-every-adapter-with-rules-defined-once)): a detail's rule is written with the detail, never repeated on a screen, a person or another rule, and nothing says how a rule is enforced. The core's check for this is M4-01.T2.
@@ -173,7 +189,8 @@ Each construct is in the language because a sample requirement needs it, and non
 | `required`, `at-most-characters`, `no-two-the-same` with `ignoring-case` | Required names, length limits, and names no two of which are the same, ignoring upper and lower case |
 | `given-by-app` | A reference the app gives, counting up from 1; the author and time of a comment or a change |
 | Rule of its own, with `on` | Rules across things or over time, such as something that can't be removed while anything belongs to it, or what one save writes to the history |
-| `existing-data` | A length limit lowered, and a range added, over data already kept ([M4-01.R5](../../backlog/features/M4-01.md#m4-01r5-a-changed-rule-says-what-happens-to-data-it-now-refuses)) |
+| `existing-data` | A length limit lowered, and a range added, over data already kept ([M4-01.R5](../../backlog/features/M4-01.md#m4-01r5-a-changed-rule-says-what-happens-to-data-it-now-refuses)); on a detail, a link to many becoming a link to one (1.1) |
+| `removed-choice`, with its three stages | A choice a one-of no longer offers, over things already kept that hold it (1.1) |
 | Need, and two people at once with `same-thing` | Two people at once, with the granularity named; keeping everything through a restart and an upgrade; sign-in and accessibility goals |
 | Screen | Lists and screens described by what they show and allow |
 
@@ -200,3 +217,5 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 9. **A field the schema doesn't name is refused** in the model, unlike documents people write, where unknown fields are ignored. The model is written only by the core, and a field outside the schema is how technology would get in.
 10. **The worked example is a made-up app outside both sample domains**, and the trace from each construct to its sample requirement is kept with the sample domains, because a sample-domain term may not appear in `contracts/` (the layout's dependency rule, [ADR 0008](../../decisions/0008-quorfee-repository-layout.md)).
 11. **The front matter holds only `format`.** The app's name is its first heading, which people read anyway.
+12. **Removing a choice has three stages, decided by the owner** (20 December 2026, [Change 0019](../../changes/0019-staged-removal-of-a-choice.md)): deactivated, a quick fix that breaks nothing and can be reversed; archived, still destroying nothing but clearly out of date; and deleted, the tidy-up, with every change recorded. The stages are a rule of the detail, so each has an id and moves forward through Changes like any other rule.
+13. **A kind's existing-data clause opens the Rules cell**, since every other existing-data sentence follows the rule it is about, and the kind comes before every rule. It is the same three sentences as a rule's, so nothing new is learnt.

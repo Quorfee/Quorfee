@@ -8,7 +8,7 @@
   "additionalProperties": false,
   "properties": {
     "language": {
-      "description": "The full language version the model is written in, major and minor. Its major version is the `requirements/<major>` of the documents it was read from.",
+      "description": "The full language version the model is written in, major and minor, such as 1.1. Its major version is the `requirements/<major>` of the documents it was read from.",
       "type": "string",
       "pattern": "^1\\.(?:0|[1-9][0-9]*)$"
     },
@@ -162,6 +162,10 @@
           "description": "For a link: whether it links to any number of that thing, or to one.",
           "type": "boolean"
         },
+        "existing-data": {
+          "description": "What happens to data already kept when the detail's kind changes in a way that may refuse it, such as a link to many becoming a link to one.",
+          "$ref": "#/$defs/existing-data"
+        },
         "rules": {
           "description": "The detail's rules. Each is defined here once.",
           "type": "array",
@@ -214,7 +218,8 @@
             "no-two-the-same",
             "starts-as",
             "given-by-app",
-            "when-linked-removed"
+            "when-linked-removed",
+            "removed-choice"
           ]
         },
         "existing-data": { "$ref": "#/$defs/existing-data" }
@@ -290,6 +295,20 @@
           },
           "required": ["then"],
           "propertyNames": { "enum": ["id", "rule", "then"] }
+        },
+        {
+          "description": "For a one-of: a choice it no longer offers, and how far its removal has gone. Deactivated: nobody can choose it, and the ones that have it keep it. Archived: the ones that have it keep it, shown as out of date, to be changed soon. Deleted: the upgrade changes the ones that have it, as `how` says, and records each change. Its id is the detail's id, a slash, removed-choice- and the choice in lower-case words.",
+          "properties": {
+            "rule": { "const": "removed-choice" },
+            "choice": { "$ref": "#/$defs/line" },
+            "stage": { "enum": ["deactivated", "archived", "deleted"] },
+            "how": { "description": "For deleted: what the upgrade does to the ones that have it, in the users' words.", "$ref": "#/$defs/statement" }
+          },
+          "required": ["choice", "stage"],
+          "propertyNames": { "enum": ["id", "rule", "choice", "stage", "how"] },
+          "if": { "properties": { "stage": { "const": "deleted" } } },
+          "then": { "required": ["how"] },
+          "else": { "not": { "required": ["how"] } }
         }
       ]
     },

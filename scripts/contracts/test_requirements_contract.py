@@ -32,7 +32,7 @@ SCHEMA = CONTRACT / "requirements.schema.json"
 EXAMPLE_MD = CONTRACT / "examples" / "requirements.md"
 EXAMPLE_MODEL = CONTRACT / "examples" / "model.json"
 README = CONTRACT / "README.md"
-LANGUAGE = "1.0"
+LANGUAGE = "1.1"
 
 SLUG = r"[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*"
 HEADING = re.compile(rf"^### (THING|PERSON|SCREEN)-({SLUG}): (\S.*)$")
@@ -44,6 +44,10 @@ DETAILS_HEADER = "| Id | Detail | Kind | Rules |"
 KINDS = {"Text": "text", "Whole number": "whole-number", "Number": "number", "Date": "date"}
 KINDS["Date and time"] = "date-and-time"
 NUMBER = r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?"
+REMOVED = re.compile(
+    r"^(\S.*?) is (?:(no longer offered, and ones that have it keep it)|(archived, and ones that have it must be changed soon)"
+    r"|deleted: during the upgrade, (\S.*))\.$"
+)
 EXISTING = re.compile(
     r"^Existing data it refuses is (?:(kept as it is)|(kept, and must be fixed when it is next changed)"
     r"|fixed during the upgrade: (\S.*))\.$"
@@ -125,6 +129,17 @@ def detail_rules(detail_id: str, detail: dict, cell: str, names: dict[str, str])
             rule = {"rule": "when-linked-removed", "then": "refuse"}
         elif m := re.fullmatch(r"Removing a linked (\S.*) removes (the link|this too)\.", s):
             rule = {"rule": "when-linked-removed", "then": "unlink" if m.group(2) == "the link" else "remove-this"}
+        elif (data := existing_data(s)) is not None and i == 1:
+            detail["existing-data"] = data
+            continue
+        elif (m := REMOVED.match(s)) and detail["kind"] == "one-of":
+            stage = "deactivated" if m.group(2) else "archived" if m.group(3) else "deleted"
+            slug = re.sub(r"[^a-z0-9]+", "-", m.group(1).lower()).strip("-")
+            rule = {"rule": "removed-choice", "choice": m.group(1), "stage": stage}
+            if m.group(4):
+                rule["how"] = m.group(4)
+            rules.append({"id": f"{detail_id}/removed-choice-{slug}", **rule})
+            continue
         elif (data := existing_data(s)) is not None:
             if not rules or rules[-1]["rule"] in ("starts-as", "given-by-app", "when-linked-removed"):
                 raise Refused(f"{detail_id}: an existing-data sentence must follow the rule it is about")
@@ -262,10 +277,11 @@ def rule_problems(model: dict) -> list[str]:
         prefix = thing["id"].removeprefix("THING-") + "."
         for detail in thing["details"]:
             did, kind = detail["id"], detail["kind"]
-            rules = {r["rule"]: r for r in detail["rules"]}
+            rules = {r["rule"]: r for r in detail["rules"] if r["rule"] != "removed-choice"}
+            removed = [r for r in detail["rules"] if r["rule"] == "removed-choice"]
             if not did.startswith(prefix):
                 problems.append(f"{did} doesn't start with {prefix}")
-            if len(rules) != len(detail["rules"]):
+            if len(rules) + len(removed) != len(detail["rules"]):
                 problems.append(f"{did} has a rule twice")
             if kind == "text" and "given-by-app" not in rules and "lines" not in rules:
                 problems.append(f"{did} doesn't say whether it is one line or several")
@@ -275,11 +291,16 @@ def rule_problems(model: dict) -> list[str]:
                 "number": {"required", "between", "decimal-places", "no-two-the-same", "starts-as"},
                 "date": {"required", "no-two-the-same", "given-by-app"},
                 "date-and-time": {"required", "given-by-app"},
-                "one-of": {"required", "starts-as"},
+                "one-of": {"required", "starts-as"},  # and removed-choice, checked below
                 "link": {"required", "no-two-the-same", "when-linked-removed"},
             }[kind]
             for name in sorted(set(rules) - allowed):
                 problems.append(f"{did}: a {kind} detail can't have the rule {name}")
+            if removed and kind != "one-of":
+                problems.append(f"{did}: only a one-of has removed choices")
+            for r in removed:
+                if r["choice"] in detail.get("options", []):
+                    problems.append(f"{did}: {r['choice']} is removed, so it isn't one of its choices")
             if kind == "number" and "decimal-places" not in rules:
                 problems.append(f"{did}: a number must say its decimal places")
             if "given-by-app" in rules and set(rules) & {"required", "starts-as"}:
@@ -429,6 +450,7 @@ class TheExample(unittest.TestCase):
             (lambda m: m["things"][2]["details"][3]["rules"][0].__setitem__("gives", "when-it-was-added"), "a date"),
             (lambda m: m["things"][1]["details"][0]["rules"][0].__setitem__("see", "RULE-none"), "isn't a rule"),
             (lambda m: m["things"][2]["details"][4]["rules"].append({"id": "x/between", "rule": "between"}), "can't"),
+            (lambda m: m["things"][1]["details"][3]["rules"][2].__setitem__("choice", "Worn"), "is removed"),
         ]
         for change, expected in cases:
             bad = copy.deepcopy(model)
@@ -458,7 +480,8 @@ class TheReader(unittest.TestCase):
             ("Required. Optional. One line.", "Text"),
             ("Required. One line. Stored as varchar(80).", "Text"),
             ("Required. Starts as Good.", "One of: Good, Worn"),
-            ("Existing data it refuses is kept as it is. Required. One line.", "Text"),
+            ("Optional. Existing data it refuses is kept as it is. One line.", "Text"),
+            ("Required. One line. Small is no longer offered, and ones that have it keep it.", "Text"),
             ("Required.", "Money"),
         ):
             with self.subTest(rules=rules, kind=kind), self.assertRaises(Refused):
@@ -503,6 +526,8 @@ class AgainstTheSchema(unittest.TestCase):
             lambda m: m["needs"][0].pop("same-thing"),
             lambda m: m["needs"][1].__setitem__("same-thing", [{"thing": "THING-tool", "is": "whole"}]),
             lambda m: m["screens"][0].__setitem__("statements", []),
+            lambda m: m["things"][1]["details"][3]["rules"][3].pop("how"),
+            lambda m: m["things"][1]["details"][3]["rules"][2].__setitem__("stage", "hidden"),
         ):
             model = copy.deepcopy(load(EXAMPLE_MODEL))
             change(model)
