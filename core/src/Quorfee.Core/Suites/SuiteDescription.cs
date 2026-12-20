@@ -88,6 +88,45 @@ public sealed record SuiteDescription(string Id, string Name, string Version)
         return problems.Count == before ? apps : null;
     }
 
+    /// <summary>
+    /// The suite description <paramref name="document"/> with its <c>apps</c> replaced by <paramref name="apps"/>, sorted
+    /// by id, or removed when there are none. Every other line, and the body, are kept as they are.
+    /// </summary>
+    public static string WithApps(string document, IReadOnlyList<StandaloneApp> apps)
+    {
+        var lines = document.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').ToList();
+        var close = lines.IndexOf("---", 1);
+        if (lines.Count == 0 || lines[0] != "---" || close < 0)
+        {
+            throw new FormatException($"{SuiteContract.FileName} doesn't start with a front matter block.");
+        }
+
+        var start = lines.FindIndex(1, close - 1, l => l.StartsWith("apps:", StringComparison.Ordinal));
+        if (start >= 0)
+        {
+            var end = start + 1;
+            while (end < close && (lines[end].Length == 0 || lines[end].StartsWith(' ')))
+            {
+                end++;
+            }
+
+            lines.RemoveRange(start, end - start);
+            close -= end - start;
+        }
+
+        if (apps.Count > 0)
+        {
+            lines.Insert(close++, "apps:");
+            foreach (var app in apps.OrderBy(a => a.Id, StringComparer.Ordinal))
+            {
+                lines.Insert(close++, $"  - id: {FrontMatter.Quote(app.Id)}");
+                lines.Insert(close++, $"    location: {FrontMatter.Quote(app.Location)}");
+            }
+        }
+
+        return string.Join('\n', lines);
+    }
+
     // The front matter's fields, each but `apps` a string. A field that isn't, or front matter that can't be read,
     // makes the document unreadable, as it was before `apps` could be read.
     private static Dictionary<string, string>? Strings(string document, List<SuiteProblem> problems)

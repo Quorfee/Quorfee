@@ -126,12 +126,12 @@
       },
       "project.create": {
         "title": "Create a project",
-        "description": "Make the server's folder a suite repository: install the bundle that ships with Quorfee, write suite.md, make the suite's folders and start the profile interview. Making an app repository from a suite comes with suite-to-app inheritance.",
+        "description": "Make the server's folder a suite repository: install the bundle that ships with Quorfee, write suite.md, make the suite's folders, start the profile interview, and record it all, made by the caller, through the free repository adapter that ships with Quorfee. With app, make an app inside the server's suite instead.",
         "type": "object",
         "properties": {
-          "name": { "description": "The suite's name. Default: the folder's name.", "type": "string", "minLength": 1, "maxLength": 200 },
-          "id": { "description": "The suite's id. Default: made from the name.", "type": "string", "minLength": 1, "maxLength": 64 },
-          "app": { "description": "Make an app repository from an existing suite instead. Not available in this version.", "type": "boolean" }
+          "name": { "description": "The suite's name. Default: the folder's name. With app, the app's name, which is needed.", "type": "string", "minLength": 1, "maxLength": 200 },
+          "id": { "description": "The suite's id, or with app the app's. Default: made from the name.", "type": "string", "minLength": 1, "maxLength": 64 },
+          "app": { "description": "Make an app inside the server's suite instead, under apps/, on the suite's current version, owned by the caller.", "type": "boolean" }
         },
         "additionalProperties": false
       },

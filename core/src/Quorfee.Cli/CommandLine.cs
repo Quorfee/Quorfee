@@ -13,16 +13,17 @@ internal sealed class CommandLine
     /// <summary>The commands, each with the flags it takes besides those every command takes.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> Commands = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
-        ["init"] = ["name", "id", "bundle", "app", "repository-adapter", "adapters", "by"],
+        ["init"] = ["name", "id", "bundle", "app", "suite", "repository-adapter", "adapters", "by"],
         ["interview"] = [],
         ["status"] = ["adapters"],
-        ["check"] = [],
+        ["check"] = ["adapters"],
         ["export"] = ["to", "adapters"],
+        ["move-app"] = ["id", "to", "adapters", "by"],
         ["upgrade"] = ["bundle", "roll-back", "reinstall"],
         ["change"] = ["propose", "approve", "reject", "withdraw", "title", "why", "affects", "gate", "by", "drafted-by", "builds-on", "body"],
         ["decision"] = ["propose", "accept", "reject", "title", "gate", "by", "change", "supersedes", "body"],
         ["log"] = ["record", "id", "against"],
-        ["serve"] = ["http", "port", "bundle"],
+        ["serve"] = ["http", "port", "bundle", "adapters"],
         ["token"] = ["name", "list", "revoke"],
         ["chat"] = [],
     };
@@ -32,7 +33,7 @@ internal sealed class CommandLine
 
     private static readonly HashSet<string> TakesValue = new(StringComparer.Ordinal)
     {
-        "repository", "name", "id", "bundle", "port", "revoke", "repository-adapter", "adapters", "to",
+        "repository", "name", "id", "bundle", "suite", "port", "revoke", "repository-adapter", "adapters", "to",
         "approve", "reject", "withdraw", "accept", "change", "supersedes", "title", "why", "affects", "gate", "by", "drafted-by", "builds-on", "body", "record", "against",
     };
 
@@ -158,7 +159,7 @@ internal sealed class CommandLine
     {
         if (!Commands.TryGetValue(Command!, out var own))
         {
-            Fail($"`{Command}` isn't a command quorfee knows. The commands are init, interview, status, check, export, upgrade, change, decision, log, serve, token and chat.");
+            Fail($"`{Command}` isn't a command quorfee knows. The commands are init, interview, status, check, export, move-app, upgrade, change, decision, log, serve, token and chat.");
             return;
         }
 
@@ -175,6 +176,16 @@ internal sealed class CommandLine
         if (Has("roll-back") && Has("bundle"))
         {
             Fail("`--roll-back` restores the installation kept by the last upgrade, so it takes no `--bundle`.");
+        }
+
+        if (Command == "move-app" && (!Has("id") || !Has("to")))
+        {
+            Fail("`move-app` needs `--id <app id>`, the app inside the suite to move out, and `--to <folder>`, the new or empty folder for its own repository.");
+        }
+
+        if (Command == "init" && Has("suite") && !Has("app"))
+        {
+            Fail("`--suite` goes with `--app`: it names the suite a standalone app repository inherits from.");
         }
 
         if (Command == "export" && !Has("to"))

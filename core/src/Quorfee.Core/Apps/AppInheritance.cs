@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 using Quorfee.Core.Bundles;
+using Quorfee.Core.Repositories;
 using Quorfee.Core.Suites;
 
 namespace Quorfee.Core.Apps;
@@ -23,9 +24,15 @@ public sealed record AppReport(AppDescription? App, bool Standalone, InheritedSt
 /// </summary>
 public static partial class AppInheritance
 {
-    /// <summary>The notice for an app inside a suite that is on an earlier suite version than the suite's own.</summary>
+    /// <summary>
+    /// The notice for an app inside a suite that is on an earlier suite version than the suite's own, when the suite's
+    /// files at that version can't be read: {3} says why.
+    /// </summary>
     public const string EarlierVersionNotice =
-        "{0} is on suite version {1}, and the suite is at {2}. Checking it against the suite's files as they were at {1} needs them read from the repository's history, through the repository adapter (M2-07), so whether it adds to them without overriding them wasn't checked.";
+        "{0} is on suite version {1}, and the suite is at {2}. Checking it against the suite's files as they were at {1} needs them read from the repository's history, through the repository adapter, and {3} So whether it adds to them without overriding them wasn't checked.";
+
+    /// <summary>The reason for <see cref="EarlierVersionNotice"/> when the suite has no repository adapter that can be reached.</summary>
+    public const string NoAdapterReason = "the suite has no repository adapter installed here.";
 
     /// <summary>Checks the standalone app repository at <paramref name="appRoot"/> against its inherited copy.</summary>
     public static AppReport CheckStandalone(string appRoot)
@@ -66,9 +73,10 @@ public static partial class AppInheritance
 
     /// <summary>
     /// Checks the app with id <paramref name="appId"/> inside the suite at <paramref name="suiteRoot"/>, under
-    /// <c>apps/&lt;id&gt;/</c>, against the suite's own files.
+    /// <c>apps/&lt;id&gt;/</c>, against the suite's own files: as they are now, or, for an app on an earlier suite
+    /// version, as they were at that version, read through the suite's repository <paramref name="adapter"/>.
     /// </summary>
-    public static AppReport CheckInSuite(string suiteRoot, string appId)
+    public static AppReport CheckInSuite(string suiteRoot, string appId, RepositoryAdapter? adapter = null)
     {
         suiteRoot = Path.GetFullPath(suiteRoot);
         var folder = $"{AppContract.AppsFolder}/{appId}";
@@ -117,7 +125,7 @@ public static partial class AppInheritance
         }
         else if (order < 0)
         {
-            notices.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture, EarlierVersionNotice, app.Name, app.SuiteVersion, suite.Version));
+            CheckAtEarlierVersion(suiteRoot, appRoot, folder, app, suite, adapter, problems, notices);
         }
         else
         {
@@ -125,6 +133,52 @@ public static partial class AppInheritance
         }
 
         return new(app, false, null, problems, notices);
+    }
+
+    // Reads the suite's inherited files at the app's suite version from the repository's history, and checks the app
+    // against them. A version the suite never had is a problem (the app contract's rule 3); history that can't be read
+    // is a notice, since the app may still be right.
+    private static void CheckAtEarlierVersion(string suiteRoot, string appRoot, string folder, AppDescription app, SuiteDescription suite, RepositoryAdapter? adapter, List<SuiteProblem> problems, List<string> notices)
+    {
+        string Notice(string reason) => string.Format(System.Globalization.CultureInfo.InvariantCulture, EarlierVersionNotice, app.Name, app.SuiteVersion, suite.Version, reason);
+        if (adapter is null)
+        {
+            notices.Add(Notice(NoAdapterReason));
+            return;
+        }
+
+        var point = SuiteHistory.FindVersion(adapter, suiteRoot, app.SuiteVersion, out var never, out var reason);
+        if (point is null)
+        {
+            if (never)
+            {
+                problems.Add(new("version-unknown", $"{folder}/{AppContract.FileName}", $"The app in {folder}/ says it is on suite version {app.SuiteVersion}, but the suite's history never had that version."));
+            }
+            else
+            {
+                notices.Add(Notice($"the repository adapter {adapter.Id} couldn't read it: {reason}"));
+            }
+
+            return;
+        }
+
+        var inherited = SuiteHistory.ReadInherited(adapter, suiteRoot, point);
+        if (!inherited.Done)
+        {
+            notices.Add(Notice($"the repository adapter {adapter.Id} couldn't read it: {SuiteHistory.Why(inherited)}"));
+            return;
+        }
+
+        var scratch = SuiteHistory.Scratch();
+        try
+        {
+            SuiteHistory.Write(inherited.Value!, scratch);
+            CheckOneWay(appRoot, scratch, $"{folder}/", problems);
+        }
+        finally
+        {
+            SuiteHistory.Remove(scratch);
+        }
     }
 
     private static AppDescription? ReadApp(string appRoot, string path, List<SuiteProblem> problems)
