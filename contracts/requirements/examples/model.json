@@ -1,0 +1,398 @@
+{
+  "language": "1.0",
+  "app": {
+    "name": "Tool library",
+    "description": "Neighbours lend each other tools. Volunteers keep track of the tools and who has borrowed them."
+  },
+  "people": [
+    {
+      "id": "PERSON-volunteer",
+      "name": "Volunteer",
+      "description": "Someone who runs the library on a lending day.",
+      "can": [
+        "Can add, change and remove tools and categories.",
+        "Can lend a tool and record its return."
+      ]
+    },
+    {
+      "id": "PERSON-neighbour",
+      "name": "Neighbour",
+      "description": "Someone who borrows tools.",
+      "can": [
+        "Can see which tools are in, and when a lent tool is due back."
+      ]
+    }
+  ],
+  "things": [
+    {
+      "id": "THING-category",
+      "name": "Category",
+      "description": "A group of tools, for example \"Garden\" or \"Woodwork\".",
+      "can-be": [
+        "added",
+        "changed",
+        "removed"
+      ],
+      "history": false,
+      "details": [
+        {
+          "id": "category.name",
+          "name": "Name",
+          "kind": "text",
+          "rules": [
+            {
+              "id": "category.name/required",
+              "rule": "required"
+            },
+            {
+              "id": "category.name/lines",
+              "rule": "lines",
+              "lines": "one"
+            },
+            {
+              "id": "category.name/at-most-characters",
+              "rule": "at-most-characters",
+              "characters": 40
+            },
+            {
+              "id": "category.name/no-two-the-same",
+              "rule": "no-two-the-same",
+              "ignoring-case": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "THING-tool",
+      "name": "Tool",
+      "description": "Something the library lends, for example \"Hedge trimmer\".",
+      "can-be": [
+        "added",
+        "changed",
+        "removed"
+      ],
+      "history": true,
+      "details": [
+        {
+          "id": "tool.reference",
+          "name": "Reference",
+          "kind": "text",
+          "rules": [
+            {
+              "id": "tool.reference/given-by-app",
+              "rule": "given-by-app",
+              "gives": "as-rule-says",
+              "see": "RULE-tool-reference"
+            }
+          ]
+        },
+        {
+          "id": "tool.name",
+          "name": "Name",
+          "kind": "text",
+          "rules": [
+            {
+              "id": "tool.name/required",
+              "rule": "required"
+            },
+            {
+              "id": "tool.name/lines",
+              "rule": "lines",
+              "lines": "one"
+            },
+            {
+              "id": "tool.name/at-most-characters",
+              "rule": "at-most-characters",
+              "characters": 60,
+              "existing-data": {
+                "then": "fix-at-next-change"
+              }
+            },
+            {
+              "id": "tool.name/no-two-the-same",
+              "rule": "no-two-the-same",
+              "ignoring-case": true
+            }
+          ]
+        },
+        {
+          "id": "tool.notes",
+          "name": "Notes",
+          "kind": "text",
+          "rules": [
+            {
+              "id": "tool.notes/lines",
+              "rule": "lines",
+              "lines": "several"
+            },
+            {
+              "id": "tool.notes/at-most-characters",
+              "rule": "at-most-characters",
+              "characters": 500
+            }
+          ]
+        },
+        {
+          "id": "tool.condition",
+          "name": "Condition",
+          "kind": "one-of",
+          "options": [
+            "Good",
+            "Worn",
+            "Needs repair"
+          ],
+          "rules": [
+            {
+              "id": "tool.condition/required",
+              "rule": "required"
+            },
+            {
+              "id": "tool.condition/starts-as",
+              "rule": "starts-as",
+              "value": "Good",
+              "people-can-choose": true
+            }
+          ]
+        },
+        {
+          "id": "tool.loan-days",
+          "name": "Loan days",
+          "kind": "whole-number",
+          "rules": [
+            {
+              "id": "tool.loan-days/required",
+              "rule": "required"
+            },
+            {
+              "id": "tool.loan-days/between",
+              "rule": "between",
+              "from": 1,
+              "to": 28
+            },
+            {
+              "id": "tool.loan-days/starts-as",
+              "rule": "starts-as",
+              "value": 7,
+              "people-can-choose": true
+            }
+          ]
+        },
+        {
+          "id": "tool.weight",
+          "name": "Weight in kilograms",
+          "kind": "number",
+          "rules": [
+            {
+              "id": "tool.weight/decimal-places",
+              "rule": "decimal-places",
+              "places": 1
+            },
+            {
+              "id": "tool.weight/between",
+              "rule": "between",
+              "from": 0,
+              "to": 100
+            }
+          ]
+        },
+        {
+          "id": "tool.categories",
+          "name": "Categories",
+          "kind": "link",
+          "to": "THING-category",
+          "many": true,
+          "rules": [
+            {
+              "id": "tool.categories/when-linked-removed",
+              "rule": "when-linked-removed",
+              "then": "unlink"
+            }
+          ]
+        },
+        {
+          "id": "tool.added-at",
+          "name": "Added",
+          "kind": "date-and-time",
+          "rules": [
+            {
+              "id": "tool.added-at/given-by-app",
+              "rule": "given-by-app",
+              "gives": "when-it-was-added"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "THING-loan",
+      "name": "Loan",
+      "description": "One time a tool was lent.",
+      "can-be": [
+        "added",
+        "changed"
+      ],
+      "history": true,
+      "details": [
+        {
+          "id": "loan.tool",
+          "name": "Tool",
+          "kind": "link",
+          "to": "THING-tool",
+          "many": false,
+          "rules": [
+            {
+              "id": "loan.tool/required",
+              "rule": "required"
+            },
+            {
+              "id": "loan.tool/when-linked-removed",
+              "rule": "when-linked-removed",
+              "then": "refuse"
+            }
+          ]
+        },
+        {
+          "id": "loan.borrower",
+          "name": "Borrower",
+          "kind": "text",
+          "rules": [
+            {
+              "id": "loan.borrower/required",
+              "rule": "required"
+            },
+            {
+              "id": "loan.borrower/lines",
+              "rule": "lines",
+              "lines": "one"
+            },
+            {
+              "id": "loan.borrower/at-most-characters",
+              "rule": "at-most-characters",
+              "characters": 80
+            }
+          ]
+        },
+        {
+          "id": "loan.lent-on",
+          "name": "Lent on",
+          "kind": "date",
+          "rules": [
+            {
+              "id": "loan.lent-on/given-by-app",
+              "rule": "given-by-app",
+              "gives": "when-it-was-added"
+            }
+          ]
+        },
+        {
+          "id": "loan.lent-by",
+          "name": "Lent by",
+          "kind": "text",
+          "rules": [
+            {
+              "id": "loan.lent-by/given-by-app",
+              "rule": "given-by-app",
+              "gives": "who-added-it"
+            }
+          ]
+        },
+        {
+          "id": "loan.due-back",
+          "name": "Due back",
+          "kind": "date",
+          "rules": [
+            {
+              "id": "loan.due-back/required",
+              "rule": "required"
+            }
+          ]
+        },
+        {
+          "id": "loan.returned-on",
+          "name": "Returned on",
+          "kind": "date",
+          "rules": []
+        }
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "RULE-tool-reference",
+      "statement": "A tool's reference is \"T-\" followed by a number, counting up from 1. It never changes and is never reused.",
+      "on": "THING-tool"
+    },
+    {
+      "id": "RULE-one-loan-at-a-time",
+      "statement": "A tool can't be lent while an earlier loan of it has no return date. The person is told who has it.",
+      "on": "THING-loan"
+    },
+    {
+      "id": "RULE-due-back",
+      "statement": "A loan is due back no later than the tool's loan days after it was lent. Existing data it refuses is fixed during the upgrade: its due-back date becomes the latest the rule allows.",
+      "on": "THING-loan",
+      "existing-data": {
+        "then": "fix-on-upgrade",
+        "how": "its due-back date becomes the latest the rule allows"
+      }
+    },
+    {
+      "id": "RULE-refused-save",
+      "statement": "When something is refused, nothing is saved, and the person is told in plain words which detail is wrong and why."
+    }
+  ],
+  "needs": [
+    {
+      "id": "NEED-two-at-once",
+      "kind": "two-people-at-once",
+      "statement": "Two volunteers can work at the same time. The same thing is a whole Tool. The same thing is a whole Loan. The second save never quietly overwrites the first.",
+      "same-thing": [
+        {
+          "thing": "THING-tool",
+          "is": "whole"
+        },
+        {
+          "thing": "THING-loan",
+          "is": "whole"
+        }
+      ]
+    },
+    {
+      "id": "NEED-kept",
+      "kind": "general",
+      "statement": "Everything already in the app is still there after the app is upgraded to a new version."
+    },
+    {
+      "id": "NEED-sign-in",
+      "kind": "general",
+      "statement": "Signing in is OAuth 2.0 compliant."
+    },
+    {
+      "id": "NEED-accessible",
+      "kind": "general",
+      "statement": "Every screen meets WCAG 2.2 level AA."
+    }
+  ],
+  "screens": [
+    {
+      "id": "SCREEN-tools",
+      "name": "Tools",
+      "statements": [
+        "Shows every tool, one per row, with its reference, name, condition and whether it is lent out.",
+        "The person can search for text in the name, ignoring upper and lower case.",
+        "A volunteer can start a new tool from here.",
+        "Choosing a tool opens it on the tool screen."
+      ]
+    },
+    {
+      "id": "SCREEN-tool",
+      "name": "Tool",
+      "statements": [
+        "Shows the tool's details, and lets a volunteer change them.",
+        "Shows its loans, newest first, and its change history.",
+        "A volunteer can lend it from here, or record its return."
+      ]
+    }
+  ]
+}
