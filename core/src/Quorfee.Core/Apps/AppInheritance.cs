@@ -42,7 +42,9 @@ public static partial class AppInheritance
             return new(app, true, null, problems, []);
         }
 
-        var stamp = InheritedStamp.Read(File.ReadAllBytes(stampFile), problems);
+        // The folder is the repository the person running Quorfee chose, and the file name is fixed, so this isn't
+        // traversal.
+        var stamp = InheritedStamp.Read(File.ReadAllBytes(stampFile), problems); // nosemgrep
         if (stamp is null)
         {
             return new(app, true, null, problems, []);
@@ -92,7 +94,9 @@ public static partial class AppInheritance
 
         var suiteProblems = new List<SuiteProblem>();
         var suiteFile = Path.Combine(suiteRoot, SuiteContract.FileName);
-        var suite = File.Exists(suiteFile) ? SuiteDescription.Read(File.ReadAllText(suiteFile), suiteProblems) : null;
+        // The folder is the repository the person running Quorfee chose, and the file name is fixed, so this isn't
+        // traversal.
+        var suite = File.Exists(suiteFile) ? SuiteDescription.Read(File.ReadAllText(suiteFile), suiteProblems) : null; // nosemgrep
         if (suite is null)
         {
             problems.Add(new("suite-unreadable", SuiteContract.FileName, $"The suite's {SuiteContract.FileName} can't be read, so the app in {folder}/ can't be checked against it."));

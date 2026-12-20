@@ -29,7 +29,9 @@ public static class RepositoryCheck
         if (File.Exists(Path.Combine(root, SuiteContract.FileName)))
         {
             kind = "suite";
-            SuiteDescription.Read(File.ReadAllText(Path.Combine(root, SuiteContract.FileName)), problems);
+            // The folder is the repository the person running Quorfee chose, and the file name is fixed, so this isn't
+            // traversal.
+            SuiteDescription.Read(File.ReadAllText(Path.Combine(root, SuiteContract.FileName)), problems); // nosemgrep
             var apps = Path.Combine(root, AppContract.AppsFolder);
             if (Directory.Exists(apps))
             {
