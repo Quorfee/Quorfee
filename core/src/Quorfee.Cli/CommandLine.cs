@@ -13,10 +13,11 @@ internal sealed class CommandLine
     /// <summary>The commands, each with the flags it takes besides those every command takes.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> Commands = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
-        ["init"] = ["name", "id", "bundle", "app"],
+        ["init"] = ["name", "id", "bundle", "app", "repository-adapter", "adapters", "by"],
         ["interview"] = [],
-        ["status"] = [],
+        ["status"] = ["adapters"],
         ["check"] = [],
+        ["export"] = ["to", "adapters"],
         ["upgrade"] = ["bundle", "roll-back", "reinstall"],
         ["change"] = ["propose", "approve", "reject", "withdraw", "title", "why", "affects", "gate", "by", "drafted-by", "builds-on", "body"],
         ["decision"] = ["propose", "accept", "reject", "title", "gate", "by", "change", "supersedes", "body"],
@@ -31,7 +32,7 @@ internal sealed class CommandLine
 
     private static readonly HashSet<string> TakesValue = new(StringComparer.Ordinal)
     {
-        "repository", "name", "id", "bundle", "port", "revoke",
+        "repository", "name", "id", "bundle", "port", "revoke", "repository-adapter", "adapters", "to",
         "approve", "reject", "withdraw", "accept", "change", "supersedes", "title", "why", "affects", "gate", "by", "drafted-by", "builds-on", "body", "record", "against",
     };
 
@@ -157,7 +158,7 @@ internal sealed class CommandLine
     {
         if (!Commands.TryGetValue(Command!, out var own))
         {
-            Fail($"`{Command}` isn't a command quorfee knows. The commands are init, status, upgrade, change, decision, log, serve, token and chat.");
+            Fail($"`{Command}` isn't a command quorfee knows. The commands are init, interview, status, check, export, upgrade, change, decision, log, serve, token and chat.");
             return;
         }
 
@@ -174,6 +175,11 @@ internal sealed class CommandLine
         if (Has("roll-back") && Has("bundle"))
         {
             Fail("`--roll-back` restores the installation kept by the last upgrade, so it takes no `--bundle`.");
+        }
+
+        if (Command == "export" && !Has("to"))
+        {
+            Fail("`export` needs `--to <folder>`: the empty folder to export into.");
         }
 
         if (Command == "serve" && Has("port") && !Has("http"))

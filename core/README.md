@@ -28,7 +28,7 @@ The core installs bundles but doesn't build them: building reads `roles/`, `skil
 
 `SuiteRepository` makes a folder a suite repository (`Init`) and reports on one (`Status`), as the [command line contract](../contracts/cli/README.md) says. `SuiteDescription` reads and writes `suite.md` ([suite contract](../contracts/suite/README.md)). `IProfileInterview` is the hook `init` starts the profile interview through: the setup interview when there is someone to ask, and otherwise `PlaceholderProfileInterview`, which writes a placeholder `profile.md`.
 
-`Quorfee.Cli` reads the command line, runs `init`, `interview`, `status`, `upgrade`, `change`, `log`, `serve`, `token` and `chat`, and writes text or `--json`, with the contract's exit codes. It finds the bundle release in a `bundle` folder beside the executable, unless `--bundle` names one. The conformance tests in [`conformance/`](../conformance/README.md) drive the built tool through its contract alone.
+`Quorfee.Cli` reads the command line, runs `init`, `interview`, `status`, `check`, `export`, `upgrade`, `change`, `log`, `serve`, `token` and `chat`, and writes text or `--json`, with the contract's exit codes. It finds the bundle release in a `bundle` folder beside the executable, unless `--bundle` names one. The conformance tests in [`conformance/`](../conformance/README.md) drive the built tool through its contract alone.
 
 ### The setup interview (M2-01)
 
@@ -44,6 +44,10 @@ The registry knows roles only as data: the core names no role or responsibility.
 dotnet run --project src/Quorfee.Cli -- --help
 dotnet publish src/Quorfee.Cli -c Release -r linux-x64 -p:RestoreLockedMode=true   # a native binary
 ```
+
+### Repository adapters (M2-07.T4)
+
+`Repositories/` runs repository adapters as [ADR 0003](../decisions/0003-adapter-mechanism.md) decides: `ProcessAdapterProgram` starts the adapter's program once per operation, writes the request to its standard input and reads the response from its standard output, and `RepositoryAdapter` speaks the [repository capability](../contracts/capabilities/repository/README.md)'s operations through it. `InstalledAdapters` finds the adapters in the `adapters` folder beside the executable, by the interim `package` each declaration carries until the adapter manifest (M4-03), and chooses the one to provision with. `SuiteRepository.Init` provisions the suite repository through it, and `Export` exports it.
 
 ### Change records and the decision log (M2-06)
 
@@ -154,3 +158,10 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 51. **Live data is found by kind of file**: tables, spreadsheets, database files and backups. Inside a `tests` folder, where an app keeps the data its tests use (ADR 0009), they are allowed.
 52. **The scan skips folders whose names start with a dot, other than `.quorfee`**, because tools keep their own state there. Files whose names start with a dot, such as an environment file, are scanned. Asking the repository adapter which folders are its own comes with reaching it (M2-07).
 53. **`status` lists a suite's apps** (M2-07.R4): those under `apps/`, with the suite version their `app.md` gives, and the standalone ones `suite.md` lists, whose versions are read through the repository adapter and are shown as not known until the core reaches it, with a notice.
+54. **One runner for repository adapters, minimal until M4-03** (M2-07.T4, the owner's choice of 20 December 2026): one process per operation, with no shell, in the repository's folder. A response that isn't what the protocol allows is a failure, with the last line of the program's log. A program that doesn't answer in ten minutes is stopped. M4-03 generalises it to every capability.
+55. **A program may be started several ways, tried in order** (the declaration's `package.run`). The same runtime goes by different names on different systems, and one package serves them all. The way that started is used for the rest of the command.
+56. **`init` provisions with the adapter the owner names, or the one free and local adapter installed** (M2-07.R2). Two free local adapters and no choice is refused, rather than picking one. None installed makes a plain folder, with a notice, as before.
+57. **The binding goes into `profile.md` before the interview runs**, as a profile that isn't set up yet holding only `adapters` (profile contract, rule 5). The interview keeps it; an answer that would change it is left out, with a notice that changing it is a Change that moves the history.
+58. **`init` records every file in the folder but the adapter's own folders**, the owner's files included, as the first change. If the adapter can't record it, everything `init` made is removed again, the adapter's own store included, and the owner told why.
+59. **`init` refuses to provision over a `profile.md` already there**, since the binding would have nowhere to go without overwriting the owner's file.
+60. **The tool server's `project.create` doesn't provision yet.** It makes a plain-folder suite, as before. It gains provisioning with the rest of M2-07.T4, in the Task's second pull request.

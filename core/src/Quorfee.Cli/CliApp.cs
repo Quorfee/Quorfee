@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using Quorfee.Core.Apps;
+using Quorfee.Core.Repositories;
 using Quorfee.Core.Bundles;
 using Quorfee.Core.Governance;
 using Quorfee.Core.Interview;
@@ -30,6 +31,9 @@ internal sealed record CliEnvironment(TextWriter Out, TextWriter Error, TextRead
 
     /// <summary>Stops <c>serve --http</c>: cancelled when the person stops the tool.</summary>
     public CancellationToken Stop { get; init; }
+
+    /// <summary>The adapters used when no <c>--adapters</c> is given: beside the executable. Empty: none.</summary>
+    public string DefaultAdapters { get; init; } = "";
 }
 
 /// <summary>What a command did, as the command line contract's outcomes and exit codes say.</summary>
@@ -75,7 +79,7 @@ internal static class CliApp
         var command = line.Command is not null && CommandLine.Commands.ContainsKey(line.Command) ? line.Command : "none";
         if (line.Error is not null || line.Command is null)
         {
-            var message = line.Error ?? "Give a command: init, interview, status, check, upgrade, change, decision, log, serve, token or chat.";
+            var message = line.Error ?? "Give a command: init, interview, status, check, export, upgrade, change, decision, log, serve, token or chat.";
             return Write(env, json, new Result(command, CliOutcome.Usage) { Problems = [new("usage", null, message)] });
         }
 
@@ -87,6 +91,7 @@ internal static class CliApp
                 "interview" => Interview(line, env),
                 "status" => Status(line, env),
                 "check" => Check(line, env),
+                "export" => Export(line, env),
                 "upgrade" => Upgrade(line, env),
                 "change" => Change(line, env),
                 "decision" => Decision(line, env),
@@ -126,11 +131,20 @@ internal static class CliApp
             };
         }
 
-        var repository = new SuiteRepository(RepositoryOf(line, env));
+        var notices = new List<string>();
+        var installed = InstalledAdapters.Find(AdaptersOf(line, env), notices);
+        var repository = new SuiteRepository(RepositoryOf(line, env), installed);
         var bundle = BundleOf(line, env, out var missing);
         if (missing is not null)
         {
             return new Result("init", CliOutcome.Refused) { Problems = [missing] };
+        }
+
+        var choiceProblems = new List<SuiteProblem>();
+        var adapter = InstalledAdapters.Choose(installed, line.Value("repository-adapter"), choiceProblems, notices);
+        if (choiceProblems.Count > 0)
+        {
+            return new Result("init", CliOutcome.Refused) { Problems = choiceProblems, Notices = notices };
         }
 
         var name = line.Value("name");
@@ -163,7 +177,9 @@ internal static class CliApp
             };
         }
 
-        return From("init", repository.Init(bundle, name, id, InterviewFor(line, env))) with { Repository = repository.Root };
+        var by = RepositoryActor.Person(line.Value("by") ?? Environment.UserName);
+        var report = repository.Init(bundle, name, id, InterviewFor(line, env), adapter, by);
+        return From("init", report with { Notices = report.Outcome == SuiteOutcome.Done ? [.. notices, .. report.Notices] : report.Notices }) with { Repository = repository.Root };
     }
 
     // The setup interview asks questions, so it runs only when the command may ask. Otherwise the placeholder is
@@ -203,8 +219,45 @@ internal static class CliApp
         return From("interview", repository.Report(outcome, null, [], started.State == ProfileState.SetUp ? started.Notices : [.. started.Notices, SuiteRepository.ProfileNotSetUp]));
     }
 
-    private static Result Status(CommandLine line, CliEnvironment env) =>
-        From("status", new SuiteRepository(RepositoryOf(line, env)).Status());
+    private static Result Status(CommandLine line, CliEnvironment env)
+    {
+        var notices = new List<string>();
+        var report = new SuiteRepository(RepositoryOf(line, env), InstalledAdapters.Find(AdaptersOf(line, env), notices)).Status();
+        if (report.RepositoryAdapter is { Installed: false } bound)
+        {
+            notices.Add($"The profile binds the repository adapter {bound.Id}, which isn't installed here, so the repository's history can't be reached. Install it beside quorfee, or name its folder with --adapters.");
+        }
+
+        return From("status", report with { Notices = [.. report.Notices, .. notices] });
+    }
+
+    private static Result Export(CommandLine line, CliEnvironment env)
+    {
+        var notices = new List<string>();
+        var repository = new SuiteRepository(RepositoryOf(line, env), InstalledAdapters.Find(AdaptersOf(line, env), notices));
+        var status = repository.Status();
+        if (status.Suite is null)
+        {
+            return From("export", status with { Outcome = SuiteOutcome.Refused, Notices = [] });
+        }
+
+        var bound = status.RepositoryAdapter;
+        var adapter = bound is null ? null : repository.Installed.FirstOrDefault(a => a.Package.Id == bound.Id);
+        if (adapter is null)
+        {
+            var why = bound is null
+                ? new SuiteProblem("no-repository-adapter", PlaceholderProfileInterview.FileName, "The profile binds no repository adapter, so the suite repository has no history to export: it is a plain folder.")
+                : new SuiteProblem("adapter-not-installed", null, $"The profile binds the repository adapter {bound.Id}, which isn't installed here. Install it beside quorfee, or name its folder with --adapters.");
+            return From("export", repository.Report(SuiteOutcome.Refused, null, [why], notices));
+        }
+
+        var to = Path.GetFullPath(line.Value("to")!, env.CurrentDirectory);
+        var (outcome, problems, exported) = repository.Export(adapter, to);
+        return From("export", repository.Report(outcome, null, problems, [.. notices, .. exported]));
+    }
+
+    private static string AdaptersOf(CommandLine line, CliEnvironment env) =>
+        line.Value("adapters") is { } given ? Path.GetFullPath(given, env.CurrentDirectory) : env.DefaultAdapters;
 
     private static Result Check(CommandLine line, CliEnvironment env)
     {
@@ -521,6 +574,7 @@ internal static class CliApp
             { Command: "status", Outcome: CliOutcome.Done } => "This is a valid suite repository.",
             { Command: "status" } => "This folder has problems as a suite repository.",
             { Command: "check", Outcome: CliOutcome.Done } => "quorfee check found no problems.",
+            { Command: "export" } => "Exported the suite repository.",
             { Command: "check" } => "quorfee check found problems:",
             { Command: "token", Token: not null, Caller: { Owner: true } } => $"Made a token for {result.Caller!.Name}, the owner.",
             { Command: "token", Token: not null } => $"Made a token for {result.Caller!.Name}.",
@@ -537,6 +591,9 @@ internal static class CliApp
                 : $"Bundle:    {bundle.Id} {bundle.Version}, {(report.BundleValid ? "valid" : "not valid")}, integrity {bundle.Integrity}");
             text.AppendLine($"Roll back: {(report.CanRollBack ? "possible, to the installation before the last upgrade" : "not possible")}");
             text.AppendLine($"Profile:   {report.Profile switch { ProfileState.SetUp => "set up", ProfileState.NotSetUp => "not set up yet", _ => "missing" }}");
+            text.AppendLine(report.RepositoryAdapter is { } adapter
+                ? $"Repository: {adapter.Name ?? adapter.Id} ({adapter.Id}), {(adapter.Installed ? "installed" : "not installed here")}"
+                : "Repository: a plain folder, with no repository adapter");
             foreach (var app in report.Apps)
             {
                 var version = app.SuiteVersion is null ? "suite version not known here" : $"on suite version {app.SuiteVersion}";
@@ -609,6 +666,19 @@ internal static class CliApp
             if (report?.Profile is { } profile)
             {
                 w.WriteString("profile", profile switch { ProfileState.SetUp => "set-up", ProfileState.NotSetUp => "not-set-up", _ => "missing" });
+            }
+
+            if (report?.RepositoryAdapter is { } repositoryAdapter)
+            {
+                w.WriteStartObject("repository");
+                w.WriteString("adapter", repositoryAdapter.Id);
+                if (repositoryAdapter.Name is not null)
+                {
+                    w.WriteString("name", repositoryAdapter.Name);
+                }
+
+                w.WriteBoolean("installed", repositoryAdapter.Installed);
+                w.WriteEndObject();
             }
 
             if (report is { Apps.Count: > 0 })
@@ -746,10 +816,13 @@ internal static class CliApp
 
         Commands:
           init       Make a folder a suite repository: install the bundle, write suite.md,
-                     make the suite's folders and start the profile interview.
+                     make the suite's folders, start the profile interview, and record
+                     it all through the suite's repository adapter.
           interview  Answer the setup interview, which writes profile.md, in a suite
                      whose profile isn't set up yet. Needs a terminal.
           status     Say what is in a suite repository, and whether it is valid. Changes nothing.
+          export     Export the whole suite repository, history included, in the neutral
+                     history format. Changes nothing in the repository.
           check      Check a suite or app repository: every app against what it inherits,
                      and no secret or live data in it. Changes nothing.
           upgrade    Move the installed bundle to a newer release, roll back the last
@@ -778,8 +851,22 @@ internal static class CliApp
           --id <id>                The suite's id. Default: made from the name.
           --bundle <folder>        The bundle release to install. Default: the bundle
                                    folder beside quorfee.
+          --repository-adapter <id>
+                                   The repository adapter to make the suite repository
+                                   with. Default: the installed one that is free and
+                                   runs on your own machine.
+          --adapters <folder>      Where the installed adapters are. Default: the
+                                   adapters folder beside quorfee.
+          --by <text>              Who makes the suite. Default: your account's name.
           --app                    Make an app repository from a suite. Not available
                                    in this version.
+
+        export flags:
+          --to <folder>            The empty folder to export into. Needed.
+          --adapters <folder>      Where the installed adapters are, as for init.
+
+        status flags:
+          --adapters <folder>      Where the installed adapters are, as for init.
 
         upgrade flags:
           --bundle <folder>        The newer release. Default: the bundle folder beside quorfee.

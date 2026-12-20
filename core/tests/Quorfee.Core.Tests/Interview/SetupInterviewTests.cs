@@ -104,7 +104,7 @@ public sealed class SetupInterviewTests : IDisposable
     {
         foreach (var (content, notice) in new[]
         {
-            ("---\nformat: profile/1\n---\n", SetupInterview.AlreadySetUp),
+            ("---\nformat: profile/1\ninterview: \"setup\"\nowner-type: \"individual\"\n---\n", SetupInterview.AlreadySetUp),
             ("# The owner's own notes\n", SetupInterview.NotOurs),
         })
         {
@@ -134,5 +134,26 @@ public sealed class SetupInterviewTests : IDisposable
         Assert.Contains("answers:\n  form-factors: [\"desktop\"]\n", profile, StringComparison.Ordinal);
         Assert.Contains("planned:\n  - question: \"form-factors\"\n    option: \"web\"\nask-later:", profile, StringComparison.Ordinal);
         Assert.DoesNotContain("adapters:", profile, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_binding_init_provisioned_with_is_kept()
+    {
+        var root = scratch.Make("provisioned");
+        new SuiteRepository(root).Init(ReleaseWithInterview(scratch), "Kept", "kept", new PlaceholderProfileInterview());
+        File.WriteAllText(Path.Combine(root, "profile.md"), ProfileBindings.RenderBindingsOnly(new Dictionary<string, string> { ["repository"] = "example/local" }));
+        Assert.False(SetupInterview.HoldsSomethingElse(root));
+
+        var asker = new ScriptedAsker(
+            ("owner-type", Reply.Choose("individual")),
+            ("form-factors", Reply.Choose("web")),
+            ("look-and-feel", Reply.Skip));
+        var started = new SetupInterview(asker, NothingInstalled.Instance, NothingInstalled.Instance).Start(root);
+
+        Assert.Equal(ProfileState.SetUp, started.State);
+        var profile = File.ReadAllText(Path.Combine(root, "profile.md"));
+        Assert.Contains("interview: \"setup\"\n", profile, StringComparison.Ordinal);
+        Assert.Contains("adapters:\n  repository: \"example/local\"\n", profile, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"app-repository\"", profile, StringComparison.Ordinal);
     }
 }

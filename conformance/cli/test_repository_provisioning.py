@@ -1,0 +1,224 @@
+# SPDX-FileCopyrightText: 2026 David Billingham (Quorfee)
+#
+# SPDX-License-Identifier: MPL-2.0
+
+"""The command line tool provisioning a suite repository through a repository adapter (M2-07.R2, M2-07.T4).
+
+Drives the built `quorfee` tool through the command line contract (contracts/cli): `init` with a folder of installed
+adapters makes the suite repository through the free one on the owner's own machine, records its binding in the
+profile and every file as the first change; `status` names the adapter; `export` writes the whole history in the
+neutral format (repository-history/1), which is checked against its schema. With a preference that isn't installed,
+or two free local adapters and no preference, `init` refuses and writes nothing.
+
+The adapters are the test-only plain folder beside the repository capability's contract tests, always, and the
+adapter package QUORFEE_REPOSITORY_ADAPTER names, as CI names the reference adapter. Each is copied into a folder of
+adapters made for the test, `repository/<name>/`, as quorfee finds them beside it.
+
+Run: QUORFEE_CLI=/path/to/quorfee python -m unittest conformance/cli/test_repository_provisioning.py
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+CONTRACTS = HERE.parents[1] / "contracts"
+_spec = importlib.util.spec_from_file_location("quorfee_cli_conformance", HERE / "test_cli.py")
+_cli = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_cli)
+write_release = _cli.write_release
+COMMAND = _cli.COMMAND
+
+
+def packages() -> dict[str, Path]:
+    found = {"plain-folder": HERE.parent / "repository" / "plain-folder"}
+    if os.environ.get("QUORFEE_REPOSITORY_ADAPTER"):
+        found["named"] = Path(os.environ["QUORFEE_REPOSITORY_ADAPTER"]).resolve()
+    return found
+
+
+@unittest.skipUnless(COMMAND or os.environ.get("QUORFEE_REQUIRE_CLI") == "1", "QUORFEE_CLI isn't set")
+class ProvisioningThroughAnAdapter(unittest.TestCase):
+    def setUp(self):
+        if not COMMAND:
+            self.fail("QUORFEE_CLI isn't set, and CI needs these tests to run")
+        self._tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self._tmp.name)
+        self.release = write_release(self.base / "release", "1.0.0")
+        self.cli_schema = json.loads((CONTRACTS / "cli" / "cli.schema.json").read_text(encoding="utf-8"))
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def adapters(self, name: str, *chosen: tuple[str, Path]) -> Path:
+        """A folder of adapters holding a copy of each package, under the label given. A copy whose label isn't the
+        package's own name says it is example/<label>, so two copies of one package are two adapters."""
+        folder = self.base / name
+        for label, package in chosen:
+            copy = folder / "repository" / label
+            shutil.copytree(package, copy, ignore=shutil.ignore_patterns("test_*", "__pycache__"))
+            if label != package.name and label not in ("named", "plain-folder"):
+                declaration = json.loads((copy / "repository.json").read_text(encoding="utf-8"))
+                declaration["package"]["id"] = f"example/{label}"
+                (copy / "repository.json").write_text(json.dumps(declaration), encoding="utf-8")
+        folder.mkdir(exist_ok=True)
+        return folder
+
+    def run_json(self, *args: str) -> tuple[int, dict]:
+        # The command is the program under test, which the person running these tests names in QUORFEE_CLI, and
+        # the arguments are this file's own. It runs from an argument list with no shell, so nothing is injected.
+        done = subprocess.run(  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
+            [
+                *COMMAND,
+                "--json",
+                *args,
+            ],  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args
+            cwd=self.base,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=300,
+            check=False,
+        )
+        output = json.loads(done.stdout)
+        self.validate(output, self.cli_schema)
+        return done.returncode, output
+
+    def validate(self, document, schema, registry=None) -> None:
+        try:
+            import jsonschema
+        except ImportError:
+            if os.environ.get("QUORFEE_REQUIRE_JSONSCHEMA") == "1":
+                self.fail("jsonschema is not installed, and CI needs the schema checks to run")
+            return
+        if registry is None:
+            jsonschema.Draft202012Validator(schema).validate(document)
+        else:
+            jsonschema.Draft202012Validator(schema, registry=registry).validate(document)
+
+    def check_export(self, folder: Path) -> dict:
+        history = json.loads((folder / "history.json").read_text(encoding="utf-8"))
+        try:
+            from referencing import Registry, Resource
+        except ImportError:
+            return history
+        capability = CONTRACTS / "capabilities" / "repository"
+        schemas = [
+            json.loads((capability / n).read_text(encoding="utf-8"))
+            for n in ("repository.schema.json", "history.schema.json")
+        ]
+        registry = Registry().with_resources((s["$id"], Resource.from_contents(s)) for s in schemas)
+        self.validate(history, schemas[1], registry)
+        return history
+
+    def test_init_provisions_status_names_and_export_takes_it_all(self):
+        for label, package in packages().items():
+            with self.subTest(adapter=label):
+                declaration = json.loads((package / "repository.json").read_text(encoding="utf-8"))
+                adapter_id = declaration["package"]["id"]
+                adapters = self.adapters(f"adapters-{label}", (label, package))
+                suite = self.base / f"suite-{label}"
+                code, output = self.run_json(
+                    "--non-interactive", "init", "--repository", str(suite), "--name", "Example Suite",
+                    "--bundle", str(self.release), "--adapters", str(adapters), "--by", "Sam Example",
+                )  # fmt: skip
+                self.assertEqual(code, 0, output)
+                self.assertEqual(
+                    output["repository"],
+                    {"adapter": adapter_id, "name": declaration["package"]["name"], "installed": True},
+                )
+                profile = (suite / "profile.md").read_text(encoding="utf-8")
+                self.assertIn(f'adapters:\n  repository: "{adapter_id}"\n', profile)
+                self.assertEqual(output["profile"], "not-set-up")
+
+                code, output = self.run_json("status", "--repository", str(suite), "--adapters", str(adapters))
+                self.assertEqual((code, output["outcome"]), (0, "done"), output)
+                self.assertTrue(output["repository"]["installed"])
+
+                code, output = self.run_json(
+                    "status", "--repository", str(suite), "--adapters", str(self.adapters("empty"))
+                )
+                self.assertFalse(output["repository"]["installed"])
+                self.assertTrue(any(adapter_id in n and "isn't installed" in n for n in output["notices"]), output)
+
+                out = self.base / f"export-{label}"
+                code, output = self.run_json(
+                    "export", "--repository", str(suite), "--to", str(out), "--adapters", str(adapters)
+                )
+                self.assertEqual((code, output["command"], output["outcome"]), (0, "export", "done"), output)
+                history = self.check_export(out)
+                self.assertEqual(len(history["changes"]), 1)
+                first = history["changes"][0]
+                self.assertEqual(first["by"], {"kind": "person", "name": "Sam Example"})
+                paths = {f["path"] for f in first["files"]}
+                self.assertTrue({"suite.md", "profile.md", ".quorfee/bundle.json"} <= paths, paths)
+                self.assertFalse(any(p.split("/")[0] in declaration.get("own-folders", []) for p in paths), paths)
+
+                code, output = self.run_json(
+                    "export", "--repository", str(suite), "--to", str(out), "--adapters", str(adapters)
+                )
+                self.assertEqual((code, output["outcome"]), (1, "refused"), output)
+
+    def test_init_refuses_a_choice_it_can_not_make(self):
+        plain = HERE.parent / "repository" / "plain-folder"
+        two = self.adapters("two", ("one", plain), ("two", plain))
+        suite = self.base / "refused"
+        code, output = self.run_json(
+            "--non-interactive",
+            "init",
+            "--repository",
+            str(suite),
+            "--bundle",
+            str(self.release),
+            "--adapters",
+            str(two),
+        )
+        self.assertEqual((code, output["outcome"]), (1, "refused"), output)
+        self.assertIn([p["code"] for p in output["problems"]], (["adapter-choice"],))
+        self.assertFalse(suite.exists())
+
+        one = self.adapters("one", ("plain", plain))
+        code, output = self.run_json(
+            "--non-interactive", "init", "--repository", str(suite), "--bundle", str(self.release),
+            "--adapters", str(one), "--repository-adapter", "example/not-installed",
+        )  # fmt: skip
+        self.assertEqual([p["code"] for p in output["problems"]], ["adapter-not-installed"])
+        self.assertFalse(suite.exists())
+
+    def test_with_no_adapter_installed_the_suite_is_a_plain_folder_and_says_so(self):
+        suite = self.base / "plain"
+        code, output = self.run_json(
+            "--non-interactive",
+            "init",
+            "--repository",
+            str(suite),
+            "--bundle",
+            str(self.release),
+            "--adapters",
+            str(self.adapters("none")),
+        )
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("repository", output)
+        self.assertTrue(any("history isn't kept" in n for n in output["notices"]), output)
+        code, output = self.run_json(
+            "export",
+            "--repository",
+            str(suite),
+            "--to",
+            str(self.base / "out"),
+            "--adapters",
+            str(self.adapters("none")),
+        )
+        self.assertEqual([p["code"] for p in output["problems"]], ["no-repository-adapter"])
+
+
+if __name__ == "__main__":
+    unittest.main()

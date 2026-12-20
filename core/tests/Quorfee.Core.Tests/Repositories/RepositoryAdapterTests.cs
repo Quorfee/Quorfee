@@ -131,7 +131,7 @@ public sealed class RepositoryAdapterTests
         var program = new ProcessAdapterProgram(["quorfee-no-such-program-anywhere"]);
         var response = program.Run("repository", "history", [], Path.GetTempPath());
         Assert.Equal(AdapterStatus.Failed, response.Status);
-        Assert.Contains("couldn't be run", response.Reason, StringComparison.Ordinal);
+        Assert.Contains("couldn't be started", response.Reason, StringComparison.Ordinal);
     }
 
     [Fact]

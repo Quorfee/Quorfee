@@ -9,5 +9,12 @@
     "largest-file-bytes": 104857600,
     "binary-files": true,
     "offline": true
+  },
+  "own-folders": [".git"],
+  "package": {
+    "id": "quorfee/git",
+    "name": "Git, on this machine",
+    "free": true,
+    "run": [["py", "-3", "./adapter.py"], ["python3", "./adapter.py"], ["python", "./adapter.py"]]
   }
 }

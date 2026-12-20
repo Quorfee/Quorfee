@@ -36,8 +36,23 @@ A repository adapter declares, in its manifest, what it offers. That declaration
 | `operations` | Every operation the adapter offers: the ten below, and any optional operation a later minor version adds that it offers too |
 | `runs` | `owner-machine` when the repository is kept on the owner's own machine, or `hosted` when a service keeps it. What it costs, and its terms, are in the adapter manifest's licence and terms ([ADR 0003](../../../decisions/0003-adapter-mechanism.md), decision 1) |
 | `limits` | What it can't do, so the core can raise an informer before a gate or need is weakened (below) |
+| `own-folders` | *Optional.* Folders at the repository's root where the adapter keeps its own data, such as a version control system's store. They are never the repository's files: the core leaves them out of what it records, and out of its scan for secrets and live data |
+| `package` | *Optional, interim.* Who the adapter is and how its program is started, until the adapter manifest holds it (below) |
 
 The manifest itself is M4-03's. Until it is written, a repository adapter keeps this declaration as `repository.json` at its package's root.
+
+### Until the adapter manifest: `package`
+
+Until M4-03, quorfee finds repository adapters in an `adapters` folder beside its executable, each in a folder of its own inside that folder's `repository` folder, as it finds the bundle in a `bundle` folder (the owner's choice, 20 December 2026, on M2-07.T4). An adapter found there carries `package` in its declaration:
+
+| Field | What it holds |
+|---|---|
+| `id` | The adapter's id, `<publisher>/<name>`, which the profile's binding names ([profile contract](../../profile/README.md)) |
+| `name` | Its name in plain words, as the owner is shown it |
+| `free` | Whether it, and what it wraps, cost nothing to buy or subscribe to. With `runs: owner-machine`, it is what `quorfee init` proposes when the owner states no preference (M2-07.R2) |
+| `run` | Ways to start its program, tried in order until one starts, each a program and its arguments. An argument that starts with `./` is a file in the package, passed as its full path. Several ways let one package start on every operating system, where the same runtime goes by different names |
+
+The adapter manifest (M4-03) replaces `package`: its id, name, licence and terms, and the command that runs the program, with the runtime it needs, pinned ([ADR 0003](../../../decisions/0003-adapter-mechanism.md), decision 1). A declaration with `package` stays valid until then.
 
 ## Words used below
 
@@ -144,3 +159,5 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 6. **A proposal's acceptance has one home:** the change's `accepted`, in `history` and in the neutral format. A proposal's state says only `accepted`.
 7. **Access is not exported** (above): identities don't carry across technologies, and an import that quietly granted access would weaken the owner's control.
 8. **`runs` says where, not what it costs.** Cost and terms are the adapter manifest's licence and terms. Together they let M2-07.R2 find a free option on the owner's own machine.
+9. **The adapter names its own folders** (`own-folders`), so the core never has to know where a technology keeps its store, yet never records or scans it as the suite's files (M2-07.T4: `init` uses it now; the scan uses it in place of M2-07.T2's interim rule, that it skips dot-folders, once the second half of M2-07.T4 lands).
+10. **`package` is interim, and says no more than quorfee needs to find and start an adapter** (M2-07.T4): the owner chose to ship repository adapters beside quorfee until M4-03, which is a stopgap list for this one capability, overriding for the repository alone the interview's "no stopgap list of adapters" (the owner's choice of 18 December 2026, Quorfee/Quorfee#272). Its `free` is a yes or no, enough to propose the free, local option; licence and terms come with the manifest.

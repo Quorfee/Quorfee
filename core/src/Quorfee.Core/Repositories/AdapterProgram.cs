@@ -58,18 +58,56 @@ public interface IAdapterProgram
 /// response on standard output. Standard error is a log, never parsed. It runs from an argument list with no shell,
 /// in the repository's folder only, with nothing but its own environment.
 /// </summary>
-public sealed class ProcessAdapterProgram(IReadOnlyList<string> command, TimeSpan? timeout = null) : IAdapterProgram
+public sealed class ProcessAdapterProgram : IAdapterProgram
 {
     /// <summary>The protocol version this core speaks.</summary>
     public const string Protocol = "1.0";
 
-    private readonly TimeSpan _timeout = timeout ?? TimeSpan.FromMinutes(10);
+    private readonly TimeSpan _timeout;
 
-    /// <summary>The program and its arguments.</summary>
-    public IReadOnlyList<string> Command { get; } = command;
+    /// <summary>A program started one way: the program and its arguments.</summary>
+    public ProcessAdapterProgram(IReadOnlyList<string> command, TimeSpan? timeout = null)
+        : this([command], timeout)
+    {
+    }
+
+    /// <summary>
+    /// A program that may be started in several ways, tried in order until one starts, as one package may need on
+    /// different operating systems, where the same runtime goes by different names.
+    /// </summary>
+    public ProcessAdapterProgram(IReadOnlyList<IReadOnlyList<string>> ways, TimeSpan? timeout = null)
+    {
+        Ways = ways;
+        _timeout = timeout ?? TimeSpan.FromMinutes(10);
+    }
+
+    /// <summary>The ways to start the program, each a program and its arguments.</summary>
+    public IReadOnlyList<IReadOnlyList<string>> Ways { get; }
+
+    /// <summary>The way that started last, once one has.</summary>
+    private IReadOnlyList<string>? _started;
 
     public AdapterResponse Run(string capability, string operation, JsonObject input, string workingFolder)
     {
+        var tried = new List<string>();
+        foreach (var way in _started is null ? Ways : [_started])
+        {
+            var response = RunOnce(way, capability, operation, input, workingFolder, out var notFound);
+            if (!notFound)
+            {
+                _started = way;
+                return response;
+            }
+
+            tried.Add(way[0]);
+        }
+
+        return AdapterResponse.Fail($"The repository adapter's program couldn't be started: none of {string.Join(", ", tried.Distinct())} was found. Check that what it needs is installed.");
+    }
+
+    private AdapterResponse RunOnce(IReadOnlyList<string> command, string capability, string operation, JsonObject input, string workingFolder, out bool notFound)
+    {
+        notFound = false;
         var request = new JsonObject
         {
             ["protocol"] = Protocol,
@@ -77,7 +115,7 @@ public sealed class ProcessAdapterProgram(IReadOnlyList<string> command, TimeSpa
             ["operation"] = operation,
             ["input"] = input.DeepClone(),
         };
-        var start = new ProcessStartInfo(Command[0])
+        var start = new ProcessStartInfo(command[0])
         {
             WorkingDirectory = workingFolder,
             RedirectStandardInput = true,
@@ -88,7 +126,7 @@ public sealed class ProcessAdapterProgram(IReadOnlyList<string> command, TimeSpa
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8,
         };
-        foreach (var argument in Command.Skip(1))
+        foreach (var argument in command.Skip(1))
         {
             start.ArgumentList.Add(argument);
         }
@@ -102,7 +140,7 @@ public sealed class ProcessAdapterProgram(IReadOnlyList<string> command, TimeSpa
             using var process = Process.Start(start); // nosemgrep
             if (process is null)
             {
-                return AdapterResponse.Fail($"The repository adapter's program, {Command[0]}, couldn't be started.");
+                return AdapterResponse.Fail($"The repository adapter's program, {command[0]}, couldn't be started.");
             }
 
             var errors = process.StandardError.ReadToEndAsync();
@@ -118,9 +156,15 @@ public sealed class ProcessAdapterProgram(IReadOnlyList<string> command, TimeSpa
             output = reading.GetAwaiter().GetResult();
             log = errors.GetAwaiter().GetResult();
         }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
+        catch (System.ComponentModel.Win32Exception)
         {
-            return AdapterResponse.Fail($"The repository adapter's program, {Command[0]}, couldn't be run: {e.Message}. Check that what it needs is installed.");
+            // The program isn't there, or can't be started: the next way is tried.
+            notFound = true;
+            return AdapterResponse.Fail($"The repository adapter's program, {command[0]}, couldn't be started.");
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException)
+        {
+            return AdapterResponse.Fail($"The repository adapter's program, {command[0]}, couldn't be run: {e.Message}.");
         }
 
         return Parse(output, log);

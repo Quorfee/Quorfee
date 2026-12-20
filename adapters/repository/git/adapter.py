@@ -71,14 +71,19 @@ class Git:
         }
 
     def run(self, *args: str, data: bytes | None = None, env: dict | None = None, ok=(0,)) -> bytes:
-        done = subprocess.run(
-            ["git", *args],
-            cwd=self.root,
-            input=data,
-            capture_output=True,
-            env={**self.env, **(env or {})},
-            check=False,
-        )
+        try:
+            done = subprocess.run(
+                ["git", *args],
+                cwd=self.root,
+                input=data,
+                capture_output=True,
+                env={**self.env, **(env or {})},
+                check=False,
+            )
+        except FileNotFoundError:
+            raise RuntimeError(
+                "git isn't installed, or isn't on the PATH. Install git to keep the repository with it."
+            ) from None
         if done.returncode not in ok:
             raise RuntimeError(f"git {' '.join(args[:2])} failed: {done.stderr.decode(errors='replace').strip()}")
         return done.stdout
