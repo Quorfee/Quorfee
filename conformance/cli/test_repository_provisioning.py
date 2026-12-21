@@ -370,7 +370,9 @@ class ProvisioningThroughAnAdapter(unittest.TestCase):
         code, output = self.run_json("change", "--approve", change, "--repository", str(suite), *flags)
         self.assertEqual(code, 0, output)
         code, output = self.run_json(*apply)
-        self.assertEqual((code, output["outcome"], output["location"]), (0, "done", str(moved)), output)
+        self.assertEqual((code, output["outcome"]), (0, "done"), output)
+        # Compared resolved, since Windows may give the temporary folder by its short name.
+        self.assertEqual(Path(output["location"]).resolve(), moved.resolve(), output)
 
         code, output = self.run_json("status", "--repository", str(moved), "--adapters", str(adapters))
         self.assertEqual(output["repository"]["adapter"], "example/second", output)
