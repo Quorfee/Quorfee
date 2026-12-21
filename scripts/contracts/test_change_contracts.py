@@ -195,7 +195,8 @@ def log2_problems(lines: list[str], root: Path, check_records: bool = True) -> l
     seen_v2 = False
     last = {}  # (record, id) -> last entry
     status = {}  # (record, id) -> last event that isn't purged
-    approved_at = {}  # Change id -> (time, seq) of its approval
+    approved_at = {}  # Change id -> the time of its approval
+    applied = set()  # purge Changes whose purged entries have started
     previous_entry = None
     for number, line in enumerate(lines, start=1):
         entry = json.loads(line)
@@ -216,14 +217,18 @@ def log2_problems(lines: list[str], root: Path, check_records: bool = True) -> l
         if entry.get("event") == "purged":
             if before is None:
                 problems.append(f"line {number}: purged before {key[0]} {key[1]} was proposed")
-            approval = approved_at.get(entry.get("change"))
-            run = previous_entry is not None and (
-                (previous_entry.get("record"), previous_entry.get("id"), previous_entry.get("event"))
-                == ("change", entry.get("change"), "approved")
-                or (previous_entry.get("event") == "purged" and previous_entry.get("change") == entry.get("change"))
+            purge = entry.get("change")
+            same_run = (
+                previous_entry is not None
+                and previous_entry.get("event") == "purged"
+                and previous_entry.get("change") == purge
+                and previous_entry.get("time") == entry.get("time")
             )
-            if approval is None or approval != entry.get("time") or not run:
-                problems.append(f"line {number}: purged by Change {entry.get('change')}, not approved in the same step")
+            if purge not in approved_at:
+                problems.append(f"line {number}: purged by Change {purge}, which isn't approved")
+            elif purge in applied and not same_run:
+                problems.append(f"line {number}: Change {purge} applied a second time")
+            applied.add(purge)
         else:
             allowed = NEXT[entry.get("record")].get(before, set())
             if entry.get("event") not in allowed:
@@ -439,13 +444,18 @@ class ThePurgeExample(unittest.TestCase):
             log2_problems([*lines, canonical(step)], PURGE, False),
         )
 
-    def test_a_purge_not_approved_in_the_same_step_is_reported(self):
+    def test_a_purge_not_approved_or_applied_twice_is_reported(self):
         lines = purge_lines()
-        purged = json.loads(lines[-1])
-        purged.update(time="2026-11-21T09:00:00Z")
-        lines[-1] = canonical(purged)
+        unapproved = json.loads(lines[-1])
+        unapproved.update(change="0003")
         self.assertIn(
-            "line 5: purged by Change 0002, not approved in the same step", log2_problems(lines, PURGE, False)
+            "line 5: purged by Change 0003, which isn't approved",
+            log2_problems([*lines[:-1], canonical(unapproved)], PURGE, False),
+        )
+        again = json.loads(lines[-1])
+        again.update(seq=6, time="2026-11-21T09:00:00Z", previous=sha256(lines[-1].encode("utf-8")))
+        self.assertIn(
+            "line 6: Change 0002 applied a second time", log2_problems([*lines, canonical(again)], PURGE, False)
         )
 
     def test_a_record_renamed_by_a_purge_is_still_found_and_an_edit_is_still_shown(self):

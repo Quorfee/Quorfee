@@ -42,7 +42,7 @@ An adapter that can't rewrite its history doesn't list `purge`, and that is its 
 
 ### 2. A purge is a Change, and the log records it as its own step
 
-A purge is proposed and approved as a Change like any other, with a `purge` block saying what kind of information it was, in the requester's own words, and never the text. Its gate is the responsibility the profile names for it. Until M3-10 lands, it is the owner's approval, recorded in the Change record (M2-09.R2).
+A purge is proposed and approved as a Change like any other, with two fields saying what kind of information it was, in the requester's own words, and never the text. Since the core never keeps the text, approving a purge can't apply it: once approved, it is applied by whoever has the text, in a step of its own, as a suite update is taken once approved. Its gate is the responsibility the profile names for it. Until M3-10 lands, it is the owner's approval, recorded in the Change record (M2-09.R2).
 
 The log gains an event, `purged`, which says a record was purged and names the Change that approved it. It can follow any event, a final one included, and changes no status. So a Change approved last year can be purged today, and the log verifies afterwards.
 
