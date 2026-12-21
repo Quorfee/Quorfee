@@ -22,5 +22,6 @@ Before any work in this repository, read [ETHOS.md](ETHOS.md) (the Vision), then
 - **Never fail silently, quietly work around a limit, or default to a paid option.** Raise an informer with the options, their consequences and a recommendation ([INFORMERS.md](INFORMERS.md)).
 - **No leaks between layers** ([LAYERS.md](LAYERS.md)). Sample domains stay in `samples/`, technology stays in adapters, and Quorfee's core language stays in `core/`.
 - **Never commit a secret**, a credential or the owner's live data.
+- **Never quote something revealed by accident.** If you see, or suspect, a credential, someone's personal details or confidential news in the repository or its issues, tell the person you work for where it is, without quoting it, and never repeat it in a pull request, an issue, a commit message or a file ([docs/PURGE.md](docs/PURGE.md)).
 - **Don't verify your own work** unless the profile records that as an informed choice. Say which Tests you ran and which you didn't.
 - **Never merge or approve on the owner's behalf.** Who satisfies each gate comes from the owner's profile.
