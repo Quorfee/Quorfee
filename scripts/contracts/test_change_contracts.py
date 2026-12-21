@@ -15,6 +15,9 @@ QUORFEE_REQUIRE_JSONSCHEMA=1, as in CI, which installs a pinned jsonschema so th
 The checks here are a test of the contracts and their examples, not Quorfee's implementation of the rules,
 which is M2-06.T2's.
 
+M2-09.T1 added `decision-log/2`, the `purged` step, `salt` and the purge fields of a Change; the purge example under
+contracts/decision/examples/purge/ is checked as a repository of its own.
+
 Run: python -m unittest scripts/contracts/test_change_contracts.py
 """
 
@@ -35,6 +38,8 @@ CHANGE = ROOT / "contracts" / "change"
 DECISION = ROOT / "contracts" / "decision"
 MEMORY = ROOT / "contracts" / "memory"
 LOG = DECISION / "examples" / "log.jsonl"
+PURGE = DECISION / "examples" / "purge"
+PURGED_SENTENCE = "The office at the old site closes in March."
 NEXT = {
     "change": {None: {"proposed"}, "proposed": {"approved", "rejected", "withdrawn"}},
     "decision": {None: {"proposed"}, "proposed": {"accepted", "rejected"}, "accepted": {"superseded"}},
@@ -171,6 +176,109 @@ def log_problems(lines: list[str], root: Path, records: dict[str, dict] | None =
     return problems
 
 
+def record_file(root: Path, entry: dict) -> Path | None:
+    """The record a decision-log/2 entry names: the one file <id>-<slug>.md in changes/ or decisions/ beside the
+    log's folder, `root` being the folder that holds both."""
+    folder = root / ("changes" if entry.get("record") == "change" else "decisions")
+    found = [p for p in sorted(folder.glob(f"{entry.get('id')}-*.md")) if NUMBERED.match(p.stem)]
+    return found[0] if len(found) == 1 else None
+
+
+def log2_problems(lines: list[str], root: Path, check_records: bool = True) -> list[str]:
+    """The rules of the decision-log contract that a schema can't express, for a log that may start in
+    decision-log/1 and carries on in decision-log/2 (M2-09.T1): the chain, the status order with `purged` steps,
+    rule 4 read from the last entry that isn't `purged`, and rule 10. Records are found by kind and id under `root`.
+    """
+    problems = []
+    previous_line = None
+    previous_time = None
+    seen_v2 = False
+    last = {}  # (record, id) -> last entry
+    status = {}  # (record, id) -> last event that isn't purged
+    approved_at = {}  # Change id -> the time of its approval
+    applied = set()  # purge Changes whose purged entries have started
+    previous_entry = None
+    for number, line in enumerate(lines, start=1):
+        entry = json.loads(line)
+        if canonical(entry) != line:
+            problems.append(f"line {number}: not in canonical form")
+        if entry.get("seq") != number:
+            problems.append(f"line {number}: seq is {entry.get('seq')}, expected {number}")
+        expected_previous = None if previous_line is None else sha256(previous_line.encode("utf-8"))
+        if entry.get("previous") != expected_previous:
+            problems.append(f"line {number}: entry {number - 1}, the line before, was changed")
+        previous_line = line
+        if entry.get("format") == "decision-log/2":
+            seen_v2 = True
+        elif seen_v2:
+            problems.append(f"line {number}: a decision-log/1 entry after a decision-log/2 one")
+        key = (entry.get("record"), entry.get("id"))
+        before = status.get(key)
+        if entry.get("event") == "purged":
+            if before is None:
+                problems.append(f"line {number}: purged before {key[0]} {key[1]} was proposed")
+            purge = entry.get("change")
+            same_run = (
+                previous_entry is not None
+                and previous_entry.get("event") == "purged"
+                and previous_entry.get("change") == purge
+                and previous_entry.get("time") == entry.get("time")
+            )
+            if purge not in approved_at:
+                problems.append(f"line {number}: purged by Change {purge}, which isn't approved")
+            elif purge in applied and not same_run:
+                problems.append(f"line {number}: Change {purge} applied a second time")
+            applied.add(purge)
+        else:
+            allowed = NEXT[entry.get("record")].get(before, set())
+            if entry.get("event") not in allowed:
+                problems.append(
+                    f"line {number}: {entry.get('event')} can't follow {before or 'nothing'} for {key[0]} {key[1]}"
+                )
+            status[key] = entry.get("event")
+            if key[0] == "change" and entry.get("event") == "approved":
+                approved_at[key[1]] = entry.get("time")
+        if previous_time is not None and str(entry.get("time")) < previous_time:
+            problems.append(f"line {number}: time goes backwards")
+        previous_time = str(entry.get("time"))
+        last[key] = entry
+        previous_entry = entry
+    if check_records:
+        for key, entry in last.items():
+            path = record_file(root, entry)
+            if path is None:
+                problems.append(f"{key[0]} {key[1]}: in the log, but there is no such record")
+                continue
+            doc = front_matter(path)
+            if status[key] != doc["status"]:
+                problems.append(f"{key[0]} {key[1]}: the log says {status[key]}, the record says {doc['status']}")
+            if entry["sha256"] != record_hash(path):
+                problems.append(f"{key[0]} {key[1]}: changed after its last step in the log")
+        for folder, kind in ((root / "changes", "change"), (root / "decisions", "decision")):
+            for path in sorted(folder.glob("*.md")):
+                if (kind, front_matter(path)["id"]) not in last:
+                    problems.append(f"{kind} {front_matter(path)['id']}: not in the log")
+    return problems
+
+
+def purge_lines() -> list[str]:
+    text = (PURGE / "decisions" / "log.jsonl").read_text(encoding="utf-8")
+    assert text.endswith("\n") and "\r" not in text, "the log is LF-ended lines"
+    return text[:-1].split("\n")
+
+
+def words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+", text.lower())
+
+
+def holds_a_run_of(text: str, purged: str, run: int = 3) -> bool:
+    """Purge rule 1 of the change contract: any run of three or more of the purged words in a row, ignoring case,
+    spacing and punctuation."""
+    held = " " + " ".join(words(text)) + " "
+    purged_words = words(purged)
+    return any(" " + " ".join(purged_words[i : i + run]) + " " in held for i in range(len(purged_words) - run + 1))
+
+
 def example_records() -> dict[str, dict]:
     records = {}
     for folder in (CHANGE, DECISION):
@@ -197,9 +305,17 @@ class SchemaShape(unittest.TestCase):
             self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema", file)
             self.assertEqual(schema["$id"], f"urn:quorfee:contract:{kind}/1", file)
             self.assertEqual(schema["properties"]["format"]["const"], f"{kind}/1", file)
+        schema = load(DECISION / "v2" / "decision-log.schema.json")
+        self.assertEqual(schema["$id"], "urn:quorfee:contract:decision-log/2")
+        self.assertEqual(schema["properties"]["format"]["const"], "decision-log/2")
+
+    def test_decision_log_2_keeps_every_field_of_1_but_path_and_adds_only_change(self):
+        one = set(load(DECISION / "decision-log.schema.json")["properties"])
+        two = set(load(DECISION / "v2" / "decision-log.schema.json")["properties"])
+        self.assertEqual(two, (one - {"path"}) | {"change"})
 
     def test_every_field_is_described(self):
-        for path in [*CHANGE.glob("*.schema.json"), *DECISION.glob("*.schema.json"), *MEMORY.glob("*.schema.json")]:
+        for path in [*CHANGE.glob("*.schema.json"), *DECISION.rglob("*.schema.json"), *MEMORY.glob("*.schema.json")]:
             for name, field in load(path)["properties"].items():
                 self.assertTrue(field.get("description"), f"{path.name}: {name} has no description")
 
@@ -292,6 +408,85 @@ class TheLog(unittest.TestCase):
         self.assertEqual(sha256(lf.replace(b"\n", b"\r\n").replace(b"\r\n", b"\n")), record_hash(path))
 
 
+class ThePurgeExample(unittest.TestCase):
+    """The purge example: a repository in decision-log/2 where an approved Change had a sentence purged (M2-09.T1)."""
+
+    def test_its_log_is_whole_and_matches_every_record(self):
+        self.assertEqual(log2_problems(purge_lines(), PURGE), [])
+
+    def test_no_record_holds_any_of_the_purged_sentence(self):
+        for path in sorted((PURGE / "changes").glob("*.md")):
+            self.assertFalse(holds_a_run_of(path.read_text(encoding="utf-8"), PURGED_SENTENCE), path.name)
+        log = (PURGE / "decisions" / "log.jsonl").read_text(encoding="utf-8")
+        self.assertFalse(holds_a_run_of(log, PURGED_SENTENCE))
+
+    def test_the_three_word_rule_catches_a_run_and_spares_a_shared_word(self):
+        self.assertTrue(holds_a_run_of("It said: the OLD   site, closes soon.", PURGED_SENTENCE))
+        self.assertFalse(holds_a_run_of("An office at another site.", PURGED_SENTENCE))
+
+    def test_each_record_has_a_salt_and_the_purge_says_what_kind_it_was(self):
+        changes = {p.stem: front_matter(p) for p in sorted((PURGE / "changes").glob("*.md"))}
+        for name, doc in changes.items():
+            self.assertRegex(doc.get("salt", ""), r"^[0-9a-f]{32}$", name)
+        purge = changes["0002-purge-information-revealed-by-accident"]
+        self.assertEqual(purge["purge"], "confidential")
+        self.assertIn("changes/0001-plan-next-years-office-moves.md", purge["affects"])
+
+    def test_a_purged_step_can_follow_a_final_status_and_changes_none(self):
+        lines = purge_lines()
+        self.assertEqual(json.loads(lines[1])["event"], "approved")
+        self.assertEqual(json.loads(lines[-1])["event"], "purged")
+        step = json.loads(lines[-1])
+        step.update(seq=6, event="withdrawn", previous=sha256(lines[-1].encode("utf-8")))
+        step.pop("change")
+        self.assertIn(
+            "line 6: withdrawn can't follow approved for change 0001",
+            log2_problems([*lines, canonical(step)], PURGE, False),
+        )
+
+    def test_a_purge_not_approved_or_applied_twice_is_reported(self):
+        lines = purge_lines()
+        unapproved = json.loads(lines[-1])
+        unapproved.update(change="0003")
+        self.assertIn(
+            "line 5: purged by Change 0003, which isn't approved",
+            log2_problems([*lines[:-1], canonical(unapproved)], PURGE, False),
+        )
+        again = json.loads(lines[-1])
+        again.update(seq=6, time="2026-11-21T09:00:00Z", previous=sha256(lines[-1].encode("utf-8")))
+        self.assertIn(
+            "line 6: Change 0002 applied a second time", log2_problems([*lines, canonical(again)], PURGE, False)
+        )
+
+    def test_a_record_renamed_by_a_purge_is_still_found_and_an_edit_is_still_shown(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            shutil.copytree(PURGE, root, dirs_exist_ok=True)
+            old = root / "changes" / "0001-plan-next-years-office-moves.md"
+            old.rename(root / "changes" / "0001-plan-office-moves.md")
+            self.assertEqual(log2_problems(purge_lines(), root), [])
+            renamed = root / "changes" / "0001-plan-office-moves.md"
+            renamed.write_bytes(renamed.read_bytes().replace(b"[purged]", b"something else"))
+            self.assertIn("change 0001: changed after its last step in the log", log2_problems(purge_lines(), root))
+
+    def test_a_log_carries_on_from_decision_log_1_but_never_goes_back(self):
+        first = json.loads(log_lines()[0])
+        rest = []
+        for entry in (json.loads(line) for line in purge_lines()):
+            entry["seq"] += 1
+            rest.append(entry)
+        chain = [canonical(first)]
+        for entry in rest:
+            entry["previous"] = sha256(chain[-1].encode("utf-8"))
+            chain.append(canonical(entry))
+        self.assertEqual(log2_problems(chain, PURGE, False), [])
+        back = dict(first, seq=7, time="2026-11-21T00:00:00Z", previous=sha256(chain[-1].encode("utf-8")))
+        self.assertIn(
+            "line 7: a decision-log/1 entry after a decision-log/2 one",
+            log2_problems([*chain, canonical(back)], PURGE, False),
+        )
+
+
 try:
     import jsonschema
 except ImportError:  # pragma: no cover - depends on the environment
@@ -356,6 +551,37 @@ class AgainstTheSchemas(unittest.TestCase):
         self.assert_refused(validator, {**first, "time": "2026-09-28 10:12"}, "time not in UTC form")
         self.assert_refused(validator, {**first, "sha256": "ABC"}, "not a hash")
         self.assert_refused(validator, {**first, "note": "extra"}, "unknown field")
+
+    def test_the_purge_example_meets_the_schemas(self):
+        change = self.validator(CHANGE, "change.schema.json")
+        for path in sorted((PURGE / "changes").glob("*.md")):
+            self.assertEqual(list(change.iter_errors(front_matter(path))), [], path.name)
+        log = self.validator(DECISION / "v2", "decision-log.schema.json")
+        for line in purge_lines():
+            self.assertEqual(list(log.iter_errors(json.loads(line))), [], line)
+
+    def test_the_purge_fields_and_salt_are_refused_when_wrong(self):
+        change = self.validator(CHANGE, "change.schema.json")
+        purge = front_matter(PURGE / "changes" / "0002-purge-information-revealed-by-accident.md")
+        self.assert_refused(change, {k: v for k, v in purge.items() if k != "purge-described"}, "kind, no words")
+        self.assert_refused(change, {k: v for k, v in purge.items() if k != "purge"}, "words, no kind")
+        self.assert_refused(change, {**purge, "purge": "secret"}, "unknown kind")
+        self.assert_refused(change, {**purge, "salt": "ABC"}, "salt not 32 hexadecimal characters")
+        decision = self.validator(DECISION, "decision.schema.json")
+        accepted = examples(DECISION)["0002-plain-text-records-by-year"]
+        decision.validate({**accepted, "salt": "0" * 32})
+        self.assert_refused(decision, {**accepted, "salt": "0" * 31}, "short salt")
+
+    def test_the_log_2_schema_refuses_bad_entries(self):
+        validator = self.validator(DECISION / "v2", "decision-log.schema.json")
+        lines = [json.loads(line) for line in purge_lines()]
+        approved, purged = lines[3], lines[4]
+        self.assert_refused(validator, {**approved, "path": "changes/0002-x.md"}, "a path")
+        self.assert_refused(validator, {k: v for k, v in purged.items() if k != "change"}, "purged, no Change")
+        self.assert_refused(validator, {**approved, "change": "0002"}, "a Change on a step that isn't purged")
+        self.assert_refused(validator, {**approved, "format": "decision-log/1"}, "the old format")
+        self.assert_refused(validator, {**purged, "record": "decision", "event": "approved"}, "a decision is accepted")
+        validator.validate({**purged, "record": "decision"})
 
     def test_the_memory_schema_refuses_bad_decisions(self):
         validator = self.validator(MEMORY, "memory.schema.json")

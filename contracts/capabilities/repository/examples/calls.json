@@ -100,5 +100,32 @@
         }
       ]
     }
+  },
+  {
+    "operation": "purge",
+    "input": {
+      "texts": ["The office at the old site closes in March."],
+      "by": { "kind": "person", "name": "Sam Example" },
+      "gate": "approve-suite-change",
+      "change": "0004",
+      "base": "c8"
+    },
+    "response": {
+      "status": "done",
+      "result": {
+        "point": "c9",
+        "found": { "files": [], "changes": 2, "proposals": 1, "paths": 0 },
+        "unreached": [
+          {
+            "place": "Copies of the repository taken before the purge",
+            "options": [
+              "Ask everyone who took a copy to delete it and take a fresh one.",
+              "Treat what was revealed as known to whoever held a copy."
+            ]
+          }
+        ]
+      },
+      "informers": []
+    }
   }
 ]

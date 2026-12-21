@@ -78,6 +78,24 @@
       "minItems": 1,
       "uniqueItems": true
     },
+    "purge": {
+      "description": "Present only on a purge: a Change that removes information revealed by accident from everything the repository holds, history included (ADR 0013). The kind of information it was: a credential (which must also be replaced), someone's personal details, confidential business information, or other.",
+      "enum": [
+        "credential",
+        "personal",
+        "confidential",
+        "other"
+      ]
+    },
+    "purge-described": {
+      "description": "On a purge, what kind of information it was, in the requester's own words. Never the information itself, nor anything from which it could be rebuilt.",
+      "$ref": "#/$defs/line"
+    },
+    "salt": {
+      "description": "A random value, 128 bits as 32 lower-case hexadecimal characters, written anew at every step, so that the decision log's hash of this version of the record can't be used to test a guess at anything later purged from it.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
     "builds-on": {
       "description": "What the Change follows from: other Changes, decisions, Features or Tasks, by id or in plain words.",
       "type": "array",
@@ -87,6 +105,14 @@
       "minItems": 1,
       "uniqueItems": true
     }
+  },
+  "dependentRequired": {
+    "purge": [
+      "purge-described"
+    ],
+    "purge-described": [
+      "purge"
+    ]
   },
   "allOf": [
     {

@@ -63,6 +63,11 @@
       "minItems": 1,
       "uniqueItems": true
     },
+    "salt": {
+      "description": "A random value, 128 bits as 32 lower-case hexadecimal characters, written anew at every step, so that the decision log's hash of this version of the record can't be used to test a guess at anything later purged from it.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
     "superseded-by": {
       "description": "The id of the decision that replaced this one.",
       "$ref": "#/$defs/number"

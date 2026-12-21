@@ -35,6 +35,7 @@ APP = ROOT / "contracts" / "app"
 SUITE = ROOT / "contracts" / "suite"
 HISTORY = REPOSITORY / "examples" / "history"
 OPERATIONS = ["read", "history", "record", "propose", "proposals", "accept", "withdraw", "access", "export", "import"]
+OPTIONAL = ["purge"]  # optional operations of this minor version (M2-09.T1, ADR 0013)
 INHERITED_KINDS = ("rules/", "roles/", "responsibilities/", "skills/", "workflows/", "theme/", ".quorfee/")
 TECHNOLOGY = re.compile(r"\b(git|github|gitlab|mercurial|subversion|svn|commit|commits|branch|branches)\b", re.I)
 
@@ -163,8 +164,8 @@ class TheSchemas(unittest.TestCase):
 
     def test_every_operation_has_an_input_and_a_result(self):
         defs = load(REPOSITORY / "repository.schema.json")["$defs"]
-        self.assertEqual(sorted(defs["inputs"]["properties"]), sorted(OPERATIONS))
-        self.assertEqual(sorted(defs["results"]["properties"]), sorted(OPERATIONS))
+        self.assertEqual(sorted(defs["inputs"]["properties"]), sorted(OPERATIONS + OPTIONAL))
+        self.assertEqual(sorted(defs["results"]["properties"]), sorted(OPERATIONS + OPTIONAL))
 
     def test_the_capability_names_no_technology(self):
         """The core binds to the capability, never to a version control system or hosting service (M2-07.R1)."""
@@ -310,6 +311,29 @@ class AgainstTheSchemas(unittest.TestCase):
             )
         )
         self.assertFalse(record.is_valid({"by": person, "why": "x", "files": []}))
+
+    def test_bad_purge_inputs_and_results_are_refused(self):
+        """The optional purge operation (M2-09.T1, ADR 0013)."""
+        purge = self.validator("repository", "/$defs/inputs/properties/purge")
+        good = {
+            "texts": ["x y"],
+            "by": {"kind": "person", "name": "Sam Example"},
+            "gate": "approve-suite-change",
+            "change": "0004",
+        }
+        purge.validate(good)
+        self.assertFalse(purge.is_valid({**good, "texts": []}), "nothing to purge")
+        self.assertFalse(purge.is_valid({**good, "texts": [" "]}), "only space")
+        self.assertFalse(purge.is_valid({k: v for k, v in good.items() if k != "change"}), "no Change")
+        self.assertFalse(purge.is_valid({k: v for k, v in good.items() if k != "gate"}), "no gate")
+        result = self.validator("repository", "/$defs/results/properties/purge")
+        found = {"files": [], "changes": 0, "proposals": 0, "paths": 0}
+        result.validate({"point": "c9", "found": found, "unreached": []})
+        self.assertFalse(result.is_valid({"point": "c9", "found": found}), "unreached left out")
+        self.assertFalse(
+            result.is_valid({"point": "c9", "found": found, "unreached": [{"place": "Copies", "options": []}]}),
+            "a place with nothing to do",
+        )
 
     def test_the_history_example_validates(self):
         self.validator("history").validate(load(HISTORY / "history.json"))

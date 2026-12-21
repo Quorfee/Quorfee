@@ -45,6 +45,8 @@ The contract lives under `contracts/capabilities/repository/` and is used throug
 | `export` | Writes the whole repository, history included, in the neutral history format below | 4 |
 | `import` | Builds a repository from the neutral history format, history included | 4 (and swapping) |
 
+> Superseded in part by [ADR 0013](0013-purging-recorded-history.md), when the owner approves it: an adapter that offers the optional `purge` operation removes information revealed by accident from recorded history, through a gated Change. `record`'s "Never rewrites what is already recorded" stands for every other operation, and for every adapter that doesn't offer `purge`.
+
 - **Accepting is the gate's, not the adapter's.** The core calls `accept` only once the gate the workflow names has passed for the responsibility it needs. The adapter records it; it doesn't decide it.
 - **Who made a change** is a Quorfee actor (a person, or an AI role with its provider and model), mapped by the adapter onto whatever identity its technology records. For separation of duties, two AI roles on the same provider and model count as one actor ([ADR 0007](0007-ai-provider-abstraction.md)).
 
