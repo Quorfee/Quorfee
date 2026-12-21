@@ -190,10 +190,14 @@ public sealed class CliAppTests : IDisposable
         var (chat, chatJson) = RunJson("chat");
         Assert.Equal(4, chat);
         Assert.Equal("not-available", chatJson.GetProperty("outcome").GetString());
+    }
 
-        var (app, appJson) = RunJson("init", "--app", "--repository", "app");
-        Assert.Equal(4, app);
-        Assert.Equal("not-available", appJson.GetProperty("outcome").GetString());
+    [Fact]
+    public void An_app_needs_a_suite_to_inherit_from()
+    {
+        var (app, appJson) = RunJson("init", "--app", "--name", "Golf Club", "--repository", "app");
+        Assert.Equal(1, app);
+        Assert.Equal("not-a-suite", appJson.GetProperty("problems")[0].GetProperty("code").GetString());
         Assert.False(Directory.Exists(Path.Combine(scratch.Path, "app")));
     }
 

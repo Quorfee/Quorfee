@@ -90,6 +90,15 @@ class GitAdapterTests(unittest.TestCase):
         self.assertEqual((self.folder / "suite.md").read_text(), "the owner's other edit\n")
         self.assertEqual(self.call("read", {"paths": ["suite.md"]})["files"][0]["content"], "three\n")
 
+    def test_files_already_written_as_recorded_leave_nothing_to_show(self):
+        self.call("record", {"by": SAM, "why": "Start.", "files": [write("suite.md", "one\n"), write("old.md", "o\n")]})
+        (self.folder / "suite.md").write_text("two\n")
+        (self.folder / "new.md").write_text("n\n")
+        (self.folder / "old.md").unlink()
+        files = [write("suite.md", "two\n"), write("new.md", "n\n"), {"path": "old.md", "action": "remove"}]
+        self.call("record", {"by": SAM, "why": "Written first.", "files": files})
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
     def test_a_commit_made_with_git_reads_as_a_persons_change(self):
         self.call("record", {"by": SAM, "why": "Start.", "files": [write("suite.md", "one\n")]})
         (self.folder / "extra.md").write_text("by hand\n")

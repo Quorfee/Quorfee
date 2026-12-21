@@ -4,7 +4,9 @@
 
 using System.Text;
 using System.Text.Json;
+using Quorfee.Core.Apps;
 using Quorfee.Core.Governance;
+using Quorfee.Core.Repositories;
 using Quorfee.Core.Suites;
 
 namespace Quorfee.Core.Tools;
@@ -36,7 +38,11 @@ public sealed record ToolResult(string Tool, string Outcome)
 /// <param name="Callers">The caller tokens.</param>
 /// <param name="Log">The access log.</param>
 /// <param name="FailureLogDirectory">Where the detail of an unexpected failure is written.</param>
-public sealed record ToolServerSettings(string Repository, string DefaultBundle, CallerStore Callers, AccessLog Log, string FailureLogDirectory);
+public sealed record ToolServerSettings(string Repository, string DefaultBundle, CallerStore Callers, AccessLog Log, string FailureLogDirectory)
+{
+    /// <summary>Where the installed adapters are: the adapters folder beside quorfee. None when empty.</summary>
+    public string Adapters { get; init; } = "";
+}
 
 /// <summary>
 /// The tool server's tools (contracts/tool-server, M1-04), behind the one gate every call passes: the caller is
@@ -128,7 +134,7 @@ public sealed class ToolServer
             return tool switch
             {
                 "status" => Status(),
-                "project.create" => CreateProject(input),
+                "project.create" => CreateProject(input, caller),
                 "profile.get" => GetProfile(),
                 "profile.set" => NotAvailable(tool, "Setting the profile isn't available in this version. It comes with the profile's format and the setup interview."),
                 "requirements.draft" => NotAvailable(tool, "Drafting requirements isn't available in this version. It comes with requirements drafting."),
@@ -154,18 +160,27 @@ public sealed class ToolServer
 
     private ToolResult Status()
     {
-        var report = new SuiteRepository(Settings.Repository).Status();
+        var report = new SuiteRepository(Settings.Repository, Installed([])).Status();
         return From("status", report);
     }
 
-    private ToolResult CreateProject(JsonElement input)
+    // The repository adapters installed beside quorfee.
+    private IReadOnlyList<InstalledAdapter> Installed(List<string> notices) =>
+        Settings.Adapters.Length == 0 ? [] : InstalledAdapters.Find(Settings.Adapters, notices);
+
+    // Makes the server's folder a suite, provisioned through the free, local repository adapter installed beside
+    // quorfee (M2-07.R2); or, with app, an app inside the server's suite (M2-07.R3). Either is recorded as made by the
+    // caller, as the token names them.
+    private ToolResult CreateProject(JsonElement input, Caller caller)
     {
+        var notices = new List<string>();
+        var installed = Installed(notices);
         if (input.TryGetProperty("app", out var app) && app.ValueKind == JsonValueKind.True)
         {
-            return NotAvailable("project.create", "Making an app repository from an existing suite isn't available in this version. It comes with suite-to-app inheritance.");
+            return CreateApp(input, caller, new SuiteRepository(Settings.Repository, installed), notices);
         }
 
-        var repository = new SuiteRepository(Settings.Repository);
+        var repository = new SuiteRepository(Settings.Repository, installed);
         if (!Directory.Exists(Settings.DefaultBundle))
         {
             return new("project.create", "refused")
@@ -189,7 +204,41 @@ public sealed class ToolServer
             };
         }
 
-        return From("project.create", repository.Init(Settings.DefaultBundle, name, id, new PlaceholderProfileInterview()));
+        var choiceProblems = new List<SuiteProblem>();
+        var adapter = InstalledAdapters.Choose(installed, null, choiceProblems, notices);
+        if (choiceProblems.Count > 0)
+        {
+            return new("project.create", "refused") { Problems = choiceProblems, Notices = notices };
+        }
+
+        var report = repository.Init(Settings.DefaultBundle, name, id, new PlaceholderProfileInterview(), adapter, RepositoryActor.Person(caller.Name));
+        return From("project.create", report.Outcome == SuiteOutcome.Done ? report with { Notices = [.. notices, .. report.Notices] } : report);
+    }
+
+    private static ToolResult CreateApp(JsonElement input, Caller caller, SuiteRepository suite, List<string> notices)
+    {
+        var name = input.TryGetProperty("name", out var n) ? n.GetString()! : "";
+        if (name.Length == 0)
+        {
+            return new("project.create", "refused") { Problems = [new("name-needed", null, "The app needs a name. Give one as `name`.")] };
+        }
+
+        var id = input.TryGetProperty("id", out var i) ? i.GetString()! : SuiteDescription.IdFrom(name);
+        if (id is null)
+        {
+            return new("project.create", "refused")
+            {
+                Problems = [new("id-needed", null, $"No id can be made from the name \"{name}\". Give one as `id`, such as \"my-app\".")],
+            };
+        }
+
+        var step = AppRepositories.MakeInSuite(suite, name, id, RepositoryActor.Person(caller.Name));
+        if (step.App is not { } made)
+        {
+            return From("project.create", suite.Report(step.Outcome, null, step.Problems, step.Notices));
+        }
+
+        return From("project.create", suite.Report(SuiteOutcome.Done, null, [], [$"Made the app {made.Name} ({made.Id}) inside the suite, in {AppContract.AppsFolder}/{made.Id}/, on suite version {made.SuiteVersion}.", .. notices, .. step.Notices]));
     }
 
     // The caller is whoever asks for the Change, as the token names them.

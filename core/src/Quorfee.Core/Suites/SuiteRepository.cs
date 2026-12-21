@@ -310,9 +310,18 @@ public sealed class SuiteRepository
         };
     }
 
-    /// <summary>The notice for standalone apps, whose suite versions are read through the repository adapter.</summary>
+    /// <summary>The notice for standalone apps when the suite's repository adapter, which reads their versions, can't be reached.</summary>
     public const string StandaloneVersionsNotice =
-        "The suite versions of standalone app repositories are read through the suite's repository adapter, which this version of quorfee doesn't reach yet (M2-07), so they aren't shown.";
+        "The suite versions of standalone app repositories are read through the suite's repository adapter, and none is installed here, so they aren't shown.";
+
+    /// <summary>The repository adapter the profile binds, when it is installed; null otherwise.</summary>
+    public InstalledAdapter? BoundInstalled() => BoundAdapter() is { } id ? Installed.FirstOrDefault(a => a.Package.Id == id) : null;
+
+    /// <summary>
+    /// The folder of a standalone app the suite lists. Until repositories are shared across machines (M4-09), a
+    /// location is a folder on this machine, from the suite's folder.
+    /// </summary>
+    public string LocationOf(string location) => Path.GetFullPath(location, Root);
 
     // The apps inside the suite, from apps/<id>/app.md, and the standalone ones suite.md lists, sorted by id.
     private (IReadOnlyList<SuiteApp> Apps, List<SuiteProblem> Problems, List<string> Notices) ReadApps()
@@ -343,6 +352,7 @@ public sealed class SuiteRepository
         if (File.Exists(SuiteFile))
         {
             var listed = SuiteDescription.ReadApps(File.ReadAllText(SuiteFile), problems) ?? [];
+            var adapter = listed.Count > 0 ? BoundInstalled()?.Open() : null;
             foreach (var app in listed)
             {
                 if (apps.Any(a => a.Id == app.Id))
@@ -351,16 +361,46 @@ public sealed class SuiteRepository
                     continue;
                 }
 
-                apps.Add(new(app.Id, true, null, app.Location));
+                apps.Add(new(app.Id, true, adapter is null ? null : StandaloneVersion(adapter, app, notices), app.Location));
             }
 
-            if (listed.Count > 0)
+            if (listed.Count > 0 && adapter is null)
             {
                 notices.Add(StandaloneVersionsNotice);
             }
         }
 
         return ([.. apps.OrderBy(a => a.Id, StringComparer.Ordinal)], problems, notices);
+    }
+
+    // A standalone app's suite version, from its app.md as recorded in its own repository, read through the suite's
+    // repository adapter. Null, with a notice, when it can't be read.
+    private string? StandaloneVersion(RepositoryAdapter adapter, StandaloneApp app, List<string> notices)
+    {
+        var folder = LocationOf(app.Location);
+        if (!Directory.Exists(folder))
+        {
+            notices.Add($"The standalone app {app.Id} isn't at {app.Location}, so its suite version isn't known here.");
+            return null;
+        }
+
+        var read = adapter.Read(folder, [AppContract.FileName]);
+        var appProblems = new List<SuiteProblem>();
+        var description = read.Done && read.Value!.TryGetValue(AppContract.FileName, out var bytes)
+            ? AppDescription.Read(System.Text.Encoding.UTF8.GetString(bytes), $"{app.Location}/{AppContract.FileName}", appProblems)
+            : null;
+        if (description is null)
+        {
+            notices.Add($"The suite version of the standalone app {app.Id}, at {app.Location}, can't be read: {(read.Done ? appProblems.FirstOrDefault()?.Message ?? $"its repository has no {AppContract.FileName}." : SuiteHistory.Why(read))}");
+            return null;
+        }
+
+        if (description.Id != app.Id)
+        {
+            notices.Add($"{SuiteContract.FileName} lists {app.Id} at {app.Location}, but the app there has the id {description.Id}.");
+        }
+
+        return description.SuiteVersion;
     }
 
     // Removes what a step left at the repository's root that wasn't there before it, such as an adapter's own store.

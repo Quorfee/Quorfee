@@ -79,7 +79,7 @@ internal static class CliApp
         var command = line.Command is not null && CommandLine.Commands.ContainsKey(line.Command) ? line.Command : "none";
         if (line.Error is not null || line.Command is null)
         {
-            var message = line.Error ?? "Give a command: init, interview, status, check, export, upgrade, change, decision, log, serve, token or chat.";
+            var message = line.Error ?? "Give a command: init, interview, status, check, export, move-app, upgrade, change, decision, log, serve, token or chat.";
             return Write(env, json, new Result(command, CliOutcome.Usage) { Problems = [new("usage", null, message)] });
         }
 
@@ -92,6 +92,7 @@ internal static class CliApp
                 "status" => Status(line, env),
                 "check" => Check(line, env),
                 "export" => Export(line, env),
+                "move-app" => MoveApp(line, env),
                 "upgrade" => Upgrade(line, env),
                 "change" => Change(line, env),
                 "decision" => Decision(line, env),
@@ -125,10 +126,7 @@ internal static class CliApp
     {
         if (line.Has("app"))
         {
-            return new Result("init", CliOutcome.NotAvailable)
-            {
-                Problems = [new("not-available", null, "Making an app repository from an existing suite isn't available in this version of quorfee. It comes with suite-to-app inheritance.")],
-            };
+            return InitApp(line, env);
         }
 
         var notices = new List<string>();
@@ -181,6 +179,56 @@ internal static class CliApp
         var report = repository.Init(bundle, name, id, InterviewFor(line, env), adapter, by);
         return From("init", report with { Notices = report.Outcome == SuiteOutcome.Done ? [.. notices, .. report.Notices] : report.Notices }) with { Repository = repository.Root };
     }
+
+    // An app inside the suite at --repository, or, with --suite, a standalone app repository at --repository that
+    // inherits from that suite (M2-07.R3).
+    private static Result InitApp(CommandLine line, CliEnvironment env)
+    {
+        var notices = new List<string>();
+        var installed = InstalledAdapters.Find(AdaptersOf(line, env), notices);
+        var here = RepositoryOf(line, env);
+        var suite = new SuiteRepository(line.Value("suite") is { } given ? Path.GetFullPath(given, env.CurrentDirectory) : here, installed);
+        var name = line.Value("name");
+        if (name is null)
+        {
+            return new Result("init", CliOutcome.Refused) { Problems = [new("name-needed", null, "The app needs a name. Give one with --name.")] };
+        }
+
+        var id = line.Value("id") ?? SuiteDescription.IdFrom(name);
+        if (id is null)
+        {
+            return new Result("init", CliOutcome.Refused)
+            {
+                Problems = [new("id-needed", null, $"No id can be made from the name \"{name}\". Give one with --id, such as --id my-app.")],
+            };
+        }
+
+        var by = RepositoryActor.Person(line.Value("by") ?? Environment.UserName);
+        var step = line.Has("suite") ? AppRepositories.MakeStandalone(suite, here, name, id, by) : AppRepositories.MakeInSuite(suite, name, id, by);
+        return FromApp("init", step, notices);
+    }
+
+    private static Result MoveApp(CommandLine line, CliEnvironment env)
+    {
+        var notices = new List<string>();
+        var suite = new SuiteRepository(RepositoryOf(line, env), InstalledAdapters.Find(AdaptersOf(line, env), notices));
+        var by = RepositoryActor.Person(line.Value("by") ?? Environment.UserName);
+        var step = AppRepositories.MoveOut(suite, line.Value("id")!, Path.GetFullPath(line.Value("to")!, env.CurrentDirectory), by);
+        return FromApp("move-app", step, notices);
+    }
+
+    private static Result FromApp(string command, AppStep step, List<string> notices) => new(command, step.Outcome switch
+    {
+        SuiteOutcome.Done => CliOutcome.Done,
+        SuiteOutcome.Refused => CliOutcome.Refused,
+        _ => CliOutcome.Failed,
+    })
+    {
+        App = step.App,
+        Repository = step.App?.Location,
+        Problems = step.Problems,
+        Notices = step.Outcome == SuiteOutcome.Done ? [.. notices, .. step.Notices] : step.Notices,
+    };
 
     // The setup interview asks questions, so it runs only when the command may ask. Otherwise the placeholder is
     // written, and quorfee interview runs the interview later. Until the adapter manifest (M4-03) and the workflow
@@ -236,6 +284,11 @@ internal static class CliApp
         var notices = new List<string>();
         var repository = new SuiteRepository(RepositoryOf(line, env), InstalledAdapters.Find(AdaptersOf(line, env), notices));
         var status = repository.Status();
+        if (status.Suite is null && File.Exists(Path.Combine(repository.Root, AppContract.FileName)))
+        {
+            return ExportApp(line, env, repository, notices);
+        }
+
         if (status.Suite is null)
         {
             return From("export", status with { Outcome = SuiteOutcome.Refused, Notices = [] });
@@ -256,13 +309,36 @@ internal static class CliApp
         return From("export", repository.Report(outcome, null, problems, [.. notices, .. exported]));
     }
 
+    // An app repository is exported through the adapter it binds, which is the suite's, from its inherited copy.
+    private static Result ExportApp(CommandLine line, CliEnvironment env, SuiteRepository repository, List<string> notices)
+    {
+        var bound = RepositoryCheck.AppBinding(repository.Root);
+        var adapter = bound is null ? null : repository.Installed.FirstOrDefault(a => a.Package.Id == bound);
+        if (adapter is null)
+        {
+            var why = bound is null
+                ? new SuiteProblem("no-repository-adapter", null, "Neither the app's profile nor its inherited copy binds a repository adapter, so the app repository has no history to export.")
+                : new SuiteProblem("adapter-not-installed", null, $"The app binds the repository adapter {bound}, which isn't installed here. Install it beside quorfee, or name its folder with --adapters.");
+            return new Result("export", CliOutcome.Refused) { Problems = [why], Notices = notices };
+        }
+
+        var (outcome, problems, exported) = repository.Export(adapter, Path.GetFullPath(line.Value("to")!, env.CurrentDirectory));
+        return new Result("export", outcome switch { SuiteOutcome.Done => CliOutcome.Done, SuiteOutcome.Refused => CliOutcome.Refused, _ => CliOutcome.Failed })
+        {
+            Repository = repository.Root,
+            Problems = problems,
+            Notices = [.. notices, .. exported],
+        };
+    }
+
     private static string AdaptersOf(CommandLine line, CliEnvironment env) =>
         line.Value("adapters") is { } given ? Path.GetFullPath(given, env.CurrentDirectory) : env.DefaultAdapters;
 
     private static Result Check(CommandLine line, CliEnvironment env)
     {
-        var report = RepositoryCheck.Check(RepositoryOf(line, env));
-        return new Result("check", report.IsValid ? CliOutcome.Done : CliOutcome.Problems) { Problems = report.Problems, Notices = report.Notices };
+        var notices = new List<string>();
+        var report = RepositoryCheck.Check(RepositoryOf(line, env), InstalledAdapters.Find(AdaptersOf(line, env), notices));
+        return new Result("check", report.IsValid ? CliOutcome.Done : CliOutcome.Problems) { Problems = report.Problems, Notices = [.. notices, .. report.Notices] };
     }
 
     private static Result Upgrade(CommandLine line, CliEnvironment env)
@@ -414,7 +490,7 @@ internal static class CliApp
         }
 
         var home = CallerStore.DefaultHome(env.Variable);
-        var server = new ToolServer(new ToolServerSettings(RepositoryOf(line, env), BundleOf(line, env, out _), new CallerStore(home), new AccessLog(home), env.LogDirectory));
+        var server = new ToolServer(new ToolServerSettings(RepositoryOf(line, env), BundleOf(line, env, out _), new CallerStore(home), new AccessLog(home), env.LogDirectory) { Adapters = AdaptersOf(line, env) });
         if (!line.Has("http"))
         {
             var token = env.Variable("QUORFEE_TOKEN");
@@ -554,6 +630,9 @@ internal static class CliApp
             { Outcome: CliOutcome.Failed } => "Failed part-way. Everything was put back as it was.",
             { Outcome: CliOutcome.NotAvailable } => "Not available in this version.",
             { Outcome: CliOutcome.Error } => "Stopped by an unexpected failure.",
+            { Command: "init", App: { Standalone: true } } => $"Made {result.Repository} the standalone app repository for {result.App!.Name} ({result.App.Id}), on suite version {result.App.SuiteVersion}.",
+            { Command: "init", App: not null } => $"Made the app {result.App!.Name} ({result.App.Id}) inside the suite, in {result.Repository}, on suite version {result.App.SuiteVersion}.",
+            { Command: "move-app" } => $"Moved the app {result.App?.Name} ({result.App?.Id}) out to its own repository, {result.Repository}, with its history.",
             { Command: "init" } => $"Made {result.Repository} the suite repository for {suite?.Name} ({suite?.Id}), with bundle {bundle?.Id} {bundle?.Version}.",
             { Command: "upgrade", Step: BundleOutcome.Upgraded } => $"Upgraded the bundle to {bundle?.Id} {bundle?.Version}.",
             { Command: "upgrade", Step: BundleOutcome.RolledBack } => $"Rolled the bundle back to {bundle?.Id} {bundle?.Version}.",
@@ -574,6 +653,7 @@ internal static class CliApp
             { Command: "status", Outcome: CliOutcome.Done } => "This is a valid suite repository.",
             { Command: "status" } => "This folder has problems as a suite repository.",
             { Command: "check", Outcome: CliOutcome.Done } => "quorfee check found no problems.",
+            { Command: "export", Report: null } => "Exported the app repository.",
             { Command: "export" } => "Exported the suite repository.",
             { Command: "check" } => "quorfee check found problems:",
             { Command: "token", Token: not null, Caller: { Owner: true } } => $"Made a token for {result.Caller!.Name}, the owner.",
@@ -701,6 +781,17 @@ internal static class CliApp
                 w.WriteEndArray();
             }
 
+            if (result.App is { } madeApp)
+            {
+                w.WriteStartObject("app");
+                w.WriteString("id", madeApp.Id);
+                w.WriteString("name", madeApp.Name);
+                w.WriteString("suiteVersion", madeApp.SuiteVersion);
+                w.WriteString("where", madeApp.Standalone ? "standalone" : "inside");
+                w.WriteString("location", madeApp.Location);
+                w.WriteEndObject();
+            }
+
             if (result.Caller is { } made)
             {
                 w.WritePropertyName("caller");
@@ -783,6 +874,8 @@ internal static class CliApp
     {
         public SuiteReport? Report { get; init; }
 
+        public AppMade? App { get; init; }
+
         public string? Repository { get; init; }
 
         public BundleOutcome? Step { get; init; }
@@ -817,7 +910,8 @@ internal static class CliApp
         Commands:
           init       Make a folder a suite repository: install the bundle, write suite.md,
                      make the suite's folders, start the profile interview, and record
-                     it all through the suite's repository adapter.
+                     it all through the suite's repository adapter. With --app, make an
+                     app inside the suite, or a standalone app repository with --suite.
           interview  Answer the setup interview, which writes profile.md, in a suite
                      whose profile isn't set up yet. Needs a terminal.
           status     Say what is in a suite repository, and whether it is valid. Changes nothing.
@@ -825,6 +919,8 @@ internal static class CliApp
                      history format. Changes nothing in the repository.
           check      Check a suite or app repository: every app against what it inherits,
                      and no secret or live data in it. Changes nothing.
+          move-app   Move an app out of the suite into a repository of its own, with its
+                     history, recorded through the suite's repository adapter.
           upgrade    Move the installed bundle to a newer release, roll back the last
                      upgrade, or repair a damaged installation.
           change     Propose a Change to the suite, or approve, reject or withdraw one.
@@ -858,15 +954,23 @@ internal static class CliApp
           --adapters <folder>      Where the installed adapters are. Default: the
                                    adapters folder beside quorfee.
           --by <text>              Who makes the suite. Default: your account's name.
-          --app                    Make an app repository from a suite. Not available
-                                   in this version.
+          --app                    Make an app instead: inside the suite at --repository,
+                                   or, with --suite, a standalone app repository at
+                                   --repository. --name, --id and --by are the app's.
+          --suite <folder>         With --app: the suite a standalone app inherits from.
 
         export flags:
           --to <folder>            The empty folder to export into. Needed.
           --adapters <folder>      Where the installed adapters are, as for init.
 
-        status flags:
+        status and check flags:
           --adapters <folder>      Where the installed adapters are, as for init.
+
+        move-app flags:
+          --id <id>                The app inside the suite to move out. Needed.
+          --to <folder>            The new or empty folder for its repository. Needed.
+          --adapters <folder>      Where the installed adapters are, as for init.
+          --by <text>              Who moves it. Default: your account's name.
 
         upgrade flags:
           --bundle <folder>        The newer release. Default: the bundle folder beside quorfee.
@@ -919,6 +1023,7 @@ internal static class CliApp
           --port <number>          With --http, the port. Default: 47100.
           --bundle <folder>        The release project.create installs. Default: the
                                    bundle folder beside quorfee.
+          --adapters <folder>      Where the installed adapters are, as for init.
 
         token flags (exactly one):
           --name <text>            Make a token for a new caller, shown once. The first

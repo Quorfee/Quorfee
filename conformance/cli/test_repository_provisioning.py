@@ -219,6 +219,61 @@ class ProvisioningThroughAnAdapter(unittest.TestCase):
         )
         self.assertEqual([p["code"] for p in output["problems"]], ["no-repository-adapter"])
 
+    def test_apps_inside_standalone_and_moved_out_with_their_history(self):
+        for label, package in packages().items():
+            with self.subTest(adapter=label):
+                adapters = self.adapters(f"apps-{label}", (label, package))
+                root = self.base / f"apps-{label}"
+                suite = root / "suite"
+                flags = ("--adapters", str(adapters), "--by", "Sam Example")
+                code, output = self.run_json(
+                    "--non-interactive", "init", "--repository", str(suite), "--name", "Example Suite",
+                    "--bundle", str(self.release), *flags,
+                )  # fmt: skip
+                self.assertEqual(code, 0, output)
+
+                code, output = self.run_json("init", "--app", "--repository", str(suite), "--name", "Golf Club", *flags)
+                self.assertEqual((code, output["outcome"]), (0, "done"), output)
+                self.assertEqual(
+                    {k: output["app"][k] for k in ("id", "suiteVersion", "where")},
+                    {"id": "golf-club", "suiteVersion": "0.1.0", "where": "inside"},
+                )
+
+                tennis = root / "tennis"
+                code, output = self.run_json(
+                    "init", "--app", "--suite", str(suite), "--repository", str(tennis), "--name", "Tennis", *flags
+                )
+                self.assertEqual((code, output["app"]["where"]), (0, "standalone"), output)
+                self.assertTrue((tennis / ".quorfee" / "inherited" / "inherited.json").is_file())
+
+                code, output = self.run_json("check", "--repository", str(tennis), "--adapters", str(adapters))
+                self.assertEqual((code, output["outcome"]), (0, "done"), output)
+
+                golf = root / "golf"
+                code, output = self.run_json(
+                    "move-app", "--repository", str(suite), "--id", "golf-club", "--to", str(golf), *flags
+                )
+                self.assertEqual((code, output["command"], output["outcome"]), (0, "move-app", "done"), output)
+                self.assertFalse((suite / "apps" / "golf-club").exists())
+
+                code, output = self.run_json("status", "--repository", str(suite), "--adapters", str(adapters))
+                self.assertEqual(
+                    [(a["id"], a["where"], a["suiteVersion"], a["location"]) for a in output["apps"]],
+                    [("golf-club", "standalone", "0.1.0", "../golf"), ("tennis", "standalone", "0.1.0", "../tennis")],
+                )
+
+                out = root / "golf-history"
+                code, output = self.run_json(
+                    "export", "--repository", str(golf), "--to", str(out), "--adapters", str(adapters)
+                )
+                self.assertEqual(code, 0, output)
+                whys = [c["why"] for c in self.check_export(out)["changes"]]
+                self.assertEqual(whys[0], "Add the app Golf Club.")
+                self.assertTrue(whys[-1].startswith("Pin Example Suite version 0.1.0"), whys)
+
+                code, output = self.run_json("check", "--repository", str(golf), "--adapters", str(adapters))
+                self.assertEqual((code, output["outcome"]), (0, "done"), output)
+
 
 if __name__ == "__main__":
     unittest.main()

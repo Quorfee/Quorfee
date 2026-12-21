@@ -25,12 +25,17 @@ public static partial class RepositoryScan
     public static readonly IReadOnlyList<string> DataKinds =
         [".csv", ".tsv", ".xlsx", ".xlsm", ".xls", ".ods", ".sqlite", ".sqlite3", ".db", ".mdb", ".accdb", ".parquet", ".bak", ".dump"];
 
-    /// <summary>Scans every file under <paramref name="root"/>. Problems name each file from the root.</summary>
-    public static IReadOnlyList<SuiteProblem> Scan(string root)
+    /// <summary>
+    /// Scans every file under <paramref name="root"/> but those in the repository adapter's own folders, which it
+    /// names (<paramref name="ownFolders"/>). With no adapter to ask, folders whose names start with a dot, other than
+    /// <c>.quorfee</c>, are skipped instead, and listed in <paramref name="skipped"/>. Problems name each file from the
+    /// root.
+    /// </summary>
+    public static IReadOnlyList<SuiteProblem> Scan(string root, IReadOnlyCollection<string>? ownFolders = null, List<string>? skipped = null)
     {
         root = Path.GetFullPath(root);
         var problems = new List<SuiteProblem>();
-        foreach (var file in Files(root))
+        foreach (var file in Files(root, ownFolders, skipped ?? []))
         {
             var path = Path.GetRelativePath(root, file).Replace('\\', '/');
             var extension = Path.GetExtension(file).ToLowerInvariant();
@@ -102,9 +107,10 @@ public static partial class RepositoryScan
         value.StartsWith('$') || value.StartsWith('%') || value.StartsWith('<') || value.StartsWith('{') || value.Contains("secret:", StringComparison.OrdinalIgnoreCase)
         || Placeholder().IsMatch(value);
 
-    // Every file under the root, except in folders whose names start with a dot, which tools keep their own state in,
-    // other than Quorfee's own .quorfee. Files whose names start with a dot, such as an environment file, are scanned.
-    private static IEnumerable<string> Files(string root)
+    // Every file under the root, except in the repository adapter's own folders at the root. With no adapter to ask,
+    // folders whose names start with a dot are left out instead, which tools keep their own state in, other than
+    // Quorfee's own .quorfee. Files whose names start with a dot, such as an environment file, are always scanned.
+    private static IEnumerable<string> Files(string root, IReadOnlyCollection<string>? ownFolders, List<string> skipped)
     {
         var pending = new Stack<string>([root]);
         while (pending.Count > 0)
@@ -118,9 +124,14 @@ public static partial class RepositoryScan
             foreach (var sub in Directory.EnumerateDirectories(folder).Order(StringComparer.Ordinal).Reverse())
             {
                 var name = Path.GetFileName(sub);
-                if (!name.StartsWith('.') || name == ".quorfee")
+                var path = Path.GetRelativePath(root, sub).Replace('\\', '/');
+                if (ownFolders is not null ? !ownFolders.Contains(path) : !name.StartsWith('.') || name == ".quorfee")
                 {
                     pending.Push(sub);
+                }
+                else if (ownFolders is null)
+                {
+                    skipped.Add(path);
                 }
             }
         }

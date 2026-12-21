@@ -12,7 +12,7 @@
     },
     "command": {
       "description": "The command that ran. `quorfee` alone, or a command line that names no command, is `none`.",
-      "enum": ["init", "interview", "status", "check", "export", "upgrade", "change", "decision", "log", "serve", "token", "chat", "none"]
+      "enum": ["init", "interview", "status", "check", "export", "move-app", "upgrade", "change", "decision", "log", "serve", "token", "chat", "none"]
     },
     "outcome": {
       "description": "What happened, matching the exit code (README.md, Exit codes).",
@@ -52,6 +52,18 @@
         "adapter": { "description": "The adapter's id, as the profile binds it.", "type": "string" },
         "name": { "description": "The adapter's name, in plain words, when it is installed.", "type": "string" },
         "installed": { "description": "Whether the adapter is installed where quorfee looks for it.", "type": "boolean" }
+      }
+    },
+    "app": {
+      "description": "From `init --app` and `move-app`: the app made or moved.",
+      "type": "object",
+      "required": ["id", "name", "suiteVersion", "where", "location"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "suiteVersion": { "description": "The suite version the app is on.", "type": "string" },
+        "where": { "description": "`inside` the suite repository, or a `standalone` app repository.", "enum": ["inside", "standalone"] },
+        "location": { "description": "The app's folder, in full.", "type": "string" }
       }
     },
     "apps": {

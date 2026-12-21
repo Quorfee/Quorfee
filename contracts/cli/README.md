@@ -1,7 +1,7 @@
 # The command line contract (`cli/1`)
 
 - **Status:** Proposed, with the pull request that adds it. Changed only through a Change, like every contract.
-- **Feature / Task:** M1-02 / M1-02.T1 (Quorfee/Quorfee#98); `serve` and `token` added by M1-04 / M1-04.T1 (Quorfee/Quorfee#101); `change` and `log` added by M2-06 / M2-06.T2 (Quorfee/Quorfee#106), through [Change 0015](../../changes/0015-change-and-log-commands-in-the-cli-and-tool-server-contracts.md); `decision` added by M2-06.T3 (Quorfee/Quorfee#269), through [Change 0016](../../changes/0016-decision-command-in-the-cli-contract.md); the setup interview in `init`, and `interview`, added by M2-01 / M2-01.T2 (Quorfee/Quorfee#104), through [Change 0017](../../changes/0017-setup-interview-profile-and-interview-command.md)
+- **Feature / Task:** M1-02 / M1-02.T1 (Quorfee/Quorfee#98); `serve` and `token` added by M1-04 / M1-04.T1 (Quorfee/Quorfee#101); `change` and `log` added by M2-06 / M2-06.T2 (Quorfee/Quorfee#106), through [Change 0015](../../changes/0015-change-and-log-commands-in-the-cli-and-tool-server-contracts.md); `decision` added by M2-06.T3 (Quorfee/Quorfee#269), through [Change 0016](../../changes/0016-decision-command-in-the-cli-contract.md); the setup interview in `init`, and `interview`, added by M2-01 / M2-01.T2 (Quorfee/Quorfee#104), through [Change 0017](../../changes/0017-setup-interview-profile-and-interview-command.md); `check` added by M2-07.T2 through [Change 0021](../../changes/0021-check-command-and-apps-in-status.md); provisioning, `export`, `init --app` and `move-app` added by M2-07.T4 (Quorfee/Quorfee#289), through [Change 0022](../../changes/0022-repository-adapters-beside-quorfee.md) and [Change 0023](../../changes/0023-apps-through-the-repository-adapter.md)
 - **Implements:** [M2-06.R1](../../backlog/features/M2-06.md#m2-06r1-every-change-to-a-profile-or-rule-is-recorded) and [M2-06.R2](../../backlog/features/M2-06.md#m2-06r2-the-decision-log-is-tamper-evident) (`change`, `log`), [M2-06.R4](../../backlog/features/M2-06.md#m2-06r4-every-governance-decision-is-recorded-in-the-decision-log) (`decision`), [M1-02.R1](../../backlog/features/M1-02.md#m1-02r1-a-project-can-be-initialised-inspected-and-upgraded-from-the-command-line-on-every-major-desktop-os), [M1-02.R2](../../backlog/features/M1-02.md#m1-02r2-every-command-can-be-automated)
 - **Drafted by:** an AI agent session, acting for the application developer role (`build-app`)
 - **Schema:** [`cli.schema.json`](cli.schema.json) (JSON Schema, draft 2020-12), for what `--json` writes. **Worked example:** [`examples/status.json`](examples/status.json)
@@ -18,11 +18,12 @@ quorfee --version
 
 | Command | What it does |
 |---|---|
-| `init` | Makes a folder a suite repository: installs the bundle under `.quorfee/`, writes `suite.md`, makes the suite's empty folders, starts the profile interview, and records it all through the suite's repository adapter |
+| `init` | Makes a folder a suite repository: installs the bundle under `.quorfee/`, writes `suite.md`, makes the suite's empty folders, starts the profile interview, and records it all through the suite's repository adapter. With `--app`, makes an app instead: inside the suite, or a standalone app repository |
 | `interview` | Runs the setup interview in a suite repository whose profile isn't set up yet, and writes `profile.md` from the answers. Needs a terminal |
 | `status` | Says what is in a suite repository: the suite, the installed bundle and whether it is valid, whether a roll back is possible, whether the profile is set up, and the suite version each of its apps is on |
-| `export` | Exports the whole suite repository, history included, through its repository adapter, in the neutral history format |
+| `export` | Exports the whole suite or app repository, history included, through its repository adapter, in the neutral history format |
 | `check` | Checks a suite or app repository: every app against what it inherits, and no secret or live data in it. Changes nothing |
+| `move-app` | Moves an app out of the suite into a repository of its own, with its history, through the suite's repository adapter |
 | `upgrade` | Moves the installed bundle to a newer release, or rolls back the last upgrade, or repairs a damaged installation |
 | `change` | Proposes a Change to the repository's governed files, or approves, rejects or withdraws one. Each step writes the Change record and adds its entry to the decision log ([change contract](../change/README.md), [decision contract](../decision/README.md)) |
 | `decision` | Proposes a governance or architecture decision, or accepts or rejects one. Accepting one that supersedes others makes them `superseded` in the same step. Each step writes the decision records and adds their entries to the decision log ([decision contract](../decision/README.md)) |
@@ -53,7 +54,8 @@ A flag's value can follow it as the next word, or after `=`, as in `--name=Examp
 | `--repository-adapter <id>` | The repository adapter to provision the suite repository with, by its id, such as `quorfee/git`: the owner's stated preference. Default: the one installed adapter that is free and runs on the owner's own machine |
 | `--adapters <folder>` | Where the installed adapters are. Default: the `adapters` folder beside the executable, where Quorfee's packages put the adapters they ship |
 | `--by <text>` | Who makes the suite, as the profile will name them, recorded as the first change's author. Default: the name of the account running quorfee |
-| `--app` | Makes an app repository from an existing suite. Not available in this version: it comes with suite-to-app inheritance (M2-07), and is refused with exit 4 |
+| `--app` | Makes an app instead of a suite (below). `--name`, `--id` and `--by` are then the app's, and `--name` is needed |
+| `--suite <folder>` | With `--app` only: the suite a standalone app repository, made at `--repository`, inherits from |
 
 `init` works in the folder it is given, which may be empty, may not exist yet, or may already hold the owner's files. It never overwrites a file that is already there.
 
@@ -67,6 +69,15 @@ Otherwise it:
 4. records the repository adapter it provisions with in `profile.md`, as the profile's binding for the `repository` capability ([profile contract](../profile/README.md), rule 5);
 5. starts the profile interview. When the command may ask, it runs the setup interview, as `interview` does. Otherwise, with `--non-interactive` or when standard input isn't a terminal, it writes a placeholder `profile.md` that says the profile isn't set up yet, unless a `profile.md` is already there, and `interview` runs the interview later;
 6. records every file in the folder, except the adapter's own folders, as the repository's first change, through the adapter's `record` ([repository capability](../capabilities/repository/README.md)).
+
+#### `init --app`
+
+Makes an app ([app contract](../app/README.md)), on the suite's current version, owned by `--by` (M2-07.R3):
+
+- **Inside the suite**, without `--suite`: `--repository` is the suite. It writes `apps/<id>/app.md` and makes the app's folders ([ADR 0009](../../decisions/0009-suite-and-app-repository-layouts.md), the app layout), and records the app through the suite's repository adapter. With no adapter, the app is made and a notice says its history isn't kept.
+- **Standalone**, with `--suite <folder>`: `--repository` is the new app repository, a new or empty folder outside the suite's. It needs the suite's repository adapter installed. It writes `app.md`, the app's folders and the inherited copy, `.quorfee/inherited/`, read from the suite's history at the suite's version, with its stamp, whose `source` is the suite's folder from the app's; records them all as the app repository's first change, through the same adapter; then lists the app in the suite's `suite.md`, with its folder from the suite's as its `location`, and records that in the suite.
+
+It refuses, writing nothing, when there is no suite, when the app's id is already one of the suite's apps, when the name or id isn't allowed, when the profile binds a repository adapter that isn't installed, and, for a standalone app, when the suite binds none, when its version isn't in its recorded history yet, or when the folder isn't new or empty or is inside the suite's. If a record fails, what was made is removed again and `suite.md` put back.
 
 The repository adapter is the one `--repository-adapter` names or, with none, the one installed adapter that is free and runs on the owner's own machine (M2-07.R2). The others installed are listed in a notice, as informed choices. If no adapter is installed, the folder is made a suite repository with no adapter, as before, and a notice says its history isn't kept until one is. If a step fails part-way, everything this command made is removed again.
 
@@ -82,7 +93,7 @@ Until the adapter manifest (M4-03) and the workflow patterns (M3-03) land, nothi
 
 Reads the repository and changes nothing. It reports the suite from `suite.md`, the installed bundle with its version and integrity hash, whether the installation is valid, whether a roll back is possible, whether the profile is set up, and the repository adapter the profile binds, with whether it is installed here.
 
-It also lists the suite's apps (M2-07.R4): each app inside the suite, under `apps/`, with the suite version its `app.md` says it is on, and each standalone app repository `suite.md` lists under `apps`. A standalone app's suite version is read through the suite's repository adapter, so until `status` reaches it through one, it is shown as not known here (`null`), with a notice. An `app.md` that can't be read is a problem.
+It also lists the suite's apps (M2-07.R4): each app inside the suite, under `apps/`, with the suite version its `app.md` says it is on, and each standalone app repository `suite.md` lists under `apps`. A standalone app's suite version is read from its `app.md` as recorded in its own repository, through the suite's repository adapter, at its `location`. When no adapter is installed, or the app can't be read there, it is shown as not known here (`null`), with a notice saying why. An `app.md` that can't be read is a problem.
 
 The outcome is `done` (exit 0) when there is a readable `suite.md` and a valid installation, and `problems` (exit 1) otherwise, with each problem listed.
 
@@ -93,13 +104,34 @@ The outcome is `done` (exit 0) when there is a readable `suite.md` and a valid i
 | `--to <folder>` | The folder to export into: empty, or not there yet. Needed |
 | `--adapters <folder>` | Where the installed adapters are, as for `init` |
 
-Exports the whole suite repository, history included, through the repository adapter its profile binds, in the neutral history format, `repository-history/1` ([repository capability](../capabilities/repository/README.md)) (M2-07.R2). Changes nothing in the repository. The outcome is `done` (exit 0), with a notice of how many changes and proposals were exported; `refused` (exit 1) when the profile binds no repository adapter, the adapter isn't installed, or the adapter refuses, as it does when the folder isn't empty; and `failed` (exit 3) when the adapter fails part-way.
+Exports the whole suite repository, history included, through the repository adapter its profile binds, or the whole app repository, through the adapter the app binds, which is the suite's, from its inherited copy, in the neutral history format, `repository-history/1` ([repository capability](../capabilities/repository/README.md)) (M2-07.R2). Changes nothing in the repository. The outcome is `done` (exit 0), with a notice of how many changes and proposals were exported; `refused` (exit 1) when the profile binds no repository adapter, the adapter isn't installed, or the adapter refuses, as it does when the folder isn't empty; and `failed` (exit 3) when the adapter fails part-way.
 
 ### `check`
 
-Reads the repository and changes nothing (M2-07.R3, M2-07.R5). In a suite repository, it checks `suite.md` and every app under `apps/` against the suite's files; in a standalone app repository (an `app.md` and no `suite.md`), the app against its inherited copy, with nothing needing the suite to be reachable ([app contract](../app/README.md)). In both, it looks for secrets and the owner's live data in every file. Each problem names the file; a secret's is never repeated.
+Reads the repository and changes nothing (M2-07.R3, M2-07.R5). In a suite repository, it checks `suite.md` and every app under `apps/` against the suite's files; in a standalone app repository (an `app.md` and no `suite.md`), the app against its inherited copy, with nothing needing the suite to be reachable ([app contract](../app/README.md)). An app inside the suite on an earlier suite version is checked against the suite's files as they were at that version, read from the repository's history through the suite's repository adapter; a version the suite never had is a problem. In both, it looks for secrets and the owner's live data in every file but those in the repository adapter's own folders, which the adapter names. With no adapter installed to ask, folders whose names start with a dot, other than `.quorfee`, aren't scanned, and a notice lists them. Each problem names the file; a secret's is never repeated.
+
+| Flag | Meaning |
+|---|---|
+| `--adapters <folder>` | Where the installed adapters are, as for `init`. `status` takes it too |
 
 The outcome is `done` (exit 0) when it finds nothing, and `problems` (exit 1) otherwise. The checks a suite's own rules ask for are added by M2-04.
+
+### `move-app`
+
+| Flag | Meaning |
+|---|---|
+| `--id <id>` | The app inside the suite to move out. Needed |
+| `--to <folder>` | The new or empty folder for the app's own repository, outside the suite's. Needed |
+| `--adapters <folder>` | Where the installed adapters are, as for `init` |
+| `--by <text>` | Who moves it. Default: the name of the account running quorfee |
+
+Moves an app out of the suite into a standalone app repository, with its history (M2-07.R3), through the suite's repository adapter:
+
+1. exports the suite's history, and builds the app's repository at `--to` from the changes that touched `apps/<id>/`, with the app's folder as its root, through the adapter's `import`: who made each change, when and why are kept;
+2. writes the inherited copy, at the app's suite version, with its stamp, and records it there;
+3. removes `apps/<id>/` from the suite and lists the app in `suite.md`, recording both in one change.
+
+The app's recorded history stays in the suite's history too: nothing recorded is rewritten. It refuses, changing nothing, when there is no such app, when its files aren't as last recorded, when the suite binds no repository adapter or it isn't installed, or when `--to` isn't new or empty or is inside the suite's folder. If a step fails, the new repository is removed and the suite put back as it was (exit 3).
 
 ### `upgrade`
 
@@ -193,6 +225,7 @@ The outcome is `done` (exit 0) when the log verifies, and `problems` (exit 1) ot
 | `--http` | Serve the JSON endpoint over HTTP on this machine, instead of the Model Context Protocol over standard input and output |
 | `--port <number>` | With `--http`, the port to listen on, from 1024 to 65535. Default: 47100 |
 | `--bundle <folder>` | The bundle release the `project.create` tool installs. Default: the `bundle` folder beside the executable, as for `init` |
+| `--adapters <folder>` | Where the installed adapters are, which `project.create` provisions with, as `init` does. Default as for `init` |
 
 Runs the tool server for the repository, as the [tool server contract](../tool-server/README.md) says, until its standard input closes (the default) or it is stopped (`--http`). Over standard input and output, the caller's token is the `QUORFEE_TOKEN` environment variable. The repository needn't be a suite yet: the `project.create` tool makes it one.
 
@@ -255,3 +288,6 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 17. **With no adapter installed, `init` still makes the suite**, and says plainly that its history isn't kept, rather than refusing: the owner can still try Quorfee out, and add an adapter later (M2-07.T4).
 18. **`init --by` defaults to the account's name**, since the first change needs an author before the profile names anyone, and `init` asks nothing more than the suite's name. (M2-07.T4).
 19. **`export` takes `--to`**, a folder that must be empty, so it never mixes an export into other files (M2-07.T4).
+20. **Making an app is `init --app`**, as M1-02 named it (decision 2), inside the suite or, with `--suite`, standalone, since either way it makes a new app the same way (M2-07.T4).
+21. **Moving an app out is its own command, `move-app`**, since it changes two repositories, and keeps the app's id, name and history rather than making anything new (M2-07.T4).
+22. **An app is owned by whoever makes it, `--by`**, as the suite's first change is made by them: `app.md` needs an owner before the profile says who fills each role (M2-07.T4).

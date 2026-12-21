@@ -152,8 +152,13 @@ class Git:
         self.run(*args)
         if old and not self.is_bare():
             # Moves the index and working files from old to new where nobody has changed them. Where someone has,
-            # they are left as they are, and the owner sees the difference.
-            self.run("read-tree", "-m", "-u", old, new, ok=(0, 128))
+            # or the caller already wrote what was recorded into the folder, the files are left as they are and only
+            # the index follows the record, so the owner sees just the files that differ from it.
+            try:
+                self.run("read-tree", "-m", "-u", old, new)
+            except RuntimeError:
+                self.run("read-tree", new)
+                self.run("update-index", "-q", "--refresh", ok=(0, 1))
         elif not self.is_bare():
             self.run("read-tree", "-u", "--reset", new, ok=(0, 128))
 

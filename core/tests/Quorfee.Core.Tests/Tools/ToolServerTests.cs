@@ -188,10 +188,19 @@ public sealed class ToolServerTests : IDisposable
     }
 
     [Fact]
-    public void An_app_isnt_available_yet()
+    public void An_app_is_made_inside_the_servers_suite()
     {
-        Assert.Equal("not-available", server.Call("mcp", owner, "project.create", Input("""{"app": true}""")).Outcome);
-        Assert.False(Directory.Exists(server.Settings.Repository));
+        var refused = server.Call("mcp", owner, "project.create", Input("""{"app": true, "name": "Golf Club"}"""));
+        Assert.Equal("refused", refused.Outcome);
+        Assert.Contains(refused.Problems, p => p.Code == "not-a-suite");
+        Assert.Equal("name-needed", Assert.Single(server.Call("mcp", owner, "project.create", Input("""{"app": true}""")).Problems).Code);
+
+        Assert.Equal("done", server.Call("mcp", owner, "project.create", Input("""{"name": "Example"}""")).Outcome);
+        var made = server.Call("mcp", owner, "project.create", Input("""{"app": true, "name": "Golf Club"}"""));
+        Assert.Equal("done", made.Outcome);
+        Assert.Contains(made.Notices, n => n.StartsWith("Made the app Golf Club (golf-club)", StringComparison.Ordinal));
+        Assert.Equal("golf-club", Assert.Single(made.Report!.Apps).Id);
+        Assert.Contains("owner: \"Owner\"", File.ReadAllText(Path.Combine(server.Settings.Repository, "apps", "golf-club", "app.md")), StringComparison.Ordinal);
     }
 
     [Theory]

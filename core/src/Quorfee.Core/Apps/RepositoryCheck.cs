@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
+using Quorfee.Core.Repositories;
 using Quorfee.Core.Suites;
 
 namespace Quorfee.Core.Apps;
@@ -20,15 +21,22 @@ public sealed record CheckReport(string? Kind, IReadOnlyList<SuiteProblem> Probl
 /// </summary>
 public static class RepositoryCheck
 {
-    public static CheckReport Check(string root)
+    /// <param name="root">The suite or app repository.</param>
+    /// <param name="installed">
+    /// The repository adapters installed where quorfee looks for them. The one the profile binds reads the suite's
+    /// earlier versions, and names its own folders, which the scan leaves out.
+    /// </param>
+    public static CheckReport Check(string root, IReadOnlyList<InstalledAdapter>? installed = null)
     {
         root = Path.GetFullPath(root);
         var problems = new List<SuiteProblem>();
         var notices = new List<string>();
         string? kind;
+        InstalledAdapter? adapter;
         if (File.Exists(Path.Combine(root, SuiteContract.FileName)))
         {
             kind = "suite";
+            adapter = Bound(installed, Path.Combine(root, "profile.md"));
             // The folder is the repository the person running Quorfee chose, and the file name is fixed, so this isn't
             // traversal.
             SuiteDescription.Read(File.ReadAllText(Path.Combine(root, SuiteContract.FileName)), problems); // nosemgrep
@@ -37,7 +45,7 @@ public static class RepositoryCheck
             {
                 foreach (var app in Directory.EnumerateDirectories(apps).Order(StringComparer.Ordinal))
                 {
-                    var report = AppInheritance.CheckInSuite(root, Path.GetFileName(app));
+                    var report = AppInheritance.CheckInSuite(root, Path.GetFileName(app), adapter?.Open());
                     problems.AddRange(report.Problems.Where(p => p.Code != "suite-unreadable"));
                     notices.AddRange(report.Notices);
                 }
@@ -46,6 +54,10 @@ public static class RepositoryCheck
         else if (File.Exists(Path.Combine(root, AppContract.FileName)))
         {
             kind = "app";
+
+            // A standalone app keeps the suite's binding in its inherited copy, and binds a repository adapter itself only
+            // if the suite binds none.
+            adapter = Bound(installed, Path.Combine(root, "profile.md")) ?? Bound(installed, Path.Combine(root, AppContract.InheritedFolder, "profile.md"));
             var report = AppInheritance.CheckStandalone(root);
             problems.AddRange(report.Problems);
             notices.AddRange(report.Notices);
@@ -56,7 +68,47 @@ public static class RepositoryCheck
             return new(null, problems, notices);
         }
 
-        problems.AddRange(RepositoryScan.Scan(root));
+        var skipped = new List<string>();
+        problems.AddRange(RepositoryScan.Scan(root, adapter?.Declaration.OwnFolders, skipped));
+        if (skipped.Count > 0)
+        {
+            notices.Add($"No repository adapter is installed here to say which folders are its own, so these folders, whose names start with a dot, weren't scanned for secrets and live data: {string.Join(", ", skipped.Order(StringComparer.Ordinal))}.");
+        }
+
         return new(kind, problems, notices);
+    }
+
+    /// <summary>
+    /// The repository adapter an app repository binds, by its id: in its own profile, or, when the suite binds it, in its
+    /// inherited copy's. Null when neither binds one.
+    /// </summary>
+    public static string? AppBinding(string appRoot)
+    {
+        foreach (var profile in new[] { Path.Combine(appRoot, "profile.md"), Path.Combine(appRoot, AppContract.InheritedFolder, "profile.md") })
+        {
+            // The folder is the repository the person running Quorfee chose, and the file names are fixed, so this
+            // isn't traversal.
+            if (File.Exists(profile) && ProfileBindings.Read(File.ReadAllText(profile)).TryGetValue(ProfileBindings.Repository, out var id)) // nosemgrep
+            {
+                return id;
+            }
+        }
+
+        return null;
+    }
+
+    // The installed repository adapter a profile binds; null when it binds none, or that one isn't installed.
+    private static InstalledAdapter? Bound(IReadOnlyList<InstalledAdapter>? installed, string profile)
+    {
+        if (installed is null || !File.Exists(profile))
+        {
+            return null;
+        }
+
+        // The folder is the repository the person running Quorfee chose, and the file name is fixed, so this isn't
+        // traversal.
+        return ProfileBindings.Read(File.ReadAllText(profile)).TryGetValue(ProfileBindings.Repository, out var id) // nosemgrep
+            ? installed.FirstOrDefault(a => a.Package.Id == id)
+            : null;
     }
 }

@@ -21,6 +21,55 @@ public sealed record InheritedStamp(string Suite, string SuiteVersion, string? S
     private const string StampPath = AppContract.InheritedFolder + "/" + AppContract.StampName;
 
     /// <summary>
+    /// Writes the stamp for a copy of <paramref name="files"/>, by their paths in the suite, at suite version
+    /// <paramref name="suiteVersion"/> of <paramref name="suite"/>, with its integrity hash (the contract's rules 2 to
+    /// 4). Indented, with a final line break.
+    /// </summary>
+    public static byte[] Render(string suite, string suiteVersion, string? source, IReadOnlyDictionary<string, byte[]> files)
+    {
+        byte[] Write(string? integrity)
+        {
+            using var stream = new MemoryStream();
+            using (var w = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+            {
+                w.WriteStartObject();
+                w.WriteString("format", AppContract.StampFormat);
+                w.WriteString("suite", suite);
+                w.WriteString("suite-version", suiteVersion);
+                if (source is not null)
+                {
+                    w.WriteString("source", source);
+                }
+
+                w.WriteStartArray("files");
+                foreach (var path in files.Keys.OrderBy(p => p, StringComparer.Ordinal))
+                {
+                    w.WriteStartObject();
+                    w.WriteString("path", path);
+                    w.WriteString("sha256", Convert.ToHexStringLower(SHA256.HashData(files[path])));
+                    w.WriteEndObject();
+                }
+
+                w.WriteEndArray();
+                if (integrity is not null)
+                {
+                    w.WriteStartObject("integrity");
+                    w.WriteString("sha256", integrity);
+                    w.WriteEndObject();
+                }
+
+                w.WriteEndObject();
+            }
+
+            stream.WriteByte((byte)'\n');
+            return stream.ToArray();
+        }
+
+        using var unsigned = JsonDocument.Parse(Write(null));
+        return Write(Convert.ToHexStringLower(SHA256.HashData(CanonicalJson.Serialize(unsigned.RootElement, omit: "integrity"))));
+    }
+
+    /// <summary>
     /// Reads and checks a stamp: its fields, its list's order and its integrity hash (the contract's rules 1, 2 and
     /// 4). Returns null, with the problems, when it isn't valid. The copy itself is checked by <see cref="CheckCopy"/>.
     /// </summary>

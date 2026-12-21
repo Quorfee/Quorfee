@@ -401,9 +401,14 @@ class TheCommandLine(unittest.TestCase):
         self.assertEqual((old["status"], old["superseded-by"]), ("superseded", "0002"))
 
     def test_what_this_version_doesnt_have_is_exit_4(self):
-        for args in (["chat"], ["init", "--app"]):
-            code, output = self.run_json(*args)
-            self.assertEqual((code, output["outcome"]), (4, "not-available"), args)
+        code, output = self.run_json("chat")
+        self.assertEqual((code, output["outcome"]), (4, "not-available"))
+
+    def test_an_app_needs_a_suite_to_inherit_from(self):
+        code, output = self.run_json("init", "--app", "--name", "Golf Club", "--repository", str(self.base / "nowhere"))
+        self.assertEqual((code, output["outcome"]), (1, "refused"), output)
+        self.assertEqual([p["code"] for p in output["problems"]], ["not-a-suite"])
+        self.assertFalse((self.base / "nowhere").exists())
 
     def test_a_name_in_any_script_is_kept_as_written(self):
         release = write_release(self.base / "r", "1.0.0")
