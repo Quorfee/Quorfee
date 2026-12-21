@@ -193,6 +193,18 @@ public static partial class AppInheritance
         return AppDescription.Read(File.ReadAllText(file), path, problems);
     }
 
+    /// <summary>
+    /// The problems an app at <paramref name="appRoot"/> would have against inherited files at
+    /// <paramref name="inheritedRoot"/>: each app file that overrides one of them, and each binding it changes. Paths in
+    /// the problems start with <paramref name="prefix"/>.
+    /// </summary>
+    public static IReadOnlyList<SuiteProblem> Overrides(string appRoot, string inheritedRoot, string prefix)
+    {
+        var problems = new List<SuiteProblem>();
+        CheckOneWay(appRoot, inheritedRoot, prefix, problems);
+        return problems;
+    }
+
     // Inheritance is one way (the app contract's rules 2 and 3): an app file with the same id as an inherited one, of
     // the same kind, or an app binding a capability the inherited profile already binds, fails. The inherited files
     // are the suite's own (or the copy's) and the bundle the suite installed, under .quorfee/.

@@ -56,6 +56,38 @@ public sealed partial class ChangeControl
     /// <summary>The repository's folder.</summary>
     public string Root { get; }
 
+    /// <summary>
+    /// Where the catalogue of responsibilities a gate must name is read from: the repository itself, or for an app the
+    /// suite it is inside, or a standalone app's inherited copy (M2-07.T4).
+    /// </summary>
+    public string CatalogueRoot { get => catalogueRoot ?? Root; init => catalogueRoot = Path.GetFullPath(value); }
+
+    private readonly string? catalogueRoot;
+
+    /// <summary>
+    /// The Change with that id, as its record now says, once the log verifies. Null, with the problems, when the log
+    /// doesn't verify or there is no such Change.
+    /// </summary>
+    public ChangeRecord? Find(string id, List<SuiteProblem> problems)
+    {
+        var report = Verify();
+        if (report.Problems.Count > 0)
+        {
+            problems.AddRange(report.Problems);
+            return null;
+        }
+
+        var last = report.Entries.LastOrDefault(e => e.Record == GovernanceContract.Change && e.Id == id);
+        var file = last is null ? null : DecisionLog.Full(Root, last.Path);
+        if (last is null || file is null || !File.Exists(file))
+        {
+            problems.Add(new("no-such-change", null, $"There is no Change {id} in the decision log."));
+            return null;
+        }
+
+        return Governance.Records.ReadChange(File.ReadAllText(file), last.Path, problems);
+    }
+
     /// <summary>Every Change and decision record in the repository: the Markdown files directly in changes/ and decisions/, but their READMEs.</summary>
     public IReadOnlyList<(string Kind, string Path)> Records()
     {
@@ -267,7 +299,7 @@ public sealed partial class ChangeControl
     // Rule 3, the part that can be checked now: the gate names a responsibility in the catalogue the suite uses.
     private void GateInCatalogue(string gate, List<SuiteProblem> problems)
     {
-        var registry = RoleRegistry.Load(Root, []);
+        var registry = RoleRegistry.Load(CatalogueRoot, []);
         if (!registry.Responsibilities.TryGetValue(gate, out var responsibility))
         {
             problems.Add(new("gate-unknown", null, $"The gate {gate} isn't a responsibility in this suite's catalogue. A gate names the responsibility whose holder decides."));

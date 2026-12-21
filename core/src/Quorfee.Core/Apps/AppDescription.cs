@@ -21,6 +21,13 @@ public sealed record AppDescription(string Id, string Name, string Owner, string
         + $"# {Name}\n\nSay here what {Name} is for.\n";
 
     /// <summary>
+    /// The app description <paramref name="document"/> on suite version <paramref name="version"/>: its
+    /// <c>suite-version</c> line replaced, and every other line, the body included, kept as it is.
+    /// </summary>
+    public static string WithSuiteVersion(string document, string version) =>
+        System.Text.RegularExpressions.Regex.Replace(document, "^suite-version:.*$", $"suite-version: {FrontMatter.Quote(version)}", System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+    /// <summary>
     /// Reads and checks an app description, naming <paramref name="path"/> in its problems. Returns null, with the
     /// problems, when it isn't valid.
     /// </summary>

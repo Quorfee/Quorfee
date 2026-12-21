@@ -79,7 +79,7 @@ internal static class CliApp
         var command = line.Command is not null && CommandLine.Commands.ContainsKey(line.Command) ? line.Command : "none";
         if (line.Error is not null || line.Command is null)
         {
-            var message = line.Error ?? "Give a command: init, interview, status, check, export, move-app, upgrade, change, decision, log, serve, token or chat.";
+            var message = line.Error ?? "Give a command: init, interview, status, check, export, move-app, update, upgrade, change, decision, log, serve, token or chat.";
             return Write(env, json, new Result(command, CliOutcome.Usage) { Problems = [new("usage", null, message)] });
         }
 
@@ -93,6 +93,7 @@ internal static class CliApp
                 "check" => Check(line, env),
                 "export" => Export(line, env),
                 "move-app" => MoveApp(line, env),
+                "update" => Update(line, env),
                 "upgrade" => Upgrade(line, env),
                 "change" => Change(line, env),
                 "decision" => Decision(line, env),
@@ -215,6 +216,32 @@ internal static class CliApp
         var by = RepositoryActor.Person(line.Value("by") ?? Environment.UserName);
         var step = AppRepositories.MoveOut(suite, line.Value("id")!, Path.GetFullPath(line.Value("to")!, env.CurrentDirectory), by);
         return FromApp("move-app", step, notices);
+    }
+
+    // Offers the suite's version to its apps, from the suite; or, in an app, applies an offer its gate approved.
+    private static Result Update(CommandLine line, CliEnvironment env)
+    {
+        var notices = new List<string>();
+        var installed = InstalledAdapters.Find(AdaptersOf(line, env), notices);
+        var by = RepositoryActor.Person(line.Value("by") ?? Environment.UserName);
+        if (line.Value("apply") is { } id)
+        {
+            return FromApp("update", SuiteUpdates.Apply(RepositoryOf(line, env), id, installed, by), notices);
+        }
+
+        var offered = SuiteUpdates.Offer(new SuiteRepository(RepositoryOf(line, env), installed), by);
+        return new Result("update", offered.Outcome switch
+        {
+            SuiteOutcome.Done => CliOutcome.Done,
+            SuiteOutcome.Unchanged => CliOutcome.Unchanged,
+            SuiteOutcome.Problems => CliOutcome.Problems,
+            _ => CliOutcome.Refused,
+        })
+        {
+            Offers = offered.Offers,
+            Problems = offered.Problems,
+            Notices = [.. notices, .. offered.Notices],
+        };
     }
 
     private static Result FromApp(string command, AppStep step, List<string> notices) => new(command, step.Outcome switch
@@ -373,7 +400,8 @@ internal static class CliApp
 
     private static Result Change(CommandLine line, CliEnvironment env)
     {
-        var control = new ChangeControl(RepositoryOf(line, env));
+        var root = RepositoryOf(line, env);
+        var control = new ChangeControl(root) { CatalogueRoot = SuiteUpdates.CatalogueRootFor(root) };
         ChangeResult step;
         if (line.Has("propose"))
         {
@@ -420,7 +448,8 @@ internal static class CliApp
 
     private static Result Decision(CommandLine line, CliEnvironment env)
     {
-        var control = new ChangeControl(RepositoryOf(line, env));
+        var root = RepositoryOf(line, env);
+        var control = new ChangeControl(root) { CatalogueRoot = SuiteUpdates.CatalogueRootFor(root) };
         DecisionResult step;
         if (line.Has("propose"))
         {
@@ -632,6 +661,9 @@ internal static class CliApp
             { Outcome: CliOutcome.Error } => "Stopped by an unexpected failure.",
             { Command: "init", App: { Standalone: true } } => $"Made {result.Repository} the standalone app repository for {result.App!.Name} ({result.App.Id}), on suite version {result.App.SuiteVersion}.",
             { Command: "init", App: not null } => $"Made the app {result.App!.Name} ({result.App.Id}) inside the suite, in {result.Repository}, on suite version {result.App.SuiteVersion}.",
+            { Command: "update", App: not null } => $"{result.App!.Name} ({result.App.Id}) is now on suite version {result.App.SuiteVersion}.",
+            { Command: "update", Offers.Count: > 0 } => "Offered the suite's version to its apps, each as a Change through the app's own gate:",
+            { Command: "update", Outcome: CliOutcome.Unchanged } => "Nothing was offered.",
             { Command: "move-app" } => $"Moved the app {result.App?.Name} ({result.App?.Id}) out to its own repository, {result.Repository}, with its history.",
             { Command: "init" } => $"Made {result.Repository} the suite repository for {suite?.Name} ({suite?.Id}), with bundle {bundle?.Id} {bundle?.Version}.",
             { Command: "upgrade", Step: BundleOutcome.Upgraded } => $"Upgraded the bundle to {bundle?.Id} {bundle?.Version}.",
@@ -678,7 +710,16 @@ internal static class CliApp
             {
                 var version = app.SuiteVersion is null ? "suite version not known here" : $"on suite version {app.SuiteVersion}";
                 text.AppendLine(app.Standalone ? $"App:       {app.Id}, standalone at {app.Location}, {version}" : $"App:       {app.Id}, inside the suite, {version}");
+                if (app.Update is not null)
+                {
+                    text.AppendLine($"           {app.Update}");
+                }
             }
+        }
+
+        foreach (var offer in result.Offers ?? [])
+        {
+            text.AppendLine($"  - {offer.App}: Change {offer.Change}, to take suite version {offer.SuiteVersion} ({offer.Path})");
         }
 
         foreach (var entry in result.Entries ?? [])
@@ -775,6 +816,27 @@ internal static class CliApp
                         w.WriteString("location", app.Location);
                     }
 
+                    if (app.Update is not null)
+                    {
+                        w.WriteString("update", app.Update);
+                    }
+
+                    w.WriteEndObject();
+                }
+
+                w.WriteEndArray();
+            }
+
+            if (result.Offers is { } offers)
+            {
+                w.WriteStartArray("offers");
+                foreach (var offer in offers)
+                {
+                    w.WriteStartObject();
+                    w.WriteString("app", offer.App);
+                    w.WriteString("suiteVersion", offer.SuiteVersion);
+                    w.WriteString("change", offer.Change);
+                    w.WriteString("path", offer.Path);
                     w.WriteEndObject();
                 }
 
@@ -876,6 +938,8 @@ internal static class CliApp
 
         public AppMade? App { get; init; }
 
+        public IReadOnlyList<UpdateOffer>? Offers { get; init; }
+
         public string? Repository { get; init; }
 
         public BundleOutcome? Step { get; init; }
@@ -921,6 +985,8 @@ internal static class CliApp
                      and no secret or live data in it. Changes nothing.
           move-app   Move an app out of the suite into a repository of its own, with its
                      history, recorded through the suite's repository adapter.
+          update     Offer the suite's version to each app on an earlier one, as a Change
+                     through the app's gate; or, in an app, apply an offer once approved.
           upgrade    Move the installed bundle to a newer release, roll back the last
                      upgrade, or repair a damaged installation.
           change     Propose a Change to the suite, or approve, reject or withdraw one.
@@ -965,6 +1031,14 @@ internal static class CliApp
 
         status and check flags:
           --adapters <folder>      Where the installed adapters are, as for init.
+
+        update flags (exactly one of --offer or --apply):
+          --offer                  In a suite: offer its version to every app on an
+                                   earlier one, each as a Change in the app.
+          --apply <id>             In an app: take the suite version the approved Change
+                                   with that id offers, in one recorded change.
+          --adapters <folder>      Where the installed adapters are, as for init.
+          --by <text>              Who takes the step. Default: your account's name.
 
         move-app flags:
           --id <id>                The app inside the suite to move out. Needed.

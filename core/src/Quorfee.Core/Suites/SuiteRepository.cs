@@ -56,7 +56,14 @@ public sealed record SuiteRepositoryAdapter(string Id, string? Name, bool Instal
 /// <param name="Standalone">Whether it is a standalone app repository, listed in <c>suite.md</c>, rather than inside the suite.</param>
 /// <param name="SuiteVersion">The suite version it is on; null when it can't be read here.</param>
 /// <param name="Location">A standalone app's location, as <c>suite.md</c> lists it.</param>
-public sealed record SuiteApp(string Id, bool Standalone, string? SuiteVersion, string? Location);
+public sealed record SuiteApp(string Id, bool Standalone, string? SuiteVersion, string? Location)
+{
+    /// <summary>
+    /// For an app on an earlier suite version, what taking the suite's version would change, in plain English
+    /// (M2-07.R4); null when it is on the suite's version, or that can't be read here.
+    /// </summary>
+    public string? Update { get; init; }
+}
 
 /// <summary>
 /// Makes a folder a suite repository and reports on one (M1-02.R1, ADR 0009), provisioned through the repository
@@ -370,7 +377,21 @@ public sealed class SuiteRepository
             }
         }
 
-        return ([.. apps.OrderBy(a => a.Id, StringComparer.Ordinal)], problems, notices);
+        return ([.. apps.Select(WithUpdate).OrderBy(a => a.Id, StringComparer.Ordinal)], problems, notices);
+    }
+
+    // An app on an earlier suite version, with what taking the suite's version would change.
+    private SuiteApp WithUpdate(SuiteApp app)
+    {
+        var adapter = BoundInstalled();
+        var suite = File.Exists(SuiteFile) ? SuiteDescription.Read(File.ReadAllText(SuiteFile), []) : null;
+        if (adapter is null || suite is null || app.SuiteVersion is null
+            || !Bundles.SemanticVersion.TryParse(app.SuiteVersion, out var on) || !Bundles.SemanticVersion.TryParse(suite.Version, out var at) || on!.CompareTo(at) >= 0)
+        {
+            return app;
+        }
+
+        return app with { Update = SuiteUpdates.Summarise(adapter.Open(), Root, app.SuiteVersion, suite.Version, out _)?.Describe() };
     }
 
     // A standalone app's suite version, from its app.md as recorded in its own repository, read through the suite's
