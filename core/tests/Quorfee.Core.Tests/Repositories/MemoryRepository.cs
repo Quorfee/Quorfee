@@ -35,9 +35,9 @@ internal sealed class MemoryRepository : IAdapterProgram
     public List<(string Operation, JsonObject Input, string Folder)> Requests { get; } = [];
 
     /// <summary>The installed adapter running this program.</summary>
-    public InstalledAdapter Installed()
+    public InstalledAdapter Installed(string id = "example/memory")
     {
-        var declaration = RepositoryDeclaration.Read(Declaration, "repository.json", []) ?? throw new InvalidOperationException("The test declaration isn't valid.");
+        var declaration = RepositoryDeclaration.Read(Declaration.Replace("example/memory", id, StringComparison.Ordinal), "repository.json", []) ?? throw new InvalidOperationException("The test declaration isn't valid.");
         return new InstalledAdapter("adapter", declaration) { Program = this };
     }
 

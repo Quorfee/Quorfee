@@ -12,6 +12,9 @@ namespace Quorfee.Core.Apps;
 public sealed record CheckReport(string? Kind, IReadOnlyList<SuiteProblem> Problems, IReadOnlyList<string> Notices)
 {
     public bool IsValid => Kind is not null && Problems.Count == 0;
+
+    /// <summary>The informers raised where an app contradicts what it inherits: a choice someone must make (M2-07.R3).</summary>
+    public IReadOnlyList<SuiteInformer> Informers { get; init; } = [];
 }
 
 /// <summary>
@@ -28,7 +31,7 @@ public static class RepositoryCheck
     /// </param>
     public static CheckReport Check(string root, IReadOnlyList<InstalledAdapter>? installed = null)
     {
-        root = Path.GetFullPath(root);
+        root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         var problems = new List<SuiteProblem>();
         var notices = new List<string>();
         string? kind;
@@ -75,7 +78,7 @@ public static class RepositoryCheck
             notices.Add($"No repository adapter is installed here to say which folders are its own, so these folders, whose names start with a dot, weren't scanned for secrets and live data: {string.Join(", ", skipped.Order(StringComparer.Ordinal))}.");
         }
 
-        return new(kind, problems, notices);
+        return new(kind, problems, notices) { Informers = InheritanceInformers.For(problems) };
     }
 
     /// <summary>

@@ -20,6 +20,7 @@ internal sealed class CommandLine
         ["export"] = ["to", "adapters"],
         ["move-app"] = ["id", "to", "adapters", "by"],
         ["update"] = ["offer", "apply", "adapters", "by"],
+        ["move-suite"] = ["propose", "repository-adapter", "apply", "to", "adapters", "by"],
         ["upgrade"] = ["bundle", "roll-back", "reinstall"],
         ["change"] = ["propose", "approve", "reject", "withdraw", "title", "why", "affects", "gate", "by", "drafted-by", "builds-on", "body", "adapters"],
         ["decision"] = ["propose", "accept", "reject", "title", "gate", "by", "change", "supersedes", "body", "adapters"],
@@ -160,7 +161,7 @@ internal sealed class CommandLine
     {
         if (!Commands.TryGetValue(Command!, out var own))
         {
-            Fail($"`{Command}` isn't a command quorfee knows. The commands are init, interview, status, check, export, move-app, update, upgrade, change, decision, log, serve, token and chat.");
+            Fail($"`{Command}` isn't a command quorfee knows. The commands are init, interview, status, check, export, move-app, move-suite, update, upgrade, change, decision, log, serve, token and chat.");
             return;
         }
 
@@ -182,6 +183,11 @@ internal sealed class CommandLine
         if (Command == "update" && Has("offer") == Has("apply"))
         {
             Fail("`update` needs exactly one of `--offer`, in a suite, or `--apply <id>`, in an app.");
+        }
+
+        if (Command == "move-suite" && (Has("propose") == Has("apply") || Has("propose") != Has("repository-adapter") || Has("apply") != Has("to")))
+        {
+            Fail("`move-suite` needs exactly one of `--propose` with `--repository-adapter <id>`, the adapter to move to, or `--apply <id>` with `--to <folder>`, the new or empty folder for the moved repository.");
         }
 
         if (Command == "move-app" && (!Has("id") || !Has("to")))

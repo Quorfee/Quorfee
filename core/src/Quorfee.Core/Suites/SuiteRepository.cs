@@ -81,7 +81,7 @@ public sealed class SuiteRepository
     /// <param name="installed">The repository adapters installed where quorfee looks for them, for reports.</param>
     public SuiteRepository(string root, IReadOnlyList<InstalledAdapter>? installed = null)
     {
-        Root = Path.GetFullPath(root);
+        Root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         Installer = new BundleInstaller(Root);
         Installed = installed ?? [];
     }

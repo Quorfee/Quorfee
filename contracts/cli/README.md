@@ -1,7 +1,7 @@
 # The command line contract (`cli/1`)
 
 - **Status:** Proposed, with the pull request that adds it. Changed only through a Change, like every contract.
-- **Feature / Task:** M1-02 / M1-02.T1 (Quorfee/Quorfee#98); `serve` and `token` added by M1-04 / M1-04.T1 (Quorfee/Quorfee#101); `change` and `log` added by M2-06 / M2-06.T2 (Quorfee/Quorfee#106), through [Change 0015](../../changes/0015-change-and-log-commands-in-the-cli-and-tool-server-contracts.md); `decision` added by M2-06.T3 (Quorfee/Quorfee#269), through [Change 0016](../../changes/0016-decision-command-in-the-cli-contract.md); the setup interview in `init`, and `interview`, added by M2-01 / M2-01.T2 (Quorfee/Quorfee#104), through [Change 0017](../../changes/0017-setup-interview-profile-and-interview-command.md); `check` added by M2-07.T2 through [Change 0021](../../changes/0021-check-command-and-apps-in-status.md); provisioning, `export`, `init --app` and `move-app` added by M2-07.T4 (Quorfee/Quorfee#289), through [Change 0022](../../changes/0022-repository-adapters-beside-quorfee.md) and [Change 0023](../../changes/0023-apps-through-the-repository-adapter.md); `update` and what an update changes in `status` added by M2-07.T4, through [Change 0024](../../changes/0024-suite-updates-offered-to-apps.md); `change` and `decision` steps recorded through the repository adapter by M2-07.T5 (Quorfee/Quorfee#299), through [Change 0025](../../changes/0025-change-and-decision-steps-recorded-through-the-adapter.md)
+- **Feature / Task:** M1-02 / M1-02.T1 (Quorfee/Quorfee#98); `serve` and `token` added by M1-04 / M1-04.T1 (Quorfee/Quorfee#101); `change` and `log` added by M2-06 / M2-06.T2 (Quorfee/Quorfee#106), through [Change 0015](../../changes/0015-change-and-log-commands-in-the-cli-and-tool-server-contracts.md); `decision` added by M2-06.T3 (Quorfee/Quorfee#269), through [Change 0016](../../changes/0016-decision-command-in-the-cli-contract.md); the setup interview in `init`, and `interview`, added by M2-01 / M2-01.T2 (Quorfee/Quorfee#104), through [Change 0017](../../changes/0017-setup-interview-profile-and-interview-command.md); `check` added by M2-07.T2 through [Change 0021](../../changes/0021-check-command-and-apps-in-status.md); provisioning, `export`, `init --app` and `move-app` added by M2-07.T4 (Quorfee/Quorfee#289), through [Change 0022](../../changes/0022-repository-adapters-beside-quorfee.md) and [Change 0023](../../changes/0023-apps-through-the-repository-adapter.md); `update` and what an update changes in `status` added by M2-07.T4, through [Change 0024](../../changes/0024-suite-updates-offered-to-apps.md); `change` and `decision` steps recorded through the repository adapter by M2-07.T5 (Quorfee/Quorfee#299), through [Change 0025](../../changes/0025-change-and-decision-steps-recorded-through-the-adapter.md); `move-suite`, informers from `check` and records about people found as live data added by M2-07.T6 (Quorfee/Quorfee#302), through [Change 0026](../../changes/0026-move-suite-and-informers-from-check.md)
 - **Implements:** [M2-06.R1](../../backlog/features/M2-06.md#m2-06r1-every-change-to-a-profile-or-rule-is-recorded) and [M2-06.R2](../../backlog/features/M2-06.md#m2-06r2-the-decision-log-is-tamper-evident) (`change`, `log`), [M2-06.R4](../../backlog/features/M2-06.md#m2-06r4-every-governance-decision-is-recorded-in-the-decision-log) (`decision`), [M1-02.R1](../../backlog/features/M1-02.md#m1-02r1-a-project-can-be-initialised-inspected-and-upgraded-from-the-command-line-on-every-major-desktop-os), [M1-02.R2](../../backlog/features/M1-02.md#m1-02r2-every-command-can-be-automated)
 - **Drafted by:** an AI agent session, acting for the application developer role (`build-app`)
 - **Schema:** [`cli.schema.json`](cli.schema.json) (JSON Schema, draft 2020-12), for what `--json` writes. **Worked example:** [`examples/status.json`](examples/status.json)
@@ -24,6 +24,7 @@ quorfee --version
 | `export` | Exports the whole suite or app repository, history included, through its repository adapter, in the neutral history format |
 | `check` | Checks a suite or app repository: every app against what it inherits, and no secret or live data in it. Changes nothing |
 | `move-app` | Moves an app out of the suite into a repository of its own, with its history, through the suite's repository adapter |
+| `move-suite` | Moves the suite's whole history to another repository adapter, as a suite-level Change: proposes it, then applies it once approved |
 | `update` | Offers the suite's version to each app on an earlier one, as a Change through the app's own gate, or, in an app, takes the version a Change it approved offers |
 | `upgrade` | Moves the installed bundle to a newer release, or rolls back the last upgrade, or repairs a damaged installation |
 | `change` | Proposes a Change to the repository's governed files, or approves, rejects or withdraws one. Each step writes the Change record and adds its entry to the decision log ([change contract](../change/README.md), [decision contract](../decision/README.md)) |
@@ -111,7 +112,9 @@ Exports the whole suite repository, history included, through the repository ada
 
 ### `check`
 
-Reads the repository and changes nothing (M2-07.R3, M2-07.R5). In a suite repository, it checks `suite.md` and every app under `apps/` against the suite's files; in a standalone app repository (an `app.md` and no `suite.md`), the app against its inherited copy, with nothing needing the suite to be reachable ([app contract](../app/README.md)). An app inside the suite on an earlier suite version is checked against the suite's files as they were at that version, read from the repository's history through the suite's repository adapter; a version the suite never had is a problem. In both, it looks for secrets and the owner's live data in every file but those in the repository adapter's own folders, which the adapter names. With no adapter installed to ask, folders whose names start with a dot, other than `.quorfee`, aren't scanned, and a notice lists them. Each problem names the file; a secret's is never repeated.
+Reads the repository and changes nothing (M2-07.R3, M2-07.R5). In a suite repository, it checks `suite.md` and every app under `apps/` against the suite's files; in a standalone app repository (an `app.md` and no `suite.md`), the app against its inherited copy, with nothing needing the suite to be reachable ([app contract](../app/README.md)). An app inside the suite on an earlier suite version is checked against the suite's files as they were at that version, read from the repository's history through the suite's repository adapter; a version the suite never had is a problem. In both, it looks for secrets and the owner's live data in every file but those in the repository adapter's own folders, which the adapter names. With no adapter installed to ask, folders whose names start with a dot, other than `.quorfee`, aren't scanned, and a notice lists them. Each problem names the file; a secret's is never repeated. Live data is a file of a kind that holds data exported from a store, such as a table, spreadsheet, database file or backup, or a JSON or JSON Lines file holding five or more records about people: objects with a field such as an email address, phone number or date of birth. Inside a `tests` folder, either is allowed.
+
+Where an app contradicts what it inherits (an app file with an inherited id, a binding the app inherits changed in the app, or an inherited copy that doesn't match its stamp), `check` also raises an informer ([INFORMERS.md](../../INFORMERS.md)), as well as the problem that fails the check: what limit was hit, the options with the consequences of each, and the one recommended (`informers` in `--json`; in text, after the problems).
 
 | Flag | Meaning |
 |---|---|
@@ -135,6 +138,26 @@ Moves an app out of the suite into a standalone app repository, with its history
 3. removes `apps/<id>/` from the suite and lists the app in `suite.md`, recording both in one change.
 
 The app's recorded history stays in the suite's history too: nothing recorded is rewritten. It refuses, changing nothing, when there is no such app, when its files aren't as last recorded, when the suite binds no repository adapter or it isn't installed, or when `--to` isn't new or empty or is inside the suite's folder. If a step fails, the new repository is removed and the suite put back as it was (exit 3).
+
+### `move-suite`
+
+Exactly one of:
+
+| Flag | Meaning |
+|---|---|
+| `--propose` | Proposes moving the suite to another repository adapter. Needs `--repository-adapter` |
+| `--apply <id>` | Moves the suite as the approved Change `<id>` says. Needs `--to` |
+
+With them:
+
+| Flag | Meaning |
+|---|---|
+| `--repository-adapter <id>` | With `--propose`: the installed repository adapter to move to |
+| `--to <folder>` | With `--apply`: the new or empty folder, outside the suite's, for the moved repository |
+| `--adapters <folder>` | Where the installed adapters are, as for `init` |
+| `--by <text>` | Who takes the step. Default: the name of the account running quorfee |
+
+Choosing another repository adapter later is a suite-level Change that moves the whole history (M2-07.R2). `--propose` proposes, in the suite, a Change titled `Move the suite to the repository adapter <id>`, through the gate `approve-suite-change`, affecting `profile.md`, and records it through the bound adapter. It refuses when the suite binds no adapter or it isn't installed, when the chosen one isn't installed, or when it is the one bound already. Whoever holds `approve-suite-change` decides it with `quorfee change`. `--apply` then exports the whole history through the bound adapter, imports it with the chosen one at `--to`, and records the profile's `repository` binding changed to it there, which is the only file that differs. The repository it leaves is kept as it was, still kept through the old adapter: nothing recorded is rewritten, and the owner removes it once they no longer need it. A notice names each standalone app that still finds the suite at the old folder. `--apply` refuses, changing nothing, when the Change isn't such a move (`not-a-move`), isn't approved (`not-approved`), when the suite's files aren't as last recorded (`suite-not-recorded`), and when `--to` isn't new or empty or is inside the suite's folder. If a step fails, the new folder is removed again (exit 3). With `--json`, `--apply` writes the new folder as `location`.
 
 ### `update`
 
@@ -316,3 +339,5 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 25. **An app's Changes are gated by the suite's catalogue**: an app inside the suite uses the suite's responsibilities, and a standalone app those in its inherited copy, so `change` and `decision` work in an app as they do in the suite (M2-07.T4).
 26. **A step whose adapter isn't installed is refused, not written unrecorded** (M2-07.T5): a step written outside the history would leave the log and the history disagreeing, with no notice to whoever reads the history later. With no adapter bound at all there is no history to disagree with, so the step is written as before.
 27. **Approving a Change records the files it lists as they are then** (M2-07.T5), so the Change's edits are made before it is approved, and its approval and its edits are one change in the history. A file the Change lists that isn't there is recorded as removed.
+28. **Moving a suite to another adapter builds a new repository in a new folder** (M2-07.T6), rather than in the suite's own, so the old one stays whole until the owner removes it: nothing recorded is rewritten, and a move that fails part-way leaves the suite as it was. Like `update`, it is proposed and applied in two steps, with the suite's gate between them, and the move is known by its title (decision 24).
+29. **`check` carries informers in its output** (M2-07.T6), with the fields an adapter's informer has (summary, options with consequences, recommended), until M3-09 writes an informer's own contract. Routing an informer to whoever the profile names comes with M3-09 too.

@@ -94,6 +94,7 @@ internal static class CliApp
                 "export" => Export(line, env),
                 "move-app" => MoveApp(line, env),
                 "update" => Update(line, env),
+                "move-suite" => MoveSuite(line, env),
                 "upgrade" => Upgrade(line, env),
                 "change" => Change(line, env),
                 "decision" => Decision(line, env),
@@ -244,6 +245,29 @@ internal static class CliApp
         };
     }
 
+    // Proposes moving the suite to another repository adapter, as a suite-level Change, or applies the move once approved.
+    private static Result MoveSuite(CommandLine line, CliEnvironment env)
+    {
+        var notices = new List<string>();
+        var suite = new SuiteRepository(RepositoryOf(line, env), InstalledAdapters.Find(AdaptersOf(line, env), notices));
+        var by = RepositoryActor.Person(line.Value("by") ?? Environment.UserName);
+        var step = line.Value("apply") is { } id
+            ? SuiteMoves.Apply(suite, id, Path.GetFullPath(line.Value("to")!, env.CurrentDirectory), by)
+            : SuiteMoves.Propose(suite, line.Value("repository-adapter")!, by);
+        return new Result("move-suite", step.Outcome switch
+        {
+            SuiteOutcome.Done => CliOutcome.Done,
+            SuiteOutcome.Refused => CliOutcome.Refused,
+            _ => CliOutcome.Failed,
+        })
+        {
+            Change = step.Change,
+            Repository = step.Location,
+            Problems = step.Problems,
+            Notices = [.. notices, .. step.Notices],
+        };
+    }
+
     private static Result FromApp(string command, AppStep step, List<string> notices) => new(command, step.Outcome switch
     {
         SuiteOutcome.Done => CliOutcome.Done,
@@ -365,7 +389,7 @@ internal static class CliApp
     {
         var notices = new List<string>();
         var report = RepositoryCheck.Check(RepositoryOf(line, env), InstalledAdapters.Find(AdaptersOf(line, env), notices));
-        return new Result("check", report.IsValid ? CliOutcome.Done : CliOutcome.Problems) { Problems = report.Problems, Notices = [.. notices, .. report.Notices] };
+        return new Result("check", report.IsValid ? CliOutcome.Done : CliOutcome.Problems) { Problems = report.Problems, Notices = [.. notices, .. report.Notices], Informers = report.Informers };
     }
 
     private static Result Upgrade(CommandLine line, CliEnvironment env)
@@ -582,7 +606,7 @@ internal static class CliApp
     }
 
     private static string RepositoryOf(CommandLine line, CliEnvironment env) =>
-        Path.GetFullPath(line.Value("repository") ?? ".", env.CurrentDirectory);
+        Path.TrimEndingDirectorySeparator(Path.GetFullPath(line.Value("repository") ?? ".", env.CurrentDirectory));
 
     private static string BundleOf(CommandLine line, CliEnvironment env, out SuiteProblem? missing)
     {
@@ -674,6 +698,8 @@ internal static class CliApp
             { Command: "update", App: not null } => $"{result.App!.Name} ({result.App.Id}) is now on suite version {result.App.SuiteVersion}.",
             { Command: "update", Offers.Count: > 0 } => "Offered the suite's version to its apps, each as a Change through the app's own gate:",
             { Command: "update", Outcome: CliOutcome.Unchanged } => "Nothing was offered.",
+            { Command: "move-suite", Repository: not null } => $"Moved the suite to {result.Repository}, with its whole history, as Change {result.Change?.Id} approved.",
+            { Command: "move-suite" } => $"Proposed Change {result.Change?.Id}: {result.Change?.Title} ({result.Change?.Path}).",
             { Command: "move-app" } => $"Moved the app {result.App?.Name} ({result.App?.Id}) out to its own repository, {result.Repository}, with its history.",
             { Command: "init" } => $"Made {result.Repository} the suite repository for {suite?.Name} ({suite?.Id}), with bundle {bundle?.Id} {bundle?.Version}.",
             { Command: "upgrade", Step: BundleOutcome.Upgraded } => $"Upgraded the bundle to {bundle?.Id} {bundle?.Version}.",
@@ -750,6 +776,15 @@ internal static class CliApp
         foreach (var problem in result.Problems)
         {
             text.AppendLine(problem.Path is null ? $"  - {problem.Message}" : $"  - {problem.Message} ({problem.Path})");
+        }
+
+        foreach (var informer in result.Informers ?? [])
+        {
+            text.AppendLine($"A choice is needed: {informer.Summary}");
+            foreach (var option in informer.Options)
+            {
+                text.AppendLine($"    - {option.Choice}{(option.Choice == informer.Recommended ? " (recommended)" : "")}: {option.Consequence}");
+            }
         }
 
         foreach (var notice in result.Notices)
@@ -837,6 +872,35 @@ internal static class CliApp
                 w.WriteEndArray();
             }
 
+            if (result.Informers is { Count: > 0 } informers)
+            {
+                w.WriteStartArray("informers");
+                foreach (var informer in informers)
+                {
+                    w.WriteStartObject();
+                    w.WriteString("summary", informer.Summary);
+                    if (informer.Path is not null)
+                    {
+                        w.WriteString("path", informer.Path);
+                    }
+
+                    w.WriteStartArray("options");
+                    foreach (var option in informer.Options)
+                    {
+                        w.WriteStartObject();
+                        w.WriteString("choice", option.Choice);
+                        w.WriteString("consequence", option.Consequence);
+                        w.WriteEndObject();
+                    }
+
+                    w.WriteEndArray();
+                    w.WriteString("recommended", informer.Recommended);
+                    w.WriteEndObject();
+                }
+
+                w.WriteEndArray();
+            }
+
             if (result.Offers is { } offers)
             {
                 w.WriteStartArray("offers");
@@ -868,6 +932,11 @@ internal static class CliApp
             {
                 w.WritePropertyName("caller");
                 WriteCaller(w, made);
+            }
+
+            if (result is { Command: "move-suite", Repository: { } moved })
+            {
+                w.WriteString("location", moved);
             }
 
             if (result.Change is { } change)
@@ -950,6 +1019,8 @@ internal static class CliApp
 
         public IReadOnlyList<UpdateOffer>? Offers { get; init; }
 
+        public IReadOnlyList<SuiteInformer>? Informers { get; init; }
+
         public string? Repository { get; init; }
 
         public BundleOutcome? Step { get; init; }
@@ -995,6 +1066,8 @@ internal static class CliApp
                      and no secret or live data in it. Changes nothing.
           move-app   Move an app out of the suite into a repository of its own, with its
                      history, recorded through the suite's repository adapter.
+          move-suite Move the suite's whole history to another repository adapter, as a
+                     suite-level Change: propose it, then apply it once approved.
           update     Offer the suite's version to each app on an earlier one, as a Change
                      through the app's gate; or, in an app, apply an offer once approved.
           upgrade    Move the installed bundle to a newer release, roll back the last
@@ -1041,6 +1114,16 @@ internal static class CliApp
 
         status and check flags:
           --adapters <folder>      Where the installed adapters are, as for init.
+
+        move-suite flags (exactly one of --propose or --apply):
+          --propose                Propose moving the suite, as a Change through
+                                   approve-suite-change. Needs --repository-adapter.
+          --repository-adapter <id>  The installed repository adapter to move to.
+          --apply <id>             Move the suite as the approved Change with that id
+                                   says. Needs --to.
+          --to <folder>            The new or empty folder for the moved repository.
+          --adapters <folder>      Where the installed adapters are, as for init.
+          --by <text>              Who takes the step. Default: your account's name.
 
         update flags (exactly one of --offer or --apply):
           --offer                  In a suite: offer its version to every app on an

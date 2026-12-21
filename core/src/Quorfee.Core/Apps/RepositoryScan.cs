@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Quorfee.Core.Suites;
 
@@ -24,6 +25,24 @@ public static partial class RepositoryScan
     /// </summary>
     public static readonly IReadOnlyList<string> DataKinds =
         [".csv", ".tsv", ".xlsx", ".xlsm", ".xls", ".ods", ".sqlite", ".sqlite3", ".db", ".mdb", ".accdb", ".parquet", ".bak", ".dump"];
+
+    /// <summary>
+    /// The kinds of file that can hold records exported from a store without saying so in their name. They fail the
+    /// check, outside a <c>tests</c> folder, when they hold at least <see cref="FewestRecords"/> records about people.
+    /// </summary>
+    public static readonly IReadOnlyList<string> RecordKinds = [".json", ".jsonl", ".ndjson"];
+
+    /// <summary>How many records about people a JSON file holds before it is taken for exported data.</summary>
+    public const int FewestRecords = 5;
+
+    // Field names, lower case with nothing but letters and digits, that say a record is about a person.
+    private static readonly HashSet<string> PersonalFields = new(StringComparer.Ordinal)
+    {
+        "email", "emailaddress", "mail", "phone", "phonenumber", "telephone", "mobile", "mobilenumber", "address",
+        "streetaddress", "homeaddress", "postcode", "postalcode", "zip", "zipcode", "dateofbirth", "dob", "birthdate",
+        "birthday", "firstname", "givenname", "lastname", "surname", "familyname", "fullname", "nationalinsurancenumber",
+        "socialsecuritynumber", "ssn", "iban", "accountnumber", "sortcode",
+    };
 
     /// <summary>
     /// Scans every file under <paramref name="root"/> but those in the repository adapter's own folders, which it
@@ -57,6 +76,12 @@ public static partial class RepositoryScan
                 continue;
             }
 
+            if (RecordKinds.Contains(extension) && !path.Split('/').SkipLast(1).Contains("tests") && PersonalRecords(bytes, extension) >= FewestRecords)
+            {
+                problems.Add(new("live-data", path, $"{path} looks like records about people exported from a store: it holds {FewestRecords} or more records with fields such as an email address, phone number or date of birth. The owner's live data never goes in a repository: it stays in the storage the owner chose, and the repository holds only what the data means. If it is test data, keep it in a tests folder."));
+                continue;
+            }
+
             var lines = Encoding.UTF8.GetString(bytes).Split('\n');
             for (var n = 0; n < lines.Length; n++)
             {
@@ -70,6 +95,48 @@ public static partial class RepositoryScan
 
         return problems;
     }
+
+    /// <summary>
+    /// How many records about people a JSON file holds: objects with a field that names something personal, in an array
+    /// at its root, in an array one of its root's fields holds, or one per line in JSON Lines. Zero when it isn't JSON.
+    /// </summary>
+    internal static int PersonalRecords(byte[] bytes, string extension)
+    {
+        try
+        {
+            if (extension == ".json")
+            {
+                using var document = JsonDocument.Parse(bytes);
+                var root = document.RootElement;
+                return root.ValueKind switch
+                {
+                    JsonValueKind.Array => Count(root.EnumerateArray()),
+                    JsonValueKind.Object => root.EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.Array).Select(p => Count(p.Value.EnumerateArray())).DefaultIfEmpty(0).Max(),
+                    _ => 0,
+                };
+            }
+
+            var count = 0;
+            foreach (var line in Encoding.UTF8.GetString(bytes).Split('\n').Where(l => !string.IsNullOrWhiteSpace(l)))
+            {
+                using var document = JsonDocument.Parse(line);
+                count += IsPersonal(document.RootElement) ? 1 : 0;
+            }
+
+            return count;
+        }
+        catch (JsonException)
+        {
+            return 0;
+        }
+
+        static int Count(JsonElement.ArrayEnumerator items) => items.Count(IsPersonal);
+    }
+
+    private static bool IsPersonal(JsonElement item) =>
+        item.ValueKind == JsonValueKind.Object && item.EnumerateObject().Any(p => PersonalFields.Contains(FieldName(p.Name)));
+
+    private static string FieldName(string name) => string.Concat(name.Where(char.IsAsciiLetterOrDigit)).ToLowerInvariant();
 
     /// <summary>What kind of secret a line looks like, or null when it looks like none.</summary>
     internal static string? Secret(string line)

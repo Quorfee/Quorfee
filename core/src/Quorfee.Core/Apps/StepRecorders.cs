@@ -39,7 +39,7 @@ public static class StepRecorders
     /// </summary>
     public static ChangeControl? Control(string root, IReadOnlyList<InstalledAdapter> installed, out SuiteProblem? refusal, Func<DateTimeOffset>? clock = null)
     {
-        root = Path.GetFullPath(root);
+        root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         refusal = null;
         var (bound, repository, prefix) = Binding(root);
         IStepRecorder? recorder = null;
