@@ -156,8 +156,13 @@ public static partial class SuiteUpdates
             }
 
             var appRoot = app.Standalone ? suite.LocationOf(app.Location!) : Path.Combine(suite.Root, AppContract.AppsFolder, app.Id);
-            var catalogue = app.Standalone ? Path.Combine(appRoot, AppContract.InheritedFolder) : suite.Root;
-            var control = new ChangeControl(appRoot, clock) { CatalogueRoot = catalogue };
+            var control = StepRecorders.Control(appRoot, suite.Installed, out var refusal, clock);
+            if (control is null)
+            {
+                problems.Add(refusal! with { Message = $"{app.Id}: {refusal.Message}" });
+                continue;
+            }
+
             var title = Title(description.Version, description.Id);
             if (OpenOffer(control, title) is { } existing)
             {
@@ -176,20 +181,7 @@ public static partial class SuiteUpdates
                 continue;
             }
 
-            if (adapter is not null)
-            {
-                var repository = app.Standalone ? appRoot : suite.Root;
-                var prefix = app.Standalone ? "" : $"{AppContract.AppsFolder}/{app.Id}/";
-                var files = new[] { proposed.Change!.Path, GovernanceContract.LogPath }
-                    .Select(p => new RepositoryFileChange(prefix + p, File.ReadAllBytes(Path.Combine(appRoot, p))))
-                    .ToList();
-                var recorded = adapter.Record(repository, by, $"Offer suite version {description.Version} to {app.Id}, as Change {proposed.Change.Id}.", files);
-                if (!recorded.Done)
-                {
-                    notices.Add($"Change {proposed.Change.Id} offers suite version {description.Version} to {app.Id}, but the repository adapter couldn't record it: {SuiteHistory.Why(recorded)} Record it by hand.");
-                }
-            }
-            else
+            if (control.Recorder is null)
             {
                 notices.Add(AppRepositories.NoHistoryNotice);
             }
@@ -210,8 +202,8 @@ public static partial class SuiteUpdates
     /// <summary>
     /// Applies the approved Change <paramref name="changeId"/> in the app at <paramref name="appRoot"/>, which offers a
     /// newer suite version: replaces a standalone app's inherited copy and its stamp with the suite's files at that
-    /// version, moves <c>app.md</c>'s suite version on, and records them, with the Change record and log, as one
-    /// change through the repository adapter. Refused, changing nothing, when the Change isn't approved, the app
+    /// version, moves <c>app.md</c>'s suite version on, and records them as one change through the repository
+    /// adapter. Approving the Change recorded its record and log entry already. Refused, changing nothing, when the Change isn't approved, the app
     /// would then override what it inherits, or the suite's history can't be read.
     /// </summary>
     public static AppStep Apply(string appRoot, string changeId, IReadOnlyList<InstalledAdapter> installed, RepositoryActor by)
@@ -315,12 +307,6 @@ public static partial class SuiteUpdates
             // The file name is fixed, so this isn't traversal.
             var stamp = InheritedStamp.Read(File.ReadAllBytes(Path.Combine(copy, AppContract.StampName)), []); // nosemgrep
             writes[$"{AppContract.InheritedFolder}/{AppContract.StampName}"] = InheritedStamp.Render(app.Suite, version, stamp?.Source, inherited.Value!);
-        }
-
-        foreach (var path in new[] { change.Path, GovernanceContract.LogPath })
-        {
-            // The log's path is fixed, and the record's is the one the verified log names, so this isn't traversal.
-            writes[path] = File.ReadAllBytes(Path.Combine(appRoot, path)); // nosemgrep
         }
 
         // Every path was made here, from fixed names, the verified log and the inherited paths the contract checked, so this

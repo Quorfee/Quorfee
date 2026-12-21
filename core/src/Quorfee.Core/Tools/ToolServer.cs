@@ -248,7 +248,14 @@ public sealed class ToolServer
         static string[] Items(JsonElement input, string name) =>
             input.TryGetProperty(name, out var value) ? [.. value.EnumerateArray().Select(v => v.GetString()!)] : [];
 
-        var step = new ChangeControl(Settings.Repository).Propose(new ChangeRequest(
+        var found = new List<string>();
+        var control = StepRecorders.Control(Settings.Repository, Installed(found), out var refusal);
+        if (control is null)
+        {
+            return new("change.request", "refused") { Problems = [refusal!], Notices = found };
+        }
+
+        var step = control.Propose(new ChangeRequest(
             Text(input, "title")!,
             Text(input, "why")!,
             Items(input, "affects"),
@@ -266,7 +273,7 @@ public sealed class ToolServer
         {
             Change = step.Change,
             Problems = step.Problems,
-            Notices = step.Notices,
+            Notices = [.. found, .. step.Notices],
         };
     }
 

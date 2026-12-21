@@ -88,12 +88,13 @@ public sealed partial class ChangeControl
         var next = NextId(report, GovernanceContract.Decision);
         var path = $"{GovernanceContract.DecisionsFolder}/{next}-{Slug(request.Title)}.md";
         var decision = new DecisionRecord(next, request.Title, "proposed", supersedes, null, path, request.Gate, request.DraftedBy, null, null, request.Change);
-        var (entries, failure) = Write([new Step(GovernanceContract.Decision, next, path, "proposed", Render(decision, request.Body), null, request.DraftedBy)], report, now.Value);
+        var (entries, failure, informers) = Write([new Step(GovernanceContract.Decision, next, path, "proposed", Render(decision, request.Body), null, request.DraftedBy)], report, now.Value, $"Propose decision {next}: {request.Title}", []);
         return failure is not null
             ? new DecisionResult(SuiteOutcome.Failed, null, [], [failure], [])
             : new DecisionResult(SuiteOutcome.Done, decision, entries, [], [
                 $"Decision {next} waits at its gate. Whoever holds {request.Gate} accepts it with quorfee decision --accept {next}, or rejects it with --reject {next}.",
-                CommitNotice(path),
+                RecordNotice([path]),
+                .. informers,
             ]);
     }
 
@@ -167,7 +168,7 @@ public sealed partial class ChangeControl
             return RefusedDecision(decision, problems);
         }
 
-        var (entries, failure) = Write(steps, report, now.Value);
+        var (entries, failure, informers) = Write(steps, report, now.Value, $"{(@event == "accepted" ? "Accept" : "Reject")} decision {id}: {decision.Title}", []);
         if (failure is not null)
         {
             return new DecisionResult(SuiteOutcome.Failed, null, [], [failure], []);
@@ -179,7 +180,8 @@ public sealed partial class ChangeControl
             notices.Add($"Decision {id} supersedes {string.Join(", ", decision.Supersedes)}, which {(decision.Supersedes.Count == 1 ? "is" : "are")} now superseded.");
         }
 
-        notices.Add($"Commit {string.Join(", ", steps.Select(s => s.Path))} and {GovernanceContract.LogPath} together: a step's records and its log entries go in the same commit.");
+        notices.Add(RecordNotice([.. steps.Select(s => s.Path)]));
+        notices.AddRange(informers);
         return new DecisionResult(SuiteOutcome.Done, decided, entries, [], notices);
     }
 

@@ -62,6 +62,13 @@ public sealed partial class ChangeControl
     /// </summary>
     public string CatalogueRoot { get => catalogueRoot ?? Root; init => catalogueRoot = Path.GetFullPath(value); }
 
+    /// <summary>
+    /// What records each step's files as one change in the repository's history (M2-07.T5): the record, its log
+    /// entry and, on approval, the files the Change lists. Null when the repository has no repository adapter: the
+    /// step is then written but its history isn't kept, and its notices say so.
+    /// </summary>
+    public IStepRecorder? Recorder { get; init; }
+
     private readonly string? catalogueRoot;
 
     /// <summary>
@@ -186,13 +193,14 @@ public sealed partial class ChangeControl
         var path = $"{GovernanceContract.ChangesFolder}/{id}-{Slug(request.Title)}.md";
         var change = new ChangeRecord(id, request.Title, request.Why, "proposed", request.RequestedBy, Date(now.Value), request.DraftedBy, null, null, request.Gate, request.Affects, buildsOn, path);
         var text = Render(change, request.Body);
-        var step = Write(change, text, previous: null, report, now.Value, request.DraftedBy ?? request.RequestedBy);
+        var step = Write(change, text, previous: null, report, now.Value, request.DraftedBy ?? request.RequestedBy, $"Propose Change {id}: {request.Title}", []);
         return step.Outcome != SuiteOutcome.Done ? step : step with
         {
             Notices =
             [
                 $"Change {id} waits at its gate. Whoever holds {request.Gate} approves it with quorfee change --approve {id}, or rejects it with --reject {id}.",
-                CommitNotice(path),
+                RecordNotice([path]),
+                .. step.Notices,
             ],
         };
     }
@@ -261,7 +269,8 @@ public sealed partial class ChangeControl
         var decided = @event == "withdrawn"
             ? change with { Status = @event }
             : change with { Status = @event, DecidedBy = by, DecidedOn = Date(now.Value) };
-        var step = Write(decided, Edit(text, decided), before, report, now.Value, by);
+        var verb = @event switch { "approved" => "Approve", "rejected" => "Reject", _ => "Withdraw" };
+        var step = Write(decided, Edit(text, decided), before, report, now.Value, by, $"{verb} Change {id}: {change.Title}", @event == "approved" ? change.Affects : []);
         if (step.Outcome != SuiteOutcome.Done)
         {
             return step;
@@ -275,15 +284,20 @@ public sealed partial class ChangeControl
 
         if (@event == "approved")
         {
-            notices.Add($"Approving Change {id} applies it: change {string.Join(", ", change.Affects)} in the same commit as its record and its log entry.");
+            notices.Add(Recorder is null
+                ? $"Approving Change {id} applies it: change {string.Join(", ", change.Affects)} in the same commit as its record and its log entry."
+                : $"Approving Change {id} applies it: {string.Join(", ", change.Affects)}, as they are now, were recorded in the same change as its record and its log entry.");
         }
 
-        notices.Add(CommitNotice(change.Path));
+        notices.Add(RecordNotice([change.Path]));
+        notices.AddRange(step.Notices);
         return step with { Notices = notices };
     }
 
-    private static string CommitNotice(string path) =>
-        $"Commit {path} and {GovernanceContract.LogPath} together: a step's record and its log entry go in the same commit.";
+    // What became of a step's history: recorded through the adapter, or left to whoever took it.
+    private string RecordNotice(IReadOnlyList<string> paths) => Recorder is null
+        ? $"No repository adapter records this step, so its history isn't kept: commit {string.Join(", ", paths)} and {GovernanceContract.LogPath} together, since a step's records and its log entries go in the same commit."
+        : $"Recorded {string.Join(", ", paths)} and {GovernanceContract.LogPath} as one change through the repository adapter {Recorder.Name}.";
 
     private static bool Check(string value, Func<string, bool> allows, string what, string rule, List<SuiteProblem> problems, string code = "change-not-valid")
     {
@@ -412,18 +426,19 @@ public sealed partial class ChangeControl
     /// <summary>One record written by a step: its new text, what it held before (null for a new record), and its log entry's fields.</summary>
     private sealed record Step(string Kind, string Id, string Path, string Status, string Text, byte[]? Previous, string By);
 
-    // Writes the record and appends its entry together. If either fails, both are put back as they were.
-    private ChangeResult Write(ChangeRecord change, string text, byte[]? previous, LogReport report, DateTimeOffset now, string by)
+    // Writes the record and appends its entry together, and records them. If any of it fails, it is put back as it was.
+    private ChangeResult Write(ChangeRecord change, string text, byte[]? previous, LogReport report, DateTimeOffset now, string by, string why, IReadOnlyList<string> also)
     {
-        var (entries, failure) = Write([new Step(GovernanceContract.Change, change.Id, change.Path, change.Status, text, previous, by)], report, now);
+        var (entries, failure, informers) = Write([new Step(GovernanceContract.Change, change.Id, change.Path, change.Status, text, previous, by)], report, now, why, also);
         return failure is null
-            ? new ChangeResult(SuiteOutcome.Done, change, entries[0], [], [])
+            ? new ChangeResult(SuiteOutcome.Done, change, entries[0], [], informers)
             : new ChangeResult(SuiteOutcome.Failed, null, null, [failure], []);
     }
 
-    // Writes every record of a step and appends their entries, in order, together. If anything fails, every record and
-    // the log are put back as they were, and the failure is returned.
-    private (IReadOnlyList<LogEntry> Entries, SuiteProblem? Failure) Write(IReadOnlyList<Step> steps, LogReport report, DateTimeOffset now)
+    // Writes every record of a step and appends their entries, in order, together, then records them, with the files
+    // in also, as one change through the recorder, if there is one. If anything fails, every record and the log are
+    // put back as they were, and the failure is returned. The files in also are the owner's, and are never put back.
+    private (IReadOnlyList<LogEntry> Entries, SuiteProblem? Failure, IReadOnlyList<string> Informers) Write(IReadOnlyList<Step> steps, LogReport report, DateTimeOffset now, string why, IReadOnlyList<string> also)
     {
         var entries = new List<LogEntry>();
         var lines = new StringBuilder();
@@ -469,14 +484,39 @@ public sealed partial class ChangeControl
             {
                 log.Write(new UTF8Encoding(false).GetBytes(lines.ToString()));
             }
-
-            return (entries, null);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             PutBack(written, files.Select(f => f.File), logFile, logLength);
-            return ([], new("step-failed", steps[0].Path, $"The step couldn't be written, so it was put back: {e.Message}"));
+            return ([], new("step-failed", steps[0].Path, $"The step couldn't be written, so it was put back: {e.Message}"), []);
         }
+
+        if (Recorder is null)
+        {
+            return (entries, null, []);
+        }
+
+        var recorded = Recorder.Record(RecordedFiles(steps.Select(s => s.Path).Append(GovernanceContract.LogPath).Concat(also)), steps[0].By, why);
+        if (!recorded.Done)
+        {
+            PutBack(written, files.Select(f => f.File), logFile, logLength);
+            return ([], new("repository-failed", steps[0].Path, $"The repository adapter {Recorder.Name} couldn't record the step, so it was put back: {recorded.Reason}"), []);
+        }
+
+        return (entries, null, recorded.Informers);
+    }
+
+    // The files a step records, each once, as they now are; a file that isn't there is recorded as gone.
+    private List<RecordedFile> RecordedFiles(IEnumerable<string> paths)
+    {
+        var files = new List<RecordedFile>();
+        foreach (var path in paths.Distinct(StringComparer.Ordinal))
+        {
+            var file = DecisionLog.Full(Root, path)!;
+            files.Add(new(path, File.Exists(file) ? File.ReadAllBytes(file) : null));
+        }
+
+        return files;
     }
 
     private static void PutBack(IEnumerable<(string File, byte[]? Previous)> written, IEnumerable<string> all, string logFile, long logLength)
