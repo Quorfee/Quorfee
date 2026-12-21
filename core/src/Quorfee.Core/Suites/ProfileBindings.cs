@@ -71,6 +71,49 @@ public static partial class ProfileBindings
         return text.Append("---\n").Append(NotSetUpBody).ToString();
     }
 
+    /// <summary>
+    /// The profile document with <paramref name="capability"/> bound to <paramref name="adapter"/>, and nothing else
+    /// changed: the binding's line is replaced, or added to <c>adapters</c>, which is added if there is none.
+    /// </summary>
+    public static string WithBinding(string document, string capability, string adapter)
+    {
+        var line = $"  {capability}: {FrontMatter.Quote(adapter)}";
+        if (!FrontMatter.StartsWithFence(document))
+        {
+            return RenderBindingsOnly(new Dictionary<string, string> { [capability] = adapter });
+        }
+
+        var newline = document.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        var lines = document.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').ToList();
+        var end = lines.IndexOf("---", 1);
+        if (end < 0)
+        {
+            return document;
+        }
+
+        var adapters = lines.FindIndex(1, end - 1, l => l.TrimEnd() == "adapters:");
+        if (adapters < 0)
+        {
+            lines.InsertRange(end, ["adapters:", line]);
+            return string.Join(newline, lines);
+        }
+
+        var block = adapters + 1;
+        while (block < end && lines[block].StartsWith(' '))
+        {
+            if (Binding().Match(lines[block]) is { Success: true } m && m.Groups[1].Value == capability)
+            {
+                lines[block] = line;
+                return string.Join(newline, lines);
+            }
+
+            block++;
+        }
+
+        lines.Insert(block, line);
+        return string.Join(newline, lines);
+    }
+
     private static List<string>? FrontMatterLines(string document)
     {
         if (!FrontMatter.StartsWithFence(document))

@@ -208,7 +208,7 @@ public static partial class SuiteUpdates
     /// </summary>
     public static AppStep Apply(string appRoot, string changeId, IReadOnlyList<InstalledAdapter> installed, RepositoryActor by)
     {
-        appRoot = Path.GetFullPath(appRoot);
+        appRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(appRoot));
         var problems = new List<SuiteProblem>();
         var appFile = Path.Combine(appRoot, AppContract.FileName);
         if (!File.Exists(appFile))
@@ -342,7 +342,7 @@ public static partial class SuiteUpdates
     /// </summary>
     public static string CatalogueRootFor(string root)
     {
-        root = Path.GetFullPath(root);
+        root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         if (!File.Exists(Path.Combine(root, AppContract.FileName)))
         {
             return root;

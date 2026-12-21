@@ -33,6 +33,25 @@ public sealed class RepositoryScanTests : IDisposable
         Assert.Equal("apps/first-app/members-2026-12.csv", Assert.Single(problems, p => p.Code == "live-data").Path);
     }
 
+    [Fact]
+    public void Records_about_people_saved_as_json_are_live_data()
+    {
+        var root = scratch.Make("suite");
+        string Member(int n) => $"{{\"name\": \"Member {n}\", \"email\": \"member{n}@example.org\", \"score\": {n}}}";
+        Write(root, "exports/members.json", $"[{string.Join(",", Enumerable.Range(1, 5).Select(Member))}]");
+        Write(root, "exports/wrapped.json", $"{{\"members\": [{string.Join(",", Enumerable.Range(1, 6).Select(Member))}]}}");
+        Write(root, "exports/members.jsonl", string.Join("\n", Enumerable.Range(1, 5).Select(Member)) + "\n");
+        Write(root, "exports/four.json", $"[{string.Join(",", Enumerable.Range(1, 4).Select(Member))}]");
+        Write(root, "apps/first-app/tests/members.json", $"[{string.Join(",", Enumerable.Range(1, 9).Select(Member))}]");
+        Write(root, "apps/first-app/code/settings.json", "{\"Email\": \"owner@example.org\", \"items\": [1, 2, 3, 4, 5, 6]}");
+        Write(root, "apps/first-app/code/broken.json", "[{\"email\": ");
+
+        var found = RepositoryScan.Scan(root).Select(p => (p.Code, p.Path)).ToList();
+
+        Assert.Equal([("live-data", "exports/members.json"), ("live-data", "exports/members.jsonl"), ("live-data", "exports/wrapped.json")], found.Order());
+        Assert.Equal(5, RepositoryScan.PersonalRecords(File.ReadAllBytes(Path.Combine(root, "exports", "members.json")), ".json"));
+    }
+
     [Theory]
     [InlineData("-----BEGIN OPENSSH " + "PRIVATE KEY-----")]
     [InlineData("key = AK" + "IAIOSFODNN7EXAMPLA")]

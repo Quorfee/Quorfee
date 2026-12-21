@@ -94,8 +94,10 @@ public sealed class SuiteUpdatesTests : IDisposable
         Assert.Equal("not-approved", Assert.Single(SuiteUpdates.Apply(inside, "0001", [adapter], Sam).Problems).Code);
         foreach (var root in new[] { inside, standalone })
         {
-            Assert.Equal(SuiteOutcome.Done, StepRecorders.Control(root, [adapter], out _)!.Decide("0001", "approved", "Sam Example").Outcome);
-            var applied = SuiteUpdates.Apply(root, "0001", [adapter], Sam);
+            // With a trailing separator, as tab completion writes a folder.
+            var slashed = root + Path.DirectorySeparatorChar;
+            Assert.Equal(SuiteOutcome.Done, StepRecorders.Control(slashed, [adapter], out _)!.Decide("0001", "approved", "Sam Example").Outcome);
+            var applied = SuiteUpdates.Apply(slashed, "0001", [adapter], Sam);
             Assert.Equal(SuiteOutcome.Done, applied.Outcome);
             Assert.Equal("0.2.0", applied.App!.SuiteVersion);
             Assert.Equal("already-on-it", Assert.Single(SuiteUpdates.Apply(root, "0001", [adapter], Sam).Problems).Code);

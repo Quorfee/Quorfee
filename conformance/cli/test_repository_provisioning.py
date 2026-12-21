@@ -329,7 +329,9 @@ class ProvisioningThroughAnAdapter(unittest.TestCase):
                     code, output = self.run_json(*approve, *flags)
                     self.assertEqual(code, 0, output)
                     self.assertTrue(any("through the repository adapter" in n for n in output["notices"]), output)
-                    code, output = self.run_json("update", "--apply", "0001", "--repository", str(app), *flags)
+                    # With a trailing separator, as tab completion writes a folder.
+                    slashed = str(app) + os.sep
+                    code, output = self.run_json("update", "--apply", "0001", "--repository", slashed, *flags)
                     self.assertEqual((code, output["app"]["suiteVersion"]), (0, "0.2.0"), output)
 
                 code, output = self.run_json("status", "--repository", str(suite), "--adapters", str(adapters))
@@ -337,6 +339,50 @@ class ProvisioningThroughAnAdapter(unittest.TestCase):
                 for repository in (suite, other):
                     code, output = self.run_json("check", "--repository", str(repository), "--adapters", str(adapters))
                     self.assertEqual((code, output["outcome"]), (0, "done"), output)
+
+    def test_a_suite_moves_to_another_adapter_through_a_suite_level_change(self):
+        gate = '---\nformat: responsibility/1\nid: "approve-suite-change"\nname: "Approve a suite change"\n---\n\nDecides.\n'
+        source = packages().get("named", packages()["plain-folder"])
+        source_id = json.loads((source / "repository.json").read_text(encoding="utf-8"))["package"]["id"]
+        label = "named" if "named" in packages() else "plain-folder"
+        adapters = self.adapters("moving", (label, source), ("second", packages()["plain-folder"]))
+        suite = self.base / "moving-suite"
+        (suite / "responsibilities").mkdir(parents=True)
+        (suite / "responsibilities" / "approve-suite-change.md").write_text(gate, encoding="utf-8")
+        flags = ("--adapters", str(adapters), "--by", "Sam Example")
+        code, output = self.run_json(
+            "--non-interactive", "init", "--repository", str(suite), "--name", "Example Suite",
+            "--bundle", str(self.release), "--repository-adapter", source_id, *flags,
+        )  # fmt: skip
+        self.assertEqual(code, 0, output)
+
+        moved = self.base / "moved-suite"
+        code, output = self.run_json(
+            "move-suite", "--propose", "--repository-adapter", "example/second", "--repository", str(suite), *flags
+        )
+        self.assertEqual(
+            (code, output["change"]["title"]), (0, "Move the suite to the repository adapter example/second")
+        )
+        change = output["change"]["id"]
+        apply = ("move-suite", "--apply", change, "--to", str(moved) + os.sep, "--repository", str(suite), *flags)
+        code, output = self.run_json(*apply)
+        self.assertEqual([p["code"] for p in output["problems"]], ["not-approved"], output)
+        code, output = self.run_json("change", "--approve", change, "--repository", str(suite), *flags)
+        self.assertEqual(code, 0, output)
+        code, output = self.run_json(*apply)
+        self.assertEqual((code, output["outcome"], output["location"]), (0, "done", str(moved)), output)
+
+        code, output = self.run_json("status", "--repository", str(moved), "--adapters", str(adapters))
+        self.assertEqual(output["repository"]["adapter"], "example/second", output)
+        code, output = self.run_json("status", "--repository", str(suite), "--adapters", str(adapters))
+        self.assertEqual(output["repository"]["adapter"], source_id, output)
+        code, output = self.run_json("check", "--repository", str(moved), "--adapters", str(adapters))
+        self.assertEqual((code, output["outcome"]), (0, "done"), output)
+        code, output = self.run_json(
+            "change", "--propose", "--title", "Carry on", "--why", "The history carries on.", "--affects", "rules/x.md",
+            "--gate", "approve-suite-change", "--repository", str(moved), *flags,
+        )  # fmt: skip
+        self.assertTrue(any("example/second" in n for n in output["notices"]), output)
 
     def record(self, package: Path, repository: Path, paths: list[str]) -> None:
         """Records files as they are in the folder, through the adapter's own program, as a person would."""

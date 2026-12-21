@@ -37,7 +37,7 @@ public static partial class AppInheritance
     /// <summary>Checks the standalone app repository at <paramref name="appRoot"/> against its inherited copy.</summary>
     public static AppReport CheckStandalone(string appRoot)
     {
-        appRoot = Path.GetFullPath(appRoot);
+        appRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(appRoot));
         var problems = new List<SuiteProblem>();
         var app = ReadApp(appRoot, AppContract.FileName, problems);
         var copy = Path.Combine(appRoot, AppContract.InheritedFolder);

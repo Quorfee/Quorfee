@@ -84,7 +84,7 @@ public static class AppRepositories
     /// </summary>
     public static AppStep MakeStandalone(SuiteRepository suite, string appRoot, string name, string id, RepositoryActor by)
     {
-        appRoot = Path.GetFullPath(appRoot);
+        appRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(appRoot));
         var problems = new List<SuiteProblem>();
         var description = ReadSuite(suite, problems);
         CheckNew(suite, name, id, problems);
@@ -284,7 +284,7 @@ public static class AppRepositories
 
     // The repository adapter the suite's profile binds, installed here. A standalone app needs it, to read the suite's
     // history; an app inside a suite needs it only when the suite binds one.
-    private static InstalledAdapter? AdapterFor(SuiteRepository suite, bool required, List<SuiteProblem> problems)
+    internal static InstalledAdapter? AdapterFor(SuiteRepository suite, bool required, List<SuiteProblem> problems)
     {
         var bound = suite.BoundAdapter();
         var adapter = suite.BoundInstalled();
@@ -374,21 +374,21 @@ public static class AppRepositories
     }
 
     // Every file under a folder but the adapter's own folders, as files to record, at their paths with the prefix.
-    private static List<RepositoryFileChange> FilesUnder(string folder, IReadOnlyCollection<string> own, string prefix) =>
+    internal static List<RepositoryFileChange> FilesUnder(string folder, IReadOnlyCollection<string> own, string prefix) =>
         [.. Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
             .Select(f => Path.GetRelativePath(folder, f).Replace('\\', '/'))
             .Where(p => !own.Contains(p.Split('/')[0]))
             .Order(StringComparer.Ordinal)
             .Select(p => new RepositoryFileChange(prefix + p, File.ReadAllBytes(Path.Combine(folder, p))))];
 
-    private static bool Same(IReadOnlyDictionary<string, byte[]> a, IReadOnlyDictionary<string, byte[]> b) =>
+    internal static bool Same(IReadOnlyDictionary<string, byte[]> a, IReadOnlyDictionary<string, byte[]> b) =>
         a.Count == b.Count && a.All(f => b.TryGetValue(f.Key, out var other) && f.Value.AsSpan().SequenceEqual(other));
 
     // A path from one folder to another, with forward slashes, as a location or a stamp's source.
-    private static string Relative(string from, string to) => Path.GetRelativePath(from, to).Replace('\\', '/');
+    internal static string Relative(string from, string to) => Path.GetRelativePath(from, to).Replace('\\', '/');
 
     // Removes what a step made in a folder: the folder itself if the step made it, otherwise everything in it.
-    private static void Clear(string folder, bool existed)
+    internal static void Clear(string folder, bool existed)
     {
         if (!existed)
         {

@@ -52,6 +52,35 @@ public sealed class RepositoryCheckTests : IDisposable
     }
 
     [Fact]
+    public void Each_contradiction_of_what_an_app_inherits_raises_an_informer()
+    {
+        var suite = SuiteRoot();
+        Write(suite, "apps/first-app/rules/review-every-change.md", Item("review-every-change"));
+        var inSuite = RepositoryCheck.Check(suite);
+        var informer = Assert.Single(inSuite.Informers);
+        Assert.Equal("apps/first-app/rules/review-every-change.md", informer.Path);
+        Assert.Equal(3, informer.Options.Count);
+        Assert.Contains(informer.Options, o => o.Choice == informer.Recommended);
+        Assert.All(informer.Options, o => Assert.False(string.IsNullOrWhiteSpace(o.Consequence)));
+
+        var app = Standalone(scratch.Make("app"));
+        Write(app, "profile.md", Profile(("repository", "example/other")));
+        File.AppendAllText(Path.Combine(app, AppContract.InheritedFolder, "profile.md"), "An edit by hand.\n");
+        var standalone = RepositoryCheck.Check(app);
+        Assert.False(standalone.IsValid);
+        Assert.Equal(["profile.md", ".quorfee/inherited"], standalone.Informers.Select(i => i.Path));
+        Assert.Equal(["Drop the app's binding", "Put the copy back as last recorded"], standalone.Informers.Select(i => i.Recommended));
+
+        var output = new StringWriter();
+        var env = new CliEnvironment(output, new StringWriter(), new StringReader(""), false, scratch.Path, Path.Combine(scratch.Path, "bundle"), Path.Combine(scratch.Path, "logs"));
+        Assert.Equal(1, CliApp.Run(["--json", "check", "--repository", suite + Path.DirectorySeparatorChar], env));
+        using var json = JsonDocument.Parse(output.ToString());
+        var written = Assert.Single(json.RootElement.GetProperty("informers").EnumerateArray().ToList());
+        Assert.Equal(informer.Recommended, written.GetProperty("recommended").GetString());
+        Assert.Equal(3, written.GetProperty("options").GetArrayLength());
+    }
+
+    [Fact]
     public void A_folder_that_is_neither_fails()
     {
         var report = RepositoryCheck.Check(scratch.Make("empty"));
