@@ -19,6 +19,7 @@ internal sealed class CommandLine
         ["check"] = ["adapters"],
         ["export"] = ["to", "adapters"],
         ["move-app"] = ["id", "to", "adapters", "by"],
+        ["update"] = ["offer", "apply", "adapters", "by"],
         ["upgrade"] = ["bundle", "roll-back", "reinstall"],
         ["change"] = ["propose", "approve", "reject", "withdraw", "title", "why", "affects", "gate", "by", "drafted-by", "builds-on", "body"],
         ["decision"] = ["propose", "accept", "reject", "title", "gate", "by", "change", "supersedes", "body"],
@@ -34,7 +35,7 @@ internal sealed class CommandLine
     private static readonly HashSet<string> TakesValue = new(StringComparer.Ordinal)
     {
         "repository", "name", "id", "bundle", "suite", "port", "revoke", "repository-adapter", "adapters", "to",
-        "approve", "reject", "withdraw", "accept", "change", "supersedes", "title", "why", "affects", "gate", "by", "drafted-by", "builds-on", "body", "record", "against",
+        "approve", "reject", "withdraw", "accept", "apply", "change", "supersedes", "title", "why", "affects", "gate", "by", "drafted-by", "builds-on", "body", "record", "against",
     };
 
     /// <summary>Flags that may be given more than once, each time adding a value.</summary>
@@ -159,7 +160,7 @@ internal sealed class CommandLine
     {
         if (!Commands.TryGetValue(Command!, out var own))
         {
-            Fail($"`{Command}` isn't a command quorfee knows. The commands are init, interview, status, check, export, move-app, upgrade, change, decision, log, serve, token and chat.");
+            Fail($"`{Command}` isn't a command quorfee knows. The commands are init, interview, status, check, export, move-app, update, upgrade, change, decision, log, serve, token and chat.");
             return;
         }
 
@@ -176,6 +177,11 @@ internal sealed class CommandLine
         if (Has("roll-back") && Has("bundle"))
         {
             Fail("`--roll-back` restores the installation kept by the last upgrade, so it takes no `--bundle`.");
+        }
+
+        if (Command == "update" && Has("offer") == Has("apply"))
+        {
+            Fail("`update` needs exactly one of `--offer`, in a suite, or `--apply <id>`, in an app.");
         }
 
         if (Command == "move-app" && (!Has("id") || !Has("to")))

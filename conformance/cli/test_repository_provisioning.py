@@ -24,6 +24,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -273,6 +274,90 @@ class ProvisioningThroughAnAdapter(unittest.TestCase):
 
                 code, output = self.run_json("check", "--repository", str(golf), "--adapters", str(adapters))
                 self.assertEqual((code, output["outcome"]), (0, "done"), output)
+
+    def test_a_new_suite_version_reaches_each_app_through_its_gate(self):
+        gate = (
+            '---\nformat: responsibility/1\nid: "approve-app-change"\nname: "Approve an app change"\n---\n\nDecides.\n'
+        )
+        for label, package in packages().items():
+            with self.subTest(adapter=label):
+                adapters = self.adapters(f"updates-{label}", (label, package))
+                root = self.base / f"updates-{label}"
+                suite = root / "suite"
+                (suite / "responsibilities").mkdir(parents=True)
+                (suite / "responsibilities" / "approve-app-change.md").write_text(gate, encoding="utf-8")
+                flags = ("--adapters", str(adapters), "--by", "Sam Example")
+                code, output = self.run_json(
+                    "--non-interactive", "init", "--repository", str(suite), "--name", "Example Suite",
+                    "--bundle", str(self.release), *flags,
+                )  # fmt: skip
+                self.assertEqual(code, 0, output)
+                self.run_json("init", "--app", "--repository", str(suite), "--name", "First App", *flags)
+                other = root / "second-app"
+                self.run_json(
+                    "init", "--app", "--suite", str(suite), "--repository", str(other), "--name", "Second App", *flags
+                )
+
+                code, output = self.run_json("update", "--offer", "--repository", str(suite), *flags)
+                self.assertEqual((code, output["outcome"]), (0, "unchanged"), output)
+
+                # Publish 0.2.0 with a new rule, recorded through the adapter as a person would.
+                text = (suite / "suite.md").read_text(encoding="utf-8").replace('version: "0.1.0"', 'version: "0.2.0"')
+                (suite / "suite.md").write_text(text, encoding="utf-8")
+                (suite / "rules" / "be-kind.md").write_text('---\nid: "be-kind"\n---\n# Be kind\n', encoding="utf-8")
+                self.record(package, suite, ["suite.md", "rules/be-kind.md"])
+
+                code, output = self.run_json("status", "--repository", str(suite), "--adapters", str(adapters))
+                self.assertEqual(
+                    [a.get("update") for a in output["apps"]],
+                    ["Taking suite version 0.2.0 would add 1 rule (be-kind)."] * 2,
+                    output,
+                )
+
+                code, output = self.run_json("update", "--offer", "--repository", str(suite), *flags)
+                self.assertEqual((code, output["outcome"]), (0, "done"), output)
+                self.assertEqual(
+                    [(o["app"], o["change"]) for o in output["offers"]], [("first-app", "0001"), ("second-app", "0001")]
+                )
+
+                for app in (suite / "apps" / "first-app", other):
+                    code, output = self.run_json("update", "--apply", "0001", "--repository", str(app), *flags)
+                    self.assertEqual([p["code"] for p in output["problems"]], ["not-approved"], output)
+                    code, output = self.run_json(
+                        "change", "--approve", "0001", "--by", "Sam Example", "--repository", str(app)
+                    )
+                    self.assertEqual(code, 0, output)
+                    code, output = self.run_json("update", "--apply", "0001", "--repository", str(app), *flags)
+                    self.assertEqual((code, output["app"]["suiteVersion"]), (0, "0.2.0"), output)
+
+                code, output = self.run_json("status", "--repository", str(suite), "--adapters", str(adapters))
+                self.assertEqual([(a["suiteVersion"], a.get("update")) for a in output["apps"]], [("0.2.0", None)] * 2)
+                for repository in (suite, other):
+                    code, output = self.run_json("check", "--repository", str(repository), "--adapters", str(adapters))
+                    self.assertEqual((code, output["outcome"]), (0, "done"), output)
+
+    def record(self, package: Path, repository: Path, paths: list[str]) -> None:
+        """Records files as they are in the folder, through the adapter's own program, as a person would."""
+        files = [
+            {"path": p, "action": "write", "encoding": "utf-8", "content": (repository / p).read_text(encoding="utf-8")}
+            for p in paths
+        ]
+        request = {
+            "protocol": "1.0",
+            "capability": "repository",
+            "operation": "record",
+            "input": {"by": {"kind": "person", "name": "Sam Example"}, "why": "Publish 0.2.0.", "files": files},
+        }
+        # The adapter is this repository's own, run with this Python from an argument list with no shell.
+        done = subprocess.run(  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
+            [sys.executable, str(package / "adapter.py")],
+            cwd=repository,
+            input=json.dumps(request).encode(),
+            capture_output=True,
+            timeout=120,
+            check=False,
+        )
+        self.assertEqual(json.loads(done.stdout)["status"], "done", done.stderr)
 
 
 if __name__ == "__main__":

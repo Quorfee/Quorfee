@@ -12,7 +12,7 @@
     },
     "command": {
       "description": "The command that ran. `quorfee` alone, or a command line that names no command, is `none`.",
-      "enum": ["init", "interview", "status", "check", "export", "move-app", "upgrade", "change", "decision", "log", "serve", "token", "chat", "none"]
+      "enum": ["init", "interview", "status", "check", "export", "move-app", "update", "upgrade", "change", "decision", "log", "serve", "token", "chat", "none"]
     },
     "outcome": {
       "description": "What happened, matching the exit code (README.md, Exit codes).",
@@ -54,8 +54,22 @@
         "installed": { "description": "Whether the adapter is installed where quorfee looks for it.", "type": "boolean" }
       }
     },
+    "offers": {
+      "description": "From `update --offer`: each app offered the suite's version, as a Change proposed in the app.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["app", "suiteVersion", "change", "path"],
+        "properties": {
+          "app": { "description": "The app's id.", "type": "string" },
+          "suiteVersion": { "description": "The suite version offered.", "type": "string" },
+          "change": { "description": "The Change's id, in the app.", "type": "string" },
+          "path": { "description": "The Change record, from the app's root.", "type": "string" }
+        }
+      }
+    },
     "app": {
-      "description": "From `init --app` and `move-app`: the app made or moved.",
+      "description": "From `init --app`, `move-app` and `update --apply`: the app made, moved or updated.",
       "type": "object",
       "required": ["id", "name", "suiteVersion", "where", "location"],
       "properties": {
@@ -79,7 +93,11 @@
             "description": "The suite version the app is on. null when it can't be read here: a standalone app's version is read through the suite's repository adapter, or an app's app.md can't be read.",
             "type": ["string", "null"]
           },
-          "location": { "description": "A standalone app's location, as suite.md lists it.", "type": "string" }
+          "location": { "description": "A standalone app's location, as suite.md lists it.", "type": "string" },
+          "update": {
+            "description": "For an app on an earlier suite version, what taking the suite's version would change, in plain English. Absent when the app is on the suite's version or that can't be read here.",
+            "type": "string"
+          }
         }
       }
     },

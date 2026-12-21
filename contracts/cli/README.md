@@ -1,7 +1,7 @@
 # The command line contract (`cli/1`)
 
 - **Status:** Proposed, with the pull request that adds it. Changed only through a Change, like every contract.
-- **Feature / Task:** M1-02 / M1-02.T1 (Quorfee/Quorfee#98); `serve` and `token` added by M1-04 / M1-04.T1 (Quorfee/Quorfee#101); `change` and `log` added by M2-06 / M2-06.T2 (Quorfee/Quorfee#106), through [Change 0015](../../changes/0015-change-and-log-commands-in-the-cli-and-tool-server-contracts.md); `decision` added by M2-06.T3 (Quorfee/Quorfee#269), through [Change 0016](../../changes/0016-decision-command-in-the-cli-contract.md); the setup interview in `init`, and `interview`, added by M2-01 / M2-01.T2 (Quorfee/Quorfee#104), through [Change 0017](../../changes/0017-setup-interview-profile-and-interview-command.md); `check` added by M2-07.T2 through [Change 0021](../../changes/0021-check-command-and-apps-in-status.md); provisioning, `export`, `init --app` and `move-app` added by M2-07.T4 (Quorfee/Quorfee#289), through [Change 0022](../../changes/0022-repository-adapters-beside-quorfee.md) and [Change 0023](../../changes/0023-apps-through-the-repository-adapter.md)
+- **Feature / Task:** M1-02 / M1-02.T1 (Quorfee/Quorfee#98); `serve` and `token` added by M1-04 / M1-04.T1 (Quorfee/Quorfee#101); `change` and `log` added by M2-06 / M2-06.T2 (Quorfee/Quorfee#106), through [Change 0015](../../changes/0015-change-and-log-commands-in-the-cli-and-tool-server-contracts.md); `decision` added by M2-06.T3 (Quorfee/Quorfee#269), through [Change 0016](../../changes/0016-decision-command-in-the-cli-contract.md); the setup interview in `init`, and `interview`, added by M2-01 / M2-01.T2 (Quorfee/Quorfee#104), through [Change 0017](../../changes/0017-setup-interview-profile-and-interview-command.md); `check` added by M2-07.T2 through [Change 0021](../../changes/0021-check-command-and-apps-in-status.md); provisioning, `export`, `init --app` and `move-app` added by M2-07.T4 (Quorfee/Quorfee#289), through [Change 0022](../../changes/0022-repository-adapters-beside-quorfee.md) and [Change 0023](../../changes/0023-apps-through-the-repository-adapter.md); `update` and what an update changes in `status` added by M2-07.T4, through [Change 0024](../../changes/0024-suite-updates-offered-to-apps.md)
 - **Implements:** [M2-06.R1](../../backlog/features/M2-06.md#m2-06r1-every-change-to-a-profile-or-rule-is-recorded) and [M2-06.R2](../../backlog/features/M2-06.md#m2-06r2-the-decision-log-is-tamper-evident) (`change`, `log`), [M2-06.R4](../../backlog/features/M2-06.md#m2-06r4-every-governance-decision-is-recorded-in-the-decision-log) (`decision`), [M1-02.R1](../../backlog/features/M1-02.md#m1-02r1-a-project-can-be-initialised-inspected-and-upgraded-from-the-command-line-on-every-major-desktop-os), [M1-02.R2](../../backlog/features/M1-02.md#m1-02r2-every-command-can-be-automated)
 - **Drafted by:** an AI agent session, acting for the application developer role (`build-app`)
 - **Schema:** [`cli.schema.json`](cli.schema.json) (JSON Schema, draft 2020-12), for what `--json` writes. **Worked example:** [`examples/status.json`](examples/status.json)
@@ -24,6 +24,7 @@ quorfee --version
 | `export` | Exports the whole suite or app repository, history included, through its repository adapter, in the neutral history format |
 | `check` | Checks a suite or app repository: every app against what it inherits, and no secret or live data in it. Changes nothing |
 | `move-app` | Moves an app out of the suite into a repository of its own, with its history, through the suite's repository adapter |
+| `update` | Offers the suite's version to each app on an earlier one, as a Change through the app's own gate, or, in an app, takes the version a Change it approved offers |
 | `upgrade` | Moves the installed bundle to a newer release, or rolls back the last upgrade, or repairs a damaged installation |
 | `change` | Proposes a Change to the repository's governed files, or approves, rejects or withdraws one. Each step writes the Change record and adds its entry to the decision log ([change contract](../change/README.md), [decision contract](../decision/README.md)) |
 | `decision` | Proposes a governance or architecture decision, or accepts or rejects one. Accepting one that supersedes others makes them `superseded` in the same step. Each step writes the decision records and adds their entries to the decision log ([decision contract](../decision/README.md)) |
@@ -95,6 +96,8 @@ Reads the repository and changes nothing. It reports the suite from `suite.md`, 
 
 It also lists the suite's apps (M2-07.R4): each app inside the suite, under `apps/`, with the suite version its `app.md` says it is on, and each standalone app repository `suite.md` lists under `apps`. A standalone app's suite version is read from its `app.md` as recorded in its own repository, through the suite's repository adapter, at its `location`. When no adapter is installed, or the app can't be read there, it is shown as not known here (`null`), with a notice saying why. An `app.md` that can't be read is a problem.
 
+For each app on an earlier suite version, it also says, in plain words, what taking the suite's version would change (`update`): which rules, roles, responsibilities, skills, workflows and theme files it would add, change or remove, and whether the profile, the pins or the installed bundle would change. It is read from the suite's recorded history through the suite's repository adapter, and left out when that can't be read here.
+
 The outcome is `done` (exit 0) when there is a readable `suite.md` and a valid installation, and `problems` (exit 1) otherwise, with each problem listed.
 
 ### `export`
@@ -132,6 +135,21 @@ Moves an app out of the suite into a standalone app repository, with its history
 3. removes `apps/<id>/` from the suite and lists the app in `suite.md`, recording both in one change.
 
 The app's recorded history stays in the suite's history too: nothing recorded is rewritten. It refuses, changing nothing, when there is no such app, when its files aren't as last recorded, when the suite binds no repository adapter or it isn't installed, or when `--to` isn't new or empty or is inside the suite's folder. If a step fails, the new repository is removed and the suite put back as it was (exit 3).
+
+### `update`
+
+Exactly one of:
+
+| Flag | Meaning |
+|---|---|
+| `--offer` | In a suite repository: offers the suite's version to every app on an earlier one |
+| `--apply <id>` | In an app: takes the suite version that Change `<id>`, approved, offers |
+| `--adapters <folder>` | Where the installed adapters are, as for `init` |
+| `--by <text>` | Who takes the step. Default: the name of the account running quorfee |
+
+A new suite version never changes an app on its own (M2-07.R4). `--offer` proposes, in each app on an earlier suite version, a Change titled `Take suite version <version> of <suite id>`, through the app's gate, the responsibility `approve-app-change`, affecting `app.md` (and, in a standalone app, the inherited copy's stamp). Its body says in plain words what taking the version would change, as `status` does. Each Change is recorded through the suite's repository adapter: in the suite repository for an app inside it, in the app's own repository for a standalone one. An app with an offer still open (proposed or approved) isn't offered again. It refuses, writing nothing, when there is no readable `suite.md`, when the suite binds no repository adapter or it isn't installed, and when the suite's version isn't recorded yet. The outcome is `done` (exit 0), listing each offer (`offers`); `unchanged` (exit 0) when every app is on the suite's version or already has an offer; and `problems` (exit 1) when an offer couldn't be made, with the others still made.
+
+Whoever holds `approve-app-change` decides each offer with `quorfee change --approve <id>` or `--reject <id>` in the app. `--apply <id>` then takes the version: it moves `app.md` to it and, in a standalone app, replaces the inherited copy with the suite's files at that version, read through the suite's repository adapter, and its stamp. It records the files, the Change record and the decision log in one change. It refuses, changing nothing, when the Change isn't such an offer from the app's suite (`not-an-offer`), isn't approved (`not-approved`), or the app is on that version already (`already-on-it`); when the suite can't be reached; when the suite binds no repository adapter or it isn't installed; and when the version brings a file the app has its own of (`overrides-inherited`). If the adapter can't record it, the app is put back as it was (exit 3).
 
 ### `upgrade`
 
@@ -291,3 +309,6 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 20. **Making an app is `init --app`**, as M1-02 named it (decision 2), inside the suite or, with `--suite`, standalone, since either way it makes a new app the same way (M2-07.T4).
 21. **Moving an app out is its own command, `move-app`**, since it changes two repositories, and keeps the app's id, name and history rather than making anything new (M2-07.T4).
 22. **An app is owned by whoever makes it, `--by`**, as the suite's first change is made by them: `app.md` needs an owner before the profile says who fills each role (M2-07.T4).
+23. **Offering and taking a suite version are two flags of one command, `update`**, because between them sits the app's gate: the offer is a proposed Change, and only its approval lets `--apply` take the version (M2-07.T4).
+24. **An offer is known by its title**, `Take suite version <version> of <suite id>`, so `--apply` and a later `--offer` can tell an offer from any other Change without a field the change contract doesn't have (M2-07.T4).
+25. **An app's Changes are gated by the suite's catalogue**: an app inside the suite uses the suite's responsibilities, and a standalone app those in its inherited copy, so `change` and `decision` work in an app as they do in the suite (M2-07.T4).
