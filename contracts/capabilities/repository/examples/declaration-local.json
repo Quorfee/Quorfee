@@ -11,7 +11,8 @@
     "withdraw",
     "access",
     "export",
-    "import"
+    "import",
+    "purge"
   ],
   "runs": "owner-machine",
   "limits": {

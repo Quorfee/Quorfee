@@ -2,7 +2,7 @@
 
 - **Status:** Proposed, with the pull request that adds it. Changed only through a Change, like every contract.
 - **Feature / Task:** M2-06 / M2-06.T1 (Quorfee/Quorfee#105)
-- **Implements:** [M2-06.R1](../../backlog/features/M2-06.md#m2-06r1-every-change-to-a-profile-or-rule-is-recorded)
+- **Implements:** [M2-06.R1](../../backlog/features/M2-06.md#m2-06r1-every-change-to-a-profile-or-rule-is-recorded); the purge and `salt`, [M2-09.R2](../../backlog/features/M2-09.md#m2-09r2-a-purge-is-gated-and-recorded-without-repeating-what-it-removed) (M2-09.T1, [ADR 0013](../../decisions/0013-purging-recorded-history.md))
 - **Drafted by:** an AI agent session, acting for the architect role (`guard-contracts`)
 - **Format decided by:** [ADR 0004](../../decisions/0004-document-formats.md) (Markdown with front matter), placed by [ADR 0009](../../decisions/0009-suite-and-app-repository-layouts.md)
 - **Schema:** [`change.schema.json`](change.schema.json) (JSON Schema, draft 2020-12), for the front matter. **Worked examples:** [`examples/`](examples/)
@@ -28,6 +28,8 @@ Markdown with a front matter block ([ADR 0004](../../decisions/0004-document-for
 | `gate` | The id of the responsibility whose holder decides, such as `approve-suite-change` or `approve-app-change` |
 | `affects` | The files it adds, alters or removes, as paths from the repository's root, at least one |
 | `builds-on` | *Optional.* What it follows from: other Changes, decisions, Features or Tasks |
+| `purge`, `purge-described` | *Only on a purge* ([below](#a-purge)). The kind of information purged, `credential`, `personal`, `confidential` or `other`, and what it was in the requester's own words, never the information itself. Each needs the other |
+| `salt` | *Optional in the schema, written by the core at every step from M2-09.T2.* A random value, 32 lower-case hexadecimal characters, new at every step, so the decision log's hash of this version can't be used to test a guess at anything purged from it later ([decision contract](../decision/README.md)) |
 
 The body is for people: what changes, why, and anything whoever decides should weigh. Nothing in it is read by a machine.
 
@@ -51,9 +53,29 @@ How M2-06.T2 enforces them, in the core's `quorfee change` and `quorfee log` ([c
 
 The front matter keeps to ADR 0004's safe subset of YAML.
 
+## A purge
+
+When a credential, someone's personal details or confidential business news is written into a suite by accident, a **purge** removes it from everything the suite holds, history included ([M2-09](../../backlog/features/M2-09.md), [ADR 0013](../../decisions/0013-purging-recorded-history.md)). A purge is a Change like any other: proposed, then approved or rejected at its gate, or withdrawn. It carries `purge` and `purge-described`, and is applied in the step that approves it.
+
+Its record says what kind of information was purged, in the requester's own words (`purge-described`), where it was (`affects`, and the body), who asked, who approved, when and why. It never holds the information, nor anything from which it could be rebuilt, such as a hash of it (M2-09.R2).
+
+### Rules for a purge
+
+These come in addition to the rules above. M2-09.T2 enforces them:
+
+1. **The record holds none of what it purges.** Not in its title, `why`, `purge-described`, `affects`, `builds-on` or body. The core is given what to purge when the purge is proposed, and again when it is applied, and keeps it in neither; both times it refuses a record holding it, or any run of three or more of its words in a row, ignoring case, spacing and punctuation.
+2. **The gate is the responsibility the profile names for purges.** Until M3-10 writes gates into the profile, it is `approve-suite-change` in a suite and `approve-app-change` in an app, and only the owner may approve, so the record's `decided-by` is the owner (M2-09.R2).
+3. **`affects` names every file it purges** in the current files, by its path after the purge, and every Change and decision record whose current version or any earlier one held what is purged. A file whose own name held it is renamed by the purge, and named by its new path.
+4. **Approving applies it, in one step:** the current files with what is purged replaced by `[purged]`; a `purged` step in the decision log for every record `affects` names ([decision contract](../decision/README.md)); then the repository's `purge` for the history ([repository capability](../capabilities/repository/README.md#purging-optional)), or an informer where the adapter doesn't offer it. With what is purged, the core purges anything Quorfee itself derived from a version that held it: each such version's `salt`, and each hash written of it or over it, such as in an inherited copy's stamp.
+5. **Inherited copies and app memory are purged in the same step.** Each app repository the purge reaches records it as a purge Change of its own, approved by the same approval, whose `builds-on` names the suite's.
+6. **What it can't reach is told.** An informer names each place that may still hold it, and what can be done. Where `purge` is `credential`, it says the credential must be replaced, since purging it doesn't make it safe again. A purge that left a copy is never reported as a success (M2-09.R3).
+7. **A purge record can itself be purged**, by a later purge, like any other record.
+
 ## Worked examples
 
 [`0001-add-a-review-rule`](examples/0001-add-a-review-rule.md) is approved; [`0002-weekly-publishing`](examples/0002-weekly-publishing.md) is waiting at its gate. Both are steps in the [example log](../decision/examples/log.jsonl). The people, rule and responsibility in them are illustrative.
+
+A purge, with salts and its `purged` step, is in the decision contract's [purge example](../decision/examples/purge/): [Change 0001](../decision/examples/purge/changes/0001-plan-next-years-office-moves.md) after a sentence was purged from it, and [Change 0002](../decision/examples/purge/changes/0002-purge-information-revealed-by-accident.md), the purge.
 
 ## Decisions made beyond the requirements
 
@@ -65,3 +87,8 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 4. **People are named as the profile names them**, as free text, until the profile contract (M2-02) settles how a person or an AI role is referred to. Then a minor version can narrow the field.
 5. **`affects` is required** so the check in rule 5 can be done without reading the body.
 6. **`drafted-by` and `builds-on` are optional** to match what Quorfee's own provisional records already say, so they move to `change/1` without losing anything.
+7. **A purge is a Change, not a kind of record of its own** (M2-09.T1, [ADR 0013](../../decisions/0013-purging-recorded-history.md)): it is asked for, gated, approved and logged like every other Change, so the commands, the log and the checks already there carry it. Two optional fields say it is one.
+8. **`purge` and `purge-described` are flat fields**, not one nested block, so they keep to the flat front matter every record already uses.
+9. **The three-word rule** (purge rule 1): M2-09.V1 asks that a purge record hold no part of what it purged. A single shared word is unavoidable in plain language, so the core refuses three words in a row, and any of it that is a single unbroken token, such as a credential.
+10. **The salt is in the record**, not the log: the log is never rewritten, but the record's earlier versions are purged with what they held, so the salt that made each earlier hash untestable goes with them.
+11. **Until M3-10, only the owner approves a purge**, through the gate that already governs the files it touches, because a purge removes history and the spec gives the owner that gate (M2-09.R2). M3-10 can name a responsibility of its own for it in the profile.

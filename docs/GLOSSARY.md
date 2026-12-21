@@ -187,6 +187,9 @@ To Quorfee, anything that can keep full history with attribution, be shared with
 ### Neutral history format
 The one language-neutral format every repository adapter can export to and import from: for each change in order, its id, its parent changes, who made it, when and why, and the files it changed; plus proposals and their state. It is how an owner can always take everything and leave, and how a suite moves between repository adapters with its history. See [ADR 0010](../decisions/0010-repository-capability.md).
 
+### Purge
+The removal of information revealed by accident, such as a credential, someone's personal details or confidential business news, from everything a suite holds, history included. Unlike deactivating or archiving, it leaves nothing to read. A purge is a gated [Change](#change) whose record never repeats what it removed, and an [informer](#informer) names every copy it couldn't reach. Feature M2-09, [ADR 0013](../decisions/0013-purging-recorded-history.md).
+
 ### Suite
 A set of apps sharing one owner, profile, rules, roles, adapters and theme, and optionally a [portal](#portal) and [master data](#master-data).
 

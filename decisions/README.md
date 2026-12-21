@@ -18,3 +18,4 @@ Quorfee's own architecture decisions (ADRs), written for Features [M0-02](../bac
 | [0010](0010-repository-capability.md) | The repository capability contract | M0-02.T3 | Accepted |
 | [0011](0011-reference-technology-profiles.md) | The two reference technology profiles | M0-02.T4 | Accepted |
 | [0012](0012-licensing-and-embedding.md) | Licensing and the embedding model | M0-04.T1 | Accepted |
+| [0013](0013-purging-recorded-history.md) | Purging information revealed by accident from recorded history (supersedes ADR 0010 in part) | M2-09.T1 | Proposed |

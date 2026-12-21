@@ -9,7 +9,7 @@
     "capability": { "description": "The capability declared.", "const": "repository" },
     "contract": { "description": "The capability contract's format and major version that the adapter meets.", "const": "repository/1" },
     "operations": {
-      "description": "Every operation the adapter offers. The ten of this version are required. A later minor version may add optional operations, which an adapter that offers them lists here; the core calls only operations listed.",
+      "description": "Every operation the adapter offers. The ten of this version are required. Optional operations, such as purge, are listed by an adapter that offers them; the core calls only operations listed.",
       "type": "array",
       "uniqueItems": true,
       "items": { "$ref": "#/$defs/id" },
@@ -320,6 +320,24 @@
           "type": "object",
           "required": ["from"],
           "properties": { "from": { "description": "A folder holding the neutral history format.", "$ref": "#/$defs/folder" } }
+        },
+        "purge": {
+          "description": "Optional operation (ADR 0013). Removes every text given from everything the repository keeps, history included, once the purge's Change has passed its gate.",
+          "type": "object",
+          "required": ["texts", "by", "gate", "change"],
+          "properties": {
+            "texts": {
+              "description": "Every text to remove, exactly as it was written: compared byte for byte, as UTF-8, with file contents, paths and reasons. Never written anywhere by the adapter, its logs included.",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1, "maxLength": 100000, "pattern": "\\S" }
+            },
+            "by": { "$ref": "#/$defs/actor" },
+            "gate": { "description": "The responsibility whose gate passed. The core calls purge only once it has.", "$ref": "#/$defs/id" },
+            "change": { "description": "The id of the purge's Change record.", "type": "string", "pattern": "^[0-9]{4,}$" },
+            "base": { "description": "The point the caller read from. If the accepted state has moved on since, the purge is refused.", "$ref": "#/$defs/point" }
+          }
         }
       }
     },
@@ -377,6 +395,36 @@
               "description": "Each exported point and proposal id, mapped to the id this adapter gave it. The same where the adapter could keep it.",
               "type": "object",
               "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[\\u0021-\\u007e]+$" }
+            }
+          }
+        },
+        "purge": {
+          "type": "object",
+          "required": ["point", "found", "unreached"],
+          "properties": {
+            "point": { "description": "The latest point of the accepted state after the purge. Points from before it may no longer be read.", "$ref": "#/$defs/point" },
+            "found": {
+              "description": "Where the texts were found and removed: never the texts themselves.",
+              "type": "object",
+              "required": ["files", "changes", "proposals", "paths"],
+              "properties": {
+                "files": { "description": "Files of the accepted state that held a text, by their paths after the purge.", "type": "array", "items": { "$ref": "#/$defs/path" } },
+                "changes": { "description": "How many recorded changes were rewritten.", "type": "integer", "minimum": 0 },
+                "proposals": { "description": "How many proposals were rewritten, whatever their state.", "type": "integer", "minimum": 0 },
+                "paths": { "description": "How many paths, at any point, held a text and were renamed.", "type": "integer", "minimum": 0 }
+              }
+            },
+            "unreached": {
+              "description": "Each place the adapter knows of that may still hold a text, and what can be done about it. Empty only when the adapter reached every copy it keeps or knows of. The core raises each as an informer.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["place", "options"],
+                "properties": {
+                  "place": { "description": "The place, in plain words, never quoting a text.", "$ref": "#/$defs/line" },
+                  "options": { "description": "What can be done, each in plain words.", "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/text" } }
+                }
+              }
             }
           }
         }
