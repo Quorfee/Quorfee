@@ -323,10 +323,12 @@ class ProvisioningThroughAnAdapter(unittest.TestCase):
                 for app in (suite / "apps" / "first-app", other):
                     code, output = self.run_json("update", "--apply", "0001", "--repository", str(app), *flags)
                     self.assertEqual([p["code"] for p in output["problems"]], ["not-approved"], output)
-                    code, output = self.run_json(
-                        "change", "--approve", "0001", "--by", "Sam Example", "--repository", str(app)
-                    )
+                    approve = ("change", "--approve", "0001", "--repository", str(app))
+                    code, output = self.run_json(*approve, "--by", "Sam Example", "--adapters", str(root / "none"))
+                    self.assertEqual([p["code"] for p in output["problems"]], ["adapter-not-installed"], output)
+                    code, output = self.run_json(*approve, *flags)
                     self.assertEqual(code, 0, output)
+                    self.assertTrue(any("through the repository adapter" in n for n in output["notices"]), output)
                     code, output = self.run_json("update", "--apply", "0001", "--repository", str(app), *flags)
                     self.assertEqual((code, output["app"]["suiteVersion"]), (0, "0.2.0"), output)
 

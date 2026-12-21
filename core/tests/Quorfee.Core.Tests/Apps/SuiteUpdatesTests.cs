@@ -76,8 +76,9 @@ public sealed class SuiteUpdatesTests : IDisposable
             Assert.Contains("would add 1 rule (be-kind)", File.ReadAllText(Path.Combine(root, change.Path)), StringComparison.Ordinal);
         }
 
-        Assert.Equal("Offer suite version 0.2.0 to first-app, as Change 0001.", memory.History(suite.Root)[^1].Why);
-        Assert.Equal("Offer suite version 0.2.0 to second-app, as Change 0001.", memory.History(standalone)[^1].Why);
+        Assert.Equal("Propose Change 0001: Take suite version 0.2.0 of example-suite", memory.History(suite.Root)[^1].Why);
+        Assert.Equal("Propose Change 0001: Take suite version 0.2.0 of example-suite", memory.History(standalone)[^1].Why);
+        Assert.Contains("apps/first-app/decisions/log.jsonl", memory.History(suite.Root)[^1].Paths);
 
         var again = SuiteUpdates.Offer(suite, Sam);
         Assert.Equal(SuiteOutcome.Unchanged, again.Outcome);
@@ -93,7 +94,7 @@ public sealed class SuiteUpdatesTests : IDisposable
         Assert.Equal("not-approved", Assert.Single(SuiteUpdates.Apply(inside, "0001", [adapter], Sam).Problems).Code);
         foreach (var root in new[] { inside, standalone })
         {
-            Assert.Equal(SuiteOutcome.Done, new ChangeControl(root) { CatalogueRoot = SuiteUpdates.CatalogueRootFor(root) }.Decide("0001", "approved", "Sam Example").Outcome);
+            Assert.Equal(SuiteOutcome.Done, StepRecorders.Control(root, [adapter], out _)!.Decide("0001", "approved", "Sam Example").Outcome);
             var applied = SuiteUpdates.Apply(root, "0001", [adapter], Sam);
             Assert.Equal(SuiteOutcome.Done, applied.Outcome);
             Assert.Equal("0.2.0", applied.App!.SuiteVersion);
@@ -106,9 +107,12 @@ public sealed class SuiteUpdatesTests : IDisposable
         Assert.True(check.IsValid, string.Join("; ", check.Problems));
         Assert.Equal("0.2.0", check.Stamp!.SuiteVersion);
         Assert.Contains(check.Stamp.Files, f => f.Path == "rules/be-kind.md");
-        var last = memory.History(standalone)[^1];
+        var (approved, last) = (memory.History(standalone)[^2], memory.History(standalone)[^1]);
+        Assert.Equal("Approve Change 0001: Take suite version 0.2.0 of example-suite", approved.Why);
+        Assert.Contains("decisions/log.jsonl", approved.Paths);
+        Assert.Contains("app.md", approved.Paths);
         Assert.Equal("Take suite version 0.2.0 of example-suite in Second App, as Change 0001 approved.", last.Why);
-        Assert.Contains("decisions/log.jsonl", last.Paths);
+        Assert.DoesNotContain("decisions/log.jsonl", last.Paths);
         Assert.Contains(".quorfee/inherited/rules/be-kind.md", last.Paths);
         Assert.All(suite.Status().Apps, a => Assert.Equal(("0.2.0", (string?)null), (a.SuiteVersion, a.Update)));
     }

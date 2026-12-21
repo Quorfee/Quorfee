@@ -400,8 +400,13 @@ internal static class CliApp
 
     private static Result Change(CommandLine line, CliEnvironment env)
     {
-        var root = RepositoryOf(line, env);
-        var control = new ChangeControl(root) { CatalogueRoot = SuiteUpdates.CatalogueRootFor(root) };
+        var found = new List<string>();
+        var control = StepRecorders.Control(RepositoryOf(line, env), InstalledAdapters.Find(AdaptersOf(line, env), found), out var refusal);
+        if (control is null)
+        {
+            return new Result("change", CliOutcome.Refused) { Problems = [refusal!], Notices = found };
+        }
+
         ChangeResult step;
         if (line.Has("propose"))
         {
@@ -442,14 +447,19 @@ internal static class CliApp
         {
             Change = step.Change,
             Problems = step.Problems,
-            Notices = step.Notices,
+            Notices = [.. found, .. step.Notices],
         };
     }
 
     private static Result Decision(CommandLine line, CliEnvironment env)
     {
-        var root = RepositoryOf(line, env);
-        var control = new ChangeControl(root) { CatalogueRoot = SuiteUpdates.CatalogueRootFor(root) };
+        var found = new List<string>();
+        var control = StepRecorders.Control(RepositoryOf(line, env), InstalledAdapters.Find(AdaptersOf(line, env), found), out var refusal);
+        if (control is null)
+        {
+            return new Result("decision", CliOutcome.Refused) { Problems = [refusal!], Notices = found };
+        }
+
         DecisionResult step;
         if (line.Has("propose"))
         {
@@ -482,7 +492,7 @@ internal static class CliApp
         {
             Decision = step.Decision,
             Problems = step.Problems,
-            Notices = step.Notices,
+            Notices = [.. found, .. step.Notices],
         };
     }
 

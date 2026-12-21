@@ -87,6 +87,6 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 2. **A hash chain, not signatures.** It shows tampering with nothing but SHA-256 and the repository's own history, so it needs no keys and no paid service ([ETHOS.md](../../ETHOS.md)). Signing entries could be added later as a new optional field in a new major version.
 3. **One log for Changes and decisions**, so one chain covers every governance step in the repository.
 4. **Record hashes read CRLF as LF**, so a record checked out on Windows with CRLF line endings still matches.
-5. **A step's entry and the record's change are made together**, in the same commit, by M2-06.T2's commands.
+5. **A step's entry and the record's change are made together**, in the same commit, by M2-06.T2's commands. *Amended by M2-07.T5:* the commands now record them as one change through the suite's repository adapter, and an approved Change's files with them ([command line contract](../cli/README.md)).
 6. **Ids are numbers**, as for Changes ([change contract](../change/README.md), decision 1).
 7. **Where an app keeps its log is open.** ADR 0009 gives an app `changes/` but no `decisions/`. This contract proposes `decisions/log.jsonl` in an app too, with any app-level decision records beside it; that needs ADR 0009 amended through a Change (see the pull request's informers).
