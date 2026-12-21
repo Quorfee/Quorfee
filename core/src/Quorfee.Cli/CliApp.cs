@@ -1079,6 +1079,8 @@ internal static class CliApp
           --builds-on <text>       What the Change follows from. Give it once for each.
           --body <file>            A Markdown file holding the record's body. Default: a
                                    short body made from the title, why and affects.
+          --adapters <folder>      Where the installed adapters are, as for init. Each step
+                                   is recorded through the suite's repository adapter.
 
         decision flags (exactly one of --propose, --accept or --reject):
           --propose                Propose a decision. Needs --title, --gate and --by.
@@ -1094,6 +1096,7 @@ internal static class CliApp
                                    it once for each.
           --body <file>            A Markdown file holding the record's body. Default: a
                                    short body made from the title.
+          --adapters <folder>      Where the installed adapters are, as for init.
 
         log flags:
           --record <kind>          Only entries for change or decision records.
