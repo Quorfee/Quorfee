@@ -7,8 +7,8 @@
 The capability's contract tests (M2-07.V1) drive this adapter through the contract alone.
 These check the mapping onto git that the contract can't see: the owner's checked-out files follow the accepted
 state, an edit the owner hasn't recorded is never overwritten, a commit made with git directly reads as a person's
-change, proposals stay off the accepted branch, the owner's git settings aren't used, and a path into .git is
-refused.
+change, proposals stay off the accepted branch, the owner's git settings aren't used, a path into .git is
+refused, and a purge leaves no object, reflog or remote-tracking ref in .git that holds what it purged (M2-09.T3).
 
 Needs git on the PATH. Run: python -m unittest adapters/repository/git/test_adapter.py
 """
@@ -156,6 +156,55 @@ class GitAdapterTests(unittest.TestCase):
         out.mkdir()
         (out / "something").write_text("x")
         self.call("export", {"to": str(out)}, expect="refused")
+
+    def purge_story(self, sentence: str) -> dict:
+        self.call("record", {"by": SAM, "why": "Start.", "files": [write("suite.md", "one\n")]})
+        self.call("record", {"by": SAM, "why": f"Note {sentence}.", "files": [write("notes.md", f"{sentence}\n")]})
+        self.call("record", {"by": SAM, "why": "Tidy.", "files": [write("notes.md", "nothing\n")]})
+        self.call("propose", {"by": SAM, "why": "Again.", "files": [write("again.md", f"said {sentence}\n")]})
+        tip = self.git("rev-parse", "HEAD")
+        return {"texts": [sentence], "by": SAM, "gate": "approve-suite-change", "change": "0001", "base": tip}
+
+    def test_a_purge_leaves_nothing_in_git_that_holds_the_text(self):
+        sentence = "the riverside office closes next spring"
+        request = self.purge_story(sentence)
+        # A remote's copy, as a clone or a push would leave it, and the reflogs git keeps of every move.
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("config", "remote.origin.url", str(self.folder.parent / "elsewhere.git"))
+        # Two stash entries, the older one holding the text: both are kept, rewritten.
+        for i, body in enumerate([f"{sentence}\n", "plain\n"]):
+            (self.folder / "notes.md").write_text(body)
+            self.git(
+                "-c", "user.name=Sam", "-c", "user.email=sam@example.invalid", "stash", "push", "-q", "-m", f"wip {i}"
+            )
+        result = self.call("purge", request)
+        self.assertEqual(result["found"]["changes"], 1)
+        self.assertEqual(result["found"]["proposals"], 1)
+        self.assertIn("origin", result["unreached"][0]["place"])
+        self.assertEqual(self.git("for-each-ref", "refs/remotes/"), "")
+        self.assertEqual(result["point"], self.git("rev-parse", "HEAD"))
+        self.assertEqual((self.folder / "notes.md").read_text(), "nothing\n")
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        self.assertEqual(len(self.git("stash", "list").splitlines()), 2)
+        self.assertIn("[purged]", self.git("stash", "show", "-p", "stash@{1}"))
+        everything = subprocess.run(
+            ["git", "cat-file", "--batch-all-objects", "--batch"], cwd=self.folder, capture_output=True, check=True
+        ).stdout
+        self.assertNotIn(sentence.encode(), everything)
+        self.assertIn(b"Note [purged].", everything)
+        for log in (self.folder / ".git").rglob("*"):
+            if log.is_file() and not log.name.endswith((".pack", ".idx")):
+                self.assertNotIn(sentence.encode(), log.read_bytes(), log)
+
+    def test_a_purge_from_an_old_reading_or_that_would_join_two_paths_changes_nothing(self):
+        request = self.purge_story("old site")
+        before = self.git("rev-parse", "HEAD")
+        self.call("purge", {**request, "base": self.git("rev-parse", "HEAD~1")}, expect="refused")
+        self.call(
+            "record", {"by": SAM, "why": "Two.", "files": [write("old site.md", "a\n"), write("purged.md", "b\n")]}
+        )
+        self.call("purge", {**request, "base": self.git("rev-parse", "HEAD")}, expect="needs-choice")
+        self.assertEqual(self.git("rev-parse", "HEAD~1"), before)
 
 
 if __name__ == "__main__":

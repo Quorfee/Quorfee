@@ -1,13 +1,13 @@
 # Repository adapter: git
 
-The reference adapter for the repository capability ([contract](../../../contracts/capabilities/repository/README.md), `repository/1`; [ADR 0010](../../../decisions/0010-repository-capability.md)). Feature M2-07, Task M2-07.T3.
+The reference adapter for the repository capability ([contract](../../../contracts/capabilities/repository/README.md), `repository/1`; [ADR 0010](../../../decisions/0010-repository-capability.md)). Feature M2-07, Task M2-07.T3; `purge` by M2-09.T3 (Quorfee/Quorfee#285).
 
 It keeps a suite or app repository with git, on the owner's own machine: free, offline, and nothing to buy (M2-07.R2). It is a proof that the capability can be met by wrapping existing tooling, not a default: the core binds to the capability and never names git, and the capability's contract tests run it beside a test-only adapter with no version control at all (M2-07.V1).
 
 | File | What it is |
 |---|---|
 | [`adapter.py`](adapter.py) | The adapter: one process per operation, as [ADR 0003](../../../decisions/0003-adapter-mechanism.md) decides. A JSON request on standard input, a JSON response on standard output, run in the repository's folder |
-| [`repository.json`](repository.json) | Its declaration: the contract it meets, all ten operations, where it runs and its limits. The adapter manifest holds it from M4-03 on |
+| [`repository.json`](repository.json) | Its declaration: the contract it meets, all ten operations and the optional `purge`, where it runs and its limits. The adapter manifest holds it from M4-03 on |
 | [`test_adapter.py`](test_adapter.py) | Its own tests, of what only git shows. CI's Test job runs them |
 
 The capability's contract tests, which live with Quorfee's other conformance tests, drive it through the contract alone; CI runs them against this adapter on Linux, and on each native target (Windows, macOS and Linux, x64 and Arm).
@@ -34,6 +34,7 @@ echo '{"protocol":"1.0","capability":"repository","operation":"history","input":
 | `history` | The commits reachable from the accepted state, newest first. A proposal's own commit isn't listed: its merge is the recorded change |
 | `access` | `none`: anyone who can reach the folder can read and change all of it. A grant or revoke stops with an informer |
 | `export`, `import` | The neutral history format, `repository-history/1`. Import rebuilds the commits, with their actors, times and parents, and the proposals in their states |
+| `purge` | Every commit, tree, blob and annotated tag reachable from the repository's refs is rewritten with each text replaced: `[purged]` in content and messages, `purged` in a file or folder name. Every branch, tag and `refs/quorfee/` ref moves to its rewritten commit, the checked-out files move with the accepted branch, and then the reflogs are expired and unreachable objects pruned, so nothing in `.git` gives a text back. Remote-tracking refs are removed, and each remote is named as unreached |
 
 ## Decisions made beyond the requirements
 
@@ -47,3 +48,7 @@ Recorded so the next change reads them rather than re-deciding them:
 6. **Actors and acceptances travel in trailers, as JSON.** git names an author and a committer, not an AI role with its provider and model, nor a gate. Trailers keep them in the commit itself, so they are shared, exported and survive a copy of the repository. The author name is still readable to git's own tools: a person's name, or `role (provider, model)`.
 7. **`history-alterable` is `true`.** Anyone with the folder can rewrite git's history, so the decision log's hash chain, not the repository, is what shows tampering (contract, "Limits and informers").
 8. **Files are kept byte for byte; file modes and links aren't.** Every file is recorded as a regular file with exactly the bytes given, line endings included. A commit made outside Quorfee with a link or an executable bit is read by its content; `largest-file-bytes` is 100 MB, past which git, and most hosts, handle files poorly.
+9. **A purge rewrites every ref, not only the accepted branch** (M2-09.T3), since a proposal, a tag, a stash or another branch keeps the old commits, and with them the text, as long as it points at them. Only what held a text, and what comes after it, gets a new id; an object holding none keeps its own. A commit's or tag's signature can't sign the rewritten object, so it is dropped.
+10. **Remote-tracking refs are removed by a purge, never rewritten.** Rewritten, they would say the remote's copy was purged, and a later push would find nothing to send. Removed, the next fetch shows the remote as it really is. Each remote is named in `unreached`, with what can be done: push everything again with `--force` and ask the hosting service to clear its caches, or replace the remote repository.
+11. **A purge expires every reflog and prunes at once.** The one reflog that holds the owner's work is `git stash`'s, whose entries but the latest live only there, so its whole list is rewritten and put back in order, each message purged too.
+12. **A purge passes the texts to git only on standard input**, never as an argument, so they never reach a process list or a log. A text is also matched in the form JSON gives it inside a trailer, so a withdrawal's reason is purged too.
