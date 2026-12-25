@@ -199,24 +199,25 @@ class PurgingRevealedInformation(unittest.TestCase):
 
     def test_v3_an_adapter_that_cant_purge_history_raises_an_informer(self):
         adapters = self.adapters(purges=False)
-        secret = "PASS" + "WORD=correct-horse-battery-staple"
-        suite = self.suite(adapters, f"the shared login is {secret} for everyone")
+        # A made-up login, split so secret scanners see no credential: what a purge of one must say.
+        leaked = "PASS" + "WORD=correct-horse-battery-staple"
+        suite = self.suite(adapters, f"the shared login is {leaked} for everyone")
         flags = ("--repository", str(suite), "--adapters", str(adapters), "--by", "Sam Example")
         code, output = self.run_json(
-            "purge", "--propose", "--kind", "credential", "--described", "a shared login", *flags, given=secret
+            "purge", "--propose", "--kind", "credential", "--described", "a shared login", *flags, given=leaked
         )
         self.assertEqual(code, 0, output)
         self.run_json("change", "--approve", output["change"]["id"], *flags)
-        code, output = self.run_json("purge", "--apply", output["change"]["id"], *flags, given=secret)
+        code, output = self.run_json("purge", "--apply", output["change"]["id"], *flags, given=leaked)
         self.assertEqual((code, output["outcome"]), (0, "done"), output)
-        self.assertNotIn(secret, (suite / "ideas" / "next-year.md").read_text(encoding="utf-8"))
+        self.assertNotIn(leaked, (suite / "ideas" / "next-year.md").read_text(encoding="utf-8"))
         summaries = " ".join(i["summary"] for i in output["informers"])
         self.assertIn("history", summaries)
         self.assertIn("replace", summaries.lower())
         for informer in output["informers"]:
             self.assertGreaterEqual(len(informer["options"]), 2)
         for out in self.outputs:
-            self.assertNotIn(secret, out)
+            self.assertNotIn(leaked, out)
 
 
 if __name__ == "__main__":
