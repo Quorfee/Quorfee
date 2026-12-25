@@ -2,9 +2,12 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
+using System.Text;
 using Quorfee.Core.Interview;
+using Quorfee.Core.Repositories;
 using Quorfee.Core.Suites;
 using Quorfee.Core.Tests.Bundles;
+using Quorfee.Core.Tests.Repositories;
 
 namespace Quorfee.Core.Tests.Interview;
 
@@ -148,12 +151,133 @@ public sealed class SetupInterviewTests : IDisposable
             ("owner-type", Reply.Choose("individual")),
             ("form-factors", Reply.Choose("web")),
             ("look-and-feel", Reply.Skip));
-        var started = new SetupInterview(asker, NothingInstalled.Instance, NothingInstalled.Instance).Start(root);
+        // Another repository adapter is installed, yet the question isn't asked: choosing another is a Change.
+        var installed = new TestCatalogue(TestCatalogue.Adapter("example/other", "repository", ["free", "runs-locally"]));
+        var started = new SetupInterview(asker, installed, NothingInstalled.Instance).Start(root);
 
+        asker.AssertFinished();
         Assert.Equal(ProfileState.SetUp, started.State);
+        Assert.DoesNotContain(started.Notices, n => n.Contains("No adapter for repository", StringComparison.Ordinal));
+        Assert.DoesNotContain(asker.Told, n => n.Contains("Where should I keep your apps?", StringComparison.Ordinal));
+        Assert.Contains(
+            "The suite repository was made with example/local, so it stays the profile's repository adapter, and I didn't ask \"Where should I keep your apps?\". Choosing another is a Change that moves the whole history.",
+            started.Notices);
         var profile = File.ReadAllText(Path.Combine(root, "profile.md"));
         Assert.Contains("interview: \"setup\"\n", profile, StringComparison.Ordinal);
         Assert.Contains("adapters:\n  repository: \"example/local\"\n", profile, StringComparison.Ordinal);
         Assert.DoesNotContain("\"app-repository\"", profile, StringComparison.Ordinal);
+    }
+
+    private static ScriptedAsker Individual() => new(
+        ("owner-type", Reply.Choose("individual")),
+        ("form-factors", Reply.Choose("web")),
+        ("look-and-feel", Reply.Skip));
+
+    // A suite made through a repository adapter by init with no one to ask, as an AI tool makes one.
+    private (string Root, MemoryRepository Program, InstalledAdapter Adapter) Provisioned()
+    {
+        var program = new MemoryRepository();
+        var adapter = program.Installed();
+        var root = scratch.Make("recorded");
+        var made = new SuiteRepository(root, [adapter]).Init(ReleaseWithInterview(scratch), "Recorded", "recorded", new PlaceholderProfileInterview(), adapter, RepositoryActor.Person("Sam Example"));
+        Assert.Equal(SuiteOutcome.Done, made.Outcome);
+        return (root, program, adapter);
+    }
+
+    // M2-01.T4: quorfee interview, run later, records the profile through the suite's repository adapter, as init does.
+    [Fact]
+    public void A_later_interview_records_the_profile_through_the_bound_adapter()
+    {
+        var (root, program, adapter) = Provisioned();
+
+        var report = new SuiteRepository(root, [adapter]).AnswerInterview(new SetupInterview(Individual(), NothingInstalled.Instance, NothingInstalled.Instance), RepositoryActor.Person("Sam Example"));
+
+        Assert.Equal(SuiteOutcome.Done, report.Outcome);
+        Assert.Equal(ProfileState.SetUp, report.Profile);
+        var history = program.History(root);
+        Assert.Equal(2, history.Count);
+        Assert.Equal(["profile.md"], history[1].Paths);
+        Assert.Equal("Sam Example", history[1].By["name"]!.GetValue<string>());
+        Assert.Equal(File.ReadAllText(Path.Combine(root, "profile.md")), Encoding.UTF8.GetString(history[1].State["profile.md"]));
+        Assert.Contains("interview: \"setup\"\n", File.ReadAllText(Path.Combine(root, "profile.md")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_profile_the_adapter_cant_record_is_put_back_as_it_was()
+    {
+        var (root, program, adapter) = Provisioned();
+        var before = File.ReadAllText(Path.Combine(root, "profile.md"));
+        program.Refuse["record"] = 1;
+
+        var report = new SuiteRepository(root, [adapter]).AnswerInterview(new SetupInterview(Individual(), NothingInstalled.Instance, NothingInstalled.Instance), RepositoryActor.Person("Sam Example"));
+
+        Assert.Equal(SuiteOutcome.Failed, report.Outcome);
+        Assert.Equal("repository-failed", Assert.Single(report.Problems).Code);
+        Assert.Equal(before, File.ReadAllText(Path.Combine(root, "profile.md")));
+        Assert.Single(program.History(root));
+    }
+
+    [Fact]
+    public void With_the_bound_adapter_not_installed_the_interview_asks_nothing()
+    {
+        var (root, _, _) = Provisioned();
+        var before = File.ReadAllText(Path.Combine(root, "profile.md"));
+        var asker = new ScriptedAsker();
+
+        var report = new SuiteRepository(root, []).AnswerInterview(new SetupInterview(asker, NothingInstalled.Instance, NothingInstalled.Instance), RepositoryActor.Person("Sam Example"));
+
+        Assert.Equal(SuiteOutcome.Refused, report.Outcome);
+        Assert.Equal("adapter-not-installed", Assert.Single(report.Problems).Code);
+        Assert.Empty(asker.Asked);
+        Assert.Equal(before, File.ReadAllText(Path.Combine(root, "profile.md")));
+    }
+
+    [Fact]
+    public void In_a_plain_folder_the_profile_is_written_with_nothing_to_record_it()
+    {
+        var root = scratch.Make("plain");
+        new SuiteRepository(root).Init(ReleaseWithInterview(scratch), "Plain", "plain", new PlaceholderProfileInterview());
+
+        var report = new SuiteRepository(root, []).AnswerInterview(new SetupInterview(Individual(), NothingInstalled.Instance, NothingInstalled.Instance), RepositoryActor.Person("Sam Example"));
+
+        Assert.Equal(SuiteOutcome.Done, report.Outcome);
+        Assert.Equal(ProfileState.SetUp, report.Profile);
+    }
+
+    // Interview contract, decision 11: in a suite made as a plain folder, choosing an installed repository adapter
+    // provisions the suite repository through it, as init would have.
+    [Fact]
+    public void Choosing_a_repository_adapter_in_a_plain_folder_provisions_the_suite_through_it()
+    {
+        var root = scratch.Make("plain-then-kept");
+        new SuiteRepository(root).Init(ReleaseWithInterview(scratch), "Plain", "plain", new PlaceholderProfileInterview());
+        var program = new MemoryRepository();
+        var installed = new List<InstalledAdapter> { program.Installed() };
+        var asker = new ScriptedAsker(
+            ("owner-type", Reply.Choose("individual")),
+            ("app-repository", Reply.Choose("example/memory")),
+            ("form-factors", Reply.Choose("web")),
+            ("look-and-feel", Reply.Skip));
+
+        var report = new SuiteRepository(root, installed).AnswerInterview(new SetupInterview(asker, new InstalledRepositoryAdapters(installed), NothingInstalled.Instance), RepositoryActor.Person("Sam Example"));
+
+        asker.AssertFinished();
+        Assert.Equal(SuiteOutcome.Done, report.Outcome);
+        Assert.Equal("example/memory", report.RepositoryAdapter?.Id);
+        Assert.Contains(report.Notices, n => n.Contains("from now on", StringComparison.Ordinal));
+        var first = Assert.Single(program.History(root));
+        Assert.Contains("profile.md", first.Paths);
+        Assert.Contains("suite.md", first.Paths);
+        Assert.Equal(["Example memory"], asker.Asked.Single(p => p.QuestionId == "app-repository").Options.Select(o => o.Label));
+    }
+
+    [Fact]
+    public void The_installed_repository_adapters_are_offered_only_for_the_repository_with_their_traits()
+    {
+        var catalogue = new InstalledRepositoryAdapters([new MemoryRepository().Installed()]);
+        var offered = Assert.Single(catalogue.Installed("repository"));
+        Assert.Equal("example/memory", offered.Id);
+        Assert.True(offered.Traits.SetEquals(["free", "runs-locally"]));
+        Assert.Empty(catalogue.Installed("hosting"));
     }
 }

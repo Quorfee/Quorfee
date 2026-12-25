@@ -252,6 +252,55 @@ public sealed class InterviewEngineTests
         Assert.Equal(["everywhere"], asker.Asked.Single(p => p.QuestionId == "framework").Options.Select(o => o.Id));
     }
 
+    // M2-01.T4: a capability the suite already binds is neither asked nor reported as having nothing installed, and
+    // later questions that must be compatible with it are filtered by it.
+    [Fact]
+    public void A_bound_capability_is_not_asked_and_filters_later_questions()
+    {
+        var installed = new TestCatalogue(
+            TestCatalogue.Adapter("a/hosting", "hosting"),
+            TestCatalogue.Adapter("b/hosting", "hosting"),
+            TestCatalogue.Adapter("a/storage", "storage", worksWith: ["a/hosting"]),
+            TestCatalogue.Adapter("b/storage", "storage", worksWith: ["b/hosting"]));
+        var asker = new ScriptedAsker(
+            ("owner-type", Reply.Choose("individual")),
+            ("form-factors", Reply.Choose("web")),
+            ("data-format", Reply.Choose("b/storage")),
+            ("look-and-feel", Reply.Skip));
+
+        var record = new InterviewEngine(installed, NothingInstalled.Instance).Run(
+            SetupFlow(), asker, new Dictionary<string, string> { ["repository"] = "example/local", ["hosting"] = "b/hosting" });
+
+        asker.AssertFinished();
+        Assert.DoesNotContain("app-repository", record.Asked);
+        Assert.DoesNotContain("data-location", record.Asked);
+        Assert.DoesNotContain("app-repository", record.AskLater);
+        Assert.DoesNotContain(record.Notices, n => n.Contains("Where should I keep your apps?", StringComparison.Ordinal));
+        Assert.Equal(["b/storage"], asker.Asked.Single(p => p.QuestionId == "data-format").Options.Select(o => o.Id));
+    }
+
+    // M2-01.T4: the earlier answers are named as the reason only when an adapter is installed but none works with them.
+    [Fact]
+    public void The_notice_names_earlier_answers_only_when_they_are_the_reason()
+    {
+        var none = new ScriptedAsker(("owner-type", Reply.Choose("individual")), ("form-factors", Reply.Choose("web")), ("look-and-feel", Reply.Skip));
+        new InterviewEngine(NothingInstalled.Instance, NothingInstalled.Instance).Run(SetupFlow(), none);
+        var format = none.Told.Single(t => t.Contains("storage", StringComparison.Ordinal));
+        Assert.Contains("No adapter for storage is installed, so", format, StringComparison.Ordinal);
+        Assert.DoesNotContain("earlier answers", format, StringComparison.Ordinal);
+
+        foreach (var (installed, expected) in new[]
+        {
+            (new TestCatalogue(TestCatalogue.Adapter("a/storage", "storage", worksWith: ["a/hosting"])), "The installed adapter for storage doesn't work with your earlier answers"),
+            (new TestCatalogue(TestCatalogue.Adapter("a/storage", "storage", worksWith: ["a/hosting"]), TestCatalogue.Adapter("c/storage", "storage", worksWith: ["c/hosting"])), "None of the 2 installed adapters for storage works with your earlier answers"),
+        })
+        {
+            var asker = new ScriptedAsker(("owner-type", Reply.Choose("individual")), ("form-factors", Reply.Choose("web")), ("look-and-feel", Reply.Skip));
+            new InterviewEngine(installed, NothingInstalled.Instance).Run(SetupFlow(), asker, new Dictionary<string, string> { ["hosting"] = "b/hosting" });
+            Assert.Contains(asker.Told, t => t.Contains(expected, StringComparison.Ordinal));
+        }
+    }
+
     [Fact]
     public void Choosing_several_form_factors_advises_starting_with_one_without_picking_it()
     {

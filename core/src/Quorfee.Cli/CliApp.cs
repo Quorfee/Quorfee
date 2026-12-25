@@ -178,7 +178,7 @@ internal static class CliApp
         }
 
         var by = RepositoryActor.Person(line.Value("by") ?? Environment.UserName);
-        var report = repository.Init(bundle, name, id, InterviewFor(line, env), adapter, by);
+        var report = repository.Init(bundle, name, id, InterviewFor(line, env, installed), adapter, by);
         return From("init", report with { Notices = report.Outcome == SuiteOutcome.Done ? [.. notices, .. report.Notices] : report.Notices }) with { Repository = repository.Root };
     }
 
@@ -282,16 +282,18 @@ internal static class CliApp
     };
 
     // The setup interview asks questions, so it runs only when the command may ask. Otherwise the placeholder is
-    // written, and quorfee interview runs the interview later. Until the adapter manifest (M4-03) and the workflow
-    // patterns (M3-03) land, nothing can be installed, so those questions are left to ask later, and the person is
-    // told why.
-    private static IProfileInterview InterviewFor(CommandLine line, CliEnvironment env) => CanAsk(line, env)
-        ? new SetupInterview(new ConsoleAsker(env.In, env.Error), NothingInstalled.Instance, NothingInstalled.Instance)
+    // written, and quorfee interview runs the interview later. The repository adapters installed beside quorfee are
+    // offered for the repository; until the adapter manifest (M4-03.T2) and the workflow patterns (M3-03.T2) land,
+    // nothing else can be installed, so those questions are left to ask later, and the person is told why
+    // (interview contract, decision 11).
+    private static IProfileInterview InterviewFor(CommandLine line, CliEnvironment env, IReadOnlyList<InstalledAdapter> installed) => CanAsk(line, env)
+        ? new SetupInterview(new ConsoleAsker(env.In, env.Error), new InstalledRepositoryAdapters(installed), NothingInstalled.Instance)
         : new PlaceholderProfileInterview();
 
     private static Result Interview(CommandLine line, CliEnvironment env)
     {
-        var repository = new SuiteRepository(RepositoryOf(line, env));
+        var found = new List<string>();
+        var repository = new SuiteRepository(RepositoryOf(line, env), InstalledAdapters.Find(AdaptersOf(line, env), found));
         var status = repository.Status();
         if (status.Outcome != SuiteOutcome.Done)
         {
@@ -313,9 +315,9 @@ internal static class CliApp
             return From("interview", repository.Report(SuiteOutcome.Refused, null, [new("needs-a-terminal", null, "The setup interview asks questions, so it needs a terminal. Run quorfee interview in a terminal, without --non-interactive.")], []));
         }
 
-        var started = InterviewFor(line, env).Start(repository.Root);
-        var outcome = started.State == ProfileState.SetUp ? SuiteOutcome.Done : SuiteOutcome.Unchanged;
-        return From("interview", repository.Report(outcome, null, [], started.State == ProfileState.SetUp ? started.Notices : [.. started.Notices, SuiteRepository.ProfileNotSetUp]));
+        var by = RepositoryActor.Person(line.Value("by") ?? Environment.UserName);
+        var report = repository.AnswerInterview(InterviewFor(line, env, repository.Installed), by);
+        return From("interview", report with { Notices = report.Outcome == SuiteOutcome.Done ? [.. found, .. report.Notices] : report.Notices });
     }
 
     private static Result Status(CommandLine line, CliEnvironment env)
@@ -1058,7 +1060,8 @@ internal static class CliApp
                      it all through the suite's repository adapter. With --app, make an
                      app inside the suite, or a standalone app repository with --suite.
           interview  Answer the setup interview, which writes profile.md, in a suite
-                     whose profile isn't set up yet. Needs a terminal.
+                     whose profile isn't set up yet, and record it through the suite's
+                     repository adapter. Needs a terminal.
           status     Say what is in a suite repository, and whether it is valid. Changes nothing.
           export     Export the whole suite repository, history included, in the neutral
                      history format. Changes nothing in the repository.
@@ -1107,6 +1110,11 @@ internal static class CliApp
                                    or, with --suite, a standalone app repository at
                                    --repository. --name, --id and --by are the app's.
           --suite <folder>         With --app: the suite a standalone app inherits from.
+
+        interview flags:
+          --adapters <folder>      Where the installed adapters are, as for init.
+          --by <text>              Who answers, recorded as the change's author.
+                                   Default: your account's name.
 
         export flags:
           --to <folder>            The empty folder to export into. Needed.

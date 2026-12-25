@@ -40,8 +40,10 @@ def canonical(value) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 
-def write_release(folder: Path, version: str, bundle_id: str = "quorfee", extra: str = "") -> Path:
-    """A small, valid bundle release, made exactly as the bundle contract says."""
+def write_release(
+    folder: Path, version: str, bundle_id: str = "quorfee", extra: str = "", more: dict[str, str] | None = None
+) -> Path:
+    """A small, valid bundle release, made exactly as the bundle contract says, holding `more` files too."""
     # Paths are joined here, not written whole: the bundle's folder names stand for folders in a bundle, never
     # for Quorfee's own areas, which conformance tests don't depend on (ADR 0008).
     files = {
@@ -50,6 +52,7 @@ def write_release(folder: Path, version: str, bundle_id: str = "quorfee", extra:
         "/".join(("skills", "example-skill", "skill.md")): "# Example skill\n",
         "/".join(("workflows", "example-workflow.md")): "# Example workflow\n",
         "/".join(("templates", "example-template.md")): "# Example template\n",
+        **(more or {}),
     }
     listed = []
     for path in sorted(files, key=lambda p: p.encode("utf-8")):
