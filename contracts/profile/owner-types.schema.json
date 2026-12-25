@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:quorfee:contract:owner-types/1",
+  "title": "Quorfee owner-type catalogue",
+  "description": "The owner types a profile may name, format owner-types/1, with the catalogue's own version. A new owner type is added by a new version of the catalogue, through a Change, with no change to the core or to the profile's schema (M2-02.R3). The rules a schema can't express are in this contract's README.md.",
+  "type": "object",
+  "required": ["format", "version", "owner-types"],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "description": "The document's own format and major version.",
+      "const": "owner-types/1"
+    },
+    "version": {
+      "description": "The catalogue's version, MAJOR.MINOR.PATCH. Adding an owner type is a minor version; retiring one, or changing what one means, is a major version.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "owner-types": {
+      "description": "The owner types, in the order an interview offers them.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "description"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The id a profile's owner-type holds.",
+            "type": "string",
+            "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$",
+            "maxLength": 64
+          },
+          "name": { "description": "Its name, in plain words.", "$ref": "#/$defs/line" },
+          "description": { "description": "Who it is for, and how it shapes the suite, in plain words.", "type": "string", "minLength": 1, "maxLength": 2000 },
+          "retired": { "description": "Present and true once it is retired: a profile already naming it stays valid, and no interview offers it.", "const": true }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "line": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]*\\S[^\\u0000-\\u001f\\u007f]*$"
+    }
+  }
+}
