@@ -34,6 +34,12 @@ public static class GovernanceJson
             w.WriteString("decidedOn", change.DecidedOn);
         }
 
+        if (change.Purge is not null)
+        {
+            w.WriteString("purge", change.Purge);
+            w.WriteString("purgeDescribed", change.PurgeDescribed);
+        }
+
         w.WriteString("gate", change.Gate);
         w.WriteStartArray("affects");
         foreach (var path in change.Affects)
@@ -114,6 +120,11 @@ public static class GovernanceJson
             w.WriteString("path", entry.Path);
             w.WriteString("event", entry.Event);
             w.WriteString("by", entry.By);
+            if (entry.Change is not null)
+            {
+                w.WriteString("change", entry.Change);
+            }
+
             if (titles.TryGetValue(entry.Path, out var title))
             {
                 w.WriteString("title", title);
@@ -127,5 +138,5 @@ public static class GovernanceJson
 
     /// <summary>One entry as a line for people: its place, time, record, step and who took it, and the record's title.</summary>
     public static string Text(LogEntry entry, IReadOnlyDictionary<string, string> titles) =>
-        $"{entry.Seq,4}  {entry.Time}  {entry.Record} {entry.Id} {entry.Event} by {entry.By}{(titles.TryGetValue(entry.Path, out var title) ? $": {title}" : "")}";
+        $"{entry.Seq,4}  {entry.Time}  {entry.Record} {entry.Id} {entry.Event}{(entry.Change is null ? "" : $" by Change {entry.Change},")} by {entry.By}{(titles.TryGetValue(entry.Path, out var title) ? $": {title}" : "")}";
 }

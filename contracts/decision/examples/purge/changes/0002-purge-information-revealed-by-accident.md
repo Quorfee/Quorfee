@@ -12,7 +12,7 @@ gate: "approve-suite-change"
 affects: ["changes/0001-plan-next-years-office-moves.md", "ideas/next-year.md"]
 purge: confidential
 purge-described: "Confidential news about the future of one of our offices, not yet told to the people who work there"
-salt: "790b60808fd825546b84ab95e4f64459"
+salt: "346e65afdc9c03fe48ff9d84855c4be3"
 ---
 
 ## What was purged

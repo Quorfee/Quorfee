@@ -367,6 +367,133 @@ def op_import(folder: Folder, i: dict) -> dict:
     return {"changes": len(doc["changes"]), "proposals": len(doc["proposals"]), "ids": ids}
 
 
+PLACEHOLDER = "[purged]"
+PATH_PLACEHOLDER = "purged"
+
+
+def op_purge(folder: Folder, i: dict) -> dict:
+    """Removes each text from everything the folder keeps (repository capability, purging rules 1 to 7).
+
+    The log and the proposals are rewritten in place, keeping every change, its parents, actor, time and order; each
+    content holding a text is kept again with the placeholder, and the old content is deleted, so nothing under
+    `.history/` can give a text back. Change and proposal ids don't change. The texts are never written anywhere.
+    """
+    if i.get("base") and i["base"] != folder.tip():
+        raise Refused("The accepted state has moved on since it was read, so this purge was made from an old reading.")
+    texts = sorted({t.encode("utf-8") for t in i["texts"] if t}, key=len, reverse=True)
+    if not texts:
+        raise Refused("A purge needs at least one text to remove.")
+
+    def clean(data: bytes, placeholder: bytes) -> bytes:
+        for t in texts:
+            data = data.replace(t, placeholder)
+        return data
+
+    def clean_text(value: str, placeholder: str = PLACEHOLDER) -> str:
+        return clean(value.encode("utf-8"), placeholder.encode("utf-8")).decode("utf-8")
+
+    renamed: dict[str, str] = {}
+    old_digests: set[str] = set()
+
+    def clean_files(files: list[dict]) -> tuple[list[dict], bool]:
+        changed = False
+        out = []
+        for f in files:
+            g = dict(f)
+            path = clean_text(f["path"], PATH_PLACEHOLDER)
+            if path != f["path"]:
+                renamed[f["path"]] = path
+                g["path"] = path
+                changed = True
+            if "sha256" in f:
+                data = folder.content(f["sha256"])
+                cleaned = clean(data, PLACEHOLDER.encode("utf-8"))
+                if cleaned != data:
+                    old_digests.add(f["sha256"])
+                    g["sha256"] = folder.keep(cleaned)
+                    changed = True
+            out.append(g)
+        return out, changed
+
+    def clean_why(entry: dict, key: str = "why") -> bool:
+        if key in entry and clean_text(entry[key]) != entry[key]:
+            entry[key] = clean_text(entry[key])
+            return True
+        return False
+
+    # Two paths a placeholder would make one are not purged (rule 4).
+    every_path = {f["path"] for c in folder.changes() for f in c["files"]}
+    every_path |= {f["path"] for p in folder.proposals().values() for f in p["files"]}
+    targets: dict[str, str] = {}
+    for path in sorted(every_path):
+        target = clean_text(path, PATH_PLACEHOLDER)
+        if target in targets and targets[target] != path or (target != path and target in every_path):
+            raise NeedsChoice(
+                [
+                    {
+                        "summary": "Purging would give two different files the same path.",
+                        "options": [
+                            {
+                                "choice": "Rename one of the files first, then purge",
+                                "consequence": "Each file keeps a path of its own after the purge.",
+                            }
+                        ],
+                        "recommended": "Rename one of the files first, then purge",
+                    }
+                ]
+            )
+        targets[target] = path
+
+    before = folder.state_at(folder.tip()) if folder.tip() else {}
+    changes, changed_count = [], 0
+    for c in folder.changes():
+        c["files"], changed = clean_files(c["files"])
+        changed = clean_why(c) or changed
+        changed_count += changed
+        changes.append(c)
+    steps, touched = [], set()
+    for step in folder.lines("proposals.jsonl"):
+        if step["step"] == "proposed":
+            proposal = step["proposal"]
+            proposal["files"], changed = clean_files(proposal["files"])
+            if clean_why(proposal) or changed:
+                touched.add(proposal["id"])
+        elif step["step"] == "withdrawn" and clean_why(step["withdrawn"]):
+            touched.add(step["id"])
+        steps.append(step)
+
+    def rewrite(name: str, entries: list[dict]) -> None:
+        text = "".join(json.dumps(e, ensure_ascii=False, sort_keys=True) + "\n" for e in entries)
+        (folder.store / name).write_text(text, encoding="utf-8", newline="\n")
+
+    if changes:
+        rewrite("log.jsonl", changes)
+    if steps:
+        rewrite("proposals.jsonl", steps)
+    still_used = {f.get("sha256") for c in changes for f in c["files"]}
+    still_used |= {f.get("sha256") for s in steps if s["step"] == "proposed" for f in s["proposal"]["files"]}
+    for digest in old_digests - still_used:
+        (folder.store / "files" / digest).unlink(missing_ok=True)
+
+    # The folder's own files follow the purged accepted state.
+    after = folder.state_at(folder.tip()) if folder.tip() else {}
+    current = []
+    for path in before:
+        if path not in after:
+            (folder.root / path).unlink(missing_ok=True)
+    for path, digest in after.items():
+        target = folder.root / path
+        if not target.exists() or target.read_bytes() != folder.content(digest):
+            current.append(path)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(folder.content(digest))
+    return {
+        "point": folder.tip(),
+        "found": {"files": sorted(current), "changes": changed_count, "proposals": len(touched), "paths": len(renamed)},
+        "unreached": [],
+    }
+
+
 HANDLERS = {
     "read": op_read,
     "history": op_history,
@@ -378,6 +505,7 @@ HANDLERS = {
     "access": op_access,
     "export": op_export,
     "import": op_import,
+    "purge": op_purge,
 }
 
 

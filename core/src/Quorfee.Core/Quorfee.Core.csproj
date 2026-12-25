@@ -16,6 +16,7 @@ SPDX-License-Identifier: MPL-2.0
     <!-- Every contract's schema is built in: the bundle contract's is the source of truth for the manifest's patterns,
          and together their $id values are the format versions this core knows (ADR 0001, rule 1). -->
     <EmbeddedResource Include="../../../contracts/*/*.schema.json" LogicalName="contracts/$([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName('%(FullPath)'))))/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../../contracts/decision/v1/decision-log.schema.json" LogicalName="contracts/decision/v1/decision-log.schema.json" />
   </ItemGroup>
 
   <ItemGroup>

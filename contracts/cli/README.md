@@ -1,7 +1,7 @@
 # The command line contract (`cli/1`)
 
 - **Status:** Proposed, with the pull request that adds it. Changed only through a Change, like every contract.
-- **Feature / Task:** M1-02 / M1-02.T1 (Quorfee/Quorfee#98); `serve` and `token` added by M1-04 / M1-04.T1 (Quorfee/Quorfee#101); `change` and `log` added by M2-06 / M2-06.T2 (Quorfee/Quorfee#106), through [Change 0015](../../changes/0015-change-and-log-commands-in-the-cli-and-tool-server-contracts.md); `decision` added by M2-06.T3 (Quorfee/Quorfee#269), through [Change 0016](../../changes/0016-decision-command-in-the-cli-contract.md); the setup interview in `init`, and `interview`, added by M2-01 / M2-01.T2 (Quorfee/Quorfee#104), through [Change 0017](../../changes/0017-setup-interview-profile-and-interview-command.md); `check` added by M2-07.T2 through [Change 0021](../../changes/0021-check-command-and-apps-in-status.md); provisioning, `export`, `init --app` and `move-app` added by M2-07.T4 (Quorfee/Quorfee#289), through [Change 0022](../../changes/0022-repository-adapters-beside-quorfee.md) and [Change 0023](../../changes/0023-apps-through-the-repository-adapter.md); `update` and what an update changes in `status` added by M2-07.T4, through [Change 0024](../../changes/0024-suite-updates-offered-to-apps.md); `change` and `decision` steps recorded through the repository adapter by M2-07.T5 (Quorfee/Quorfee#299), through [Change 0025](../../changes/0025-change-and-decision-steps-recorded-through-the-adapter.md); `move-suite`, informers from `check` and records about people found as live data added by M2-07.T6 (Quorfee/Quorfee#302), through [Change 0026](../../changes/0026-move-suite-and-informers-from-check.md); `interview` recording the profile through the repository adapter, with `--adapters` and `--by`, added by M2-01.T4 (Quorfee/Quorfee#305), through [Change 0029](../../changes/0029-interview-recorded-through-the-repository-adapter.md)
+- **Feature / Task:** M1-02 / M1-02.T1 (Quorfee/Quorfee#98); `serve` and `token` added by M1-04 / M1-04.T1 (Quorfee/Quorfee#101); `change` and `log` added by M2-06 / M2-06.T2 (Quorfee/Quorfee#106), through [Change 0015](../../changes/0015-change-and-log-commands-in-the-cli-and-tool-server-contracts.md); `decision` added by M2-06.T3 (Quorfee/Quorfee#269), through [Change 0016](../../changes/0016-decision-command-in-the-cli-contract.md); the setup interview in `init`, and `interview`, added by M2-01 / M2-01.T2 (Quorfee/Quorfee#104), through [Change 0017](../../changes/0017-setup-interview-profile-and-interview-command.md); `check` added by M2-07.T2 through [Change 0021](../../changes/0021-check-command-and-apps-in-status.md); provisioning, `export`, `init --app` and `move-app` added by M2-07.T4 (Quorfee/Quorfee#289), through [Change 0022](../../changes/0022-repository-adapters-beside-quorfee.md) and [Change 0023](../../changes/0023-apps-through-the-repository-adapter.md); `update` and what an update changes in `status` added by M2-07.T4, through [Change 0024](../../changes/0024-suite-updates-offered-to-apps.md); `change` and `decision` steps recorded through the repository adapter by M2-07.T5 (Quorfee/Quorfee#299), through [Change 0025](../../changes/0025-change-and-decision-steps-recorded-through-the-adapter.md); `move-suite`, informers from `check` and records about people found as live data added by M2-07.T6 (Quorfee/Quorfee#302), through [Change 0026](../../changes/0026-move-suite-and-informers-from-check.md); `interview` recording the profile through the repository adapter, with `--adapters` and `--by`, added by M2-01.T4 (Quorfee/Quorfee#305), through [Change 0029](../../changes/0029-interview-recorded-through-the-repository-adapter.md); `purge`, and `purged` steps in `log`, added by M2-09.T2 (Quorfee/Quorfee#284), through [Change 0028](../../changes/0028-purge-command-in-the-cli.md)
 - **Implements:** [M2-06.R1](../../backlog/features/M2-06.md#m2-06r1-every-change-to-a-profile-or-rule-is-recorded) and [M2-06.R2](../../backlog/features/M2-06.md#m2-06r2-the-decision-log-is-tamper-evident) (`change`, `log`), [M2-06.R4](../../backlog/features/M2-06.md#m2-06r4-every-governance-decision-is-recorded-in-the-decision-log) (`decision`), [M1-02.R1](../../backlog/features/M1-02.md#m1-02r1-a-project-can-be-initialised-inspected-and-upgraded-from-the-command-line-on-every-major-desktop-os), [M1-02.R2](../../backlog/features/M1-02.md#m1-02r2-every-command-can-be-automated)
 - **Drafted by:** an AI agent session, acting for the application developer role (`build-app`)
 - **Schema:** [`cli.schema.json`](cli.schema.json) (JSON Schema, draft 2020-12), for what `--json` writes. **Worked example:** [`examples/status.json`](examples/status.json)
@@ -25,6 +25,7 @@ quorfee --version
 | `check` | Checks a suite or app repository: every app against what it inherits, and no secret or live data in it. Changes nothing |
 | `move-app` | Moves an app out of the suite into a repository of its own, with its history, through the suite's repository adapter |
 | `move-suite` | Moves the suite's whole history to another repository adapter, as a suite-level Change: proposes it, then applies it once approved |
+| `purge` | Purges information revealed by accident from the suite, its apps and their history, as a suite-level Change: proposes it, then applies it once approved, and reports every copy it couldn't reach |
 | `update` | Offers the suite's version to each app on an earlier one, as a Change through the app's own gate, or, in an app, takes the version a Change it approved offers |
 | `upgrade` | Moves the installed bundle to a newer release, or rolls back the last upgrade, or repairs a damaged installation |
 | `change` | Proposes a Change to the repository's governed files, or approves, rejects or withdraws one. Each step writes the Change record and adds its entry to the decision log ([change contract](../change/README.md), [decision contract](../decision/README.md)) |
@@ -127,6 +128,8 @@ Where an app contradicts what it inherits (an app file with an inherited id, a b
 |---|---|
 | `--adapters <folder>` | Where the installed adapters are, as for `init`. `status` takes it too |
 
+It also reports each purge whose Change is approved but not yet applied (`purge-not-applied`), since what it purges is still there to read until `purge --apply` runs.
+
 The outcome is `done` (exit 0) when it finds nothing, and `problems` (exit 1) otherwise. The checks a suite's own rules ask for are added by M2-04.
 
 ### `move-app`
@@ -165,6 +168,40 @@ With them:
 | `--by <text>` | Who takes the step. Default: the name of the account running quorfee |
 
 Choosing another repository adapter later is a suite-level Change that moves the whole history (M2-07.R2). `--propose` proposes, in the suite, a Change titled `Move the suite to the repository adapter <id>`, through the gate `approve-suite-change`, affecting `profile.md`, and records it through the bound adapter. It refuses when the suite binds no adapter or it isn't installed, when the chosen one isn't installed, or when it is the one bound already. Whoever holds `approve-suite-change` decides it with `quorfee change`. `--apply` then exports the whole history through the bound adapter, imports it with the chosen one at `--to`, and records the profile's `repository` binding changed to it there, which is the only file that differs. The repository it leaves is kept as it was, still kept through the old adapter: nothing recorded is rewritten, and the owner removes it once they no longer need it. A notice names each standalone app that still finds the suite at the old folder. `--apply` refuses, changing nothing, when the Change isn't such a move (`not-a-move`), isn't approved (`not-approved`), when the suite's files aren't as last recorded (`suite-not-recorded`), and when `--to` isn't new or empty or is inside the suite's folder. If a step fails, the new folder is removed again (exit 3). With `--json`, `--apply` writes the new folder as `location`.
+
+### `purge`
+
+Exactly one of:
+
+| Flag | Meaning |
+|---|---|
+| `--propose` | Proposes purging the text given on standard input. Needs `--kind` and `--described` |
+| `--apply <id>` | Applies the purge the approved Change `<id>` says, to the text given on standard input again |
+
+With them:
+
+| Flag | Meaning |
+|---|---|
+| `--kind <kind>` | With `--propose`: `credential`, `personal`, `confidential` or `other` |
+| `--described "<words>"` | With `--propose`: what it is, in a few plain words of the requester's own, never the text |
+| `--why "<text>"` | With `--propose`: why it must go. Default: a fixed sentence that names nothing |
+| `--adapters <folder>` | Where the installed adapters are, as for `init` |
+| `--by <text>` | Who takes the step. Default: the name of the account running quorfee |
+
+The text to purge is read from standard input, never from a flag, so it stays out of the shell's history and the machine's list of processes, and quorfee never writes it anywhere, keeps it, or repeats it in its output (M2-09.R1, M2-09.R2, [ADR 0013](../../decisions/0013-purging-recorded-history.md)). Its words are matched in order with any run of white space between them, so a sentence wrapped across lines is found, and each form it was written in is purged.
+
+`--propose` is taken in the suite repository. It looks for the text in every file of the suite, the apps inside it and each standalone app `suite.md` lists, now and, through each repository adapter, at every earlier point. It then proposes a Change titled `Purge information revealed by accident`, through the gate `approve-suite-change`, with the [change contract](../change/README.md)'s `purge` and `purge-described`, affecting each place it found the text, named as it will be after the purge, and records it through the bound adapter. With `--json`, the places are `places`, a standalone app named by its folder. It refuses, writing nothing, when nothing is given (`purge-not-valid`), when the kind isn't one of the four (`purge-not-valid`), when `--described`, `--why` or a place would hold the text or any run of three of its words (`purge-record-holds-it`), when the text is nowhere (`purge-not-found`), when it is in a decision log, which is never rewritten (`purge-in-log`), and for the reasons `change --propose` refuses.
+
+Whoever holds `approve-suite-change` decides it with `quorfee change`, which never writes a purge's places as they are: approving a purge records nothing but its record and the log. `--apply` then, given the text again:
+
+1. replaces it with `[purged]` in every file that holds it, and `purged` in a path, in the suite and the apps inside it;
+2. adds a `purged` step to the decision log for every Change or decision record that held it, now or in an earlier version, and one for the purge's own Change, which marks it applied, all at the same time ([decision contract](../decision/README.md), rule 10), and records the files, the records and the log as one change through the adapter;
+3. asks the adapter to purge its history, if it offers `purge` ([repository capability](../capabilities/repository/README.md)), passing each form the text was found in and what quorfee derived from the versions that held it, such as their salts;
+4. purges each standalone app the same way in its own repository, as a Change approved there under `approve-app-change`, which names the suite's purge.
+
+It refuses, changing nothing, when the Change isn't a purge (`not-a-purge`), isn't approved (`not-approved`), or was applied already (`already-applied`), when the text is in a decision log (`purge-in-log`), and for the reasons `change --approve` refuses. If the suite's step can't be recorded, its files are put back (exit 3).
+
+A purge always leaves something out of reach, so `--apply` is never reported as a plain success: its outcome is `done` with an informer for each place left (`informers`), with the options for each. They name the history, when an adapter doesn't offer `purge`; what the adapter says it couldn't reach; a standalone app that couldn't be purged; copies already taken, such as clones, forks, downloads and exports; an AI provider's conversation history; the people who have read it; and, for a `credential`, that it must be replaced, since purging it doesn't make it safe again (M2-09.R3).
 
 ### `update`
 
@@ -349,3 +386,7 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 28. **Moving a suite to another adapter builds a new repository in a new folder** (M2-07.T6), rather than in the suite's own, so the old one stays whole until the owner removes it: nothing recorded is rewritten, and a move that fails part-way leaves the suite as it was. Like `update`, it is proposed and applied in two steps, with the suite's gate between them, and the move is known by its title (decision 24).
 29. **`check` carries informers in its output** (M2-07.T6), with the fields an adapter's informer has (summary, options with consequences, recommended), until M3-09 writes an informer's own contract. Routing an informer to whoever the profile names comes with M3-09 too.
 30. **`interview` records the profile as `init` records the suite** (M2-01.T4), through the bound repository adapter and by `--by`, so the profile is in the suite's history whether it is answered during `init` or later. It takes `--adapters` and `--by` for the same reasons `init` does (decisions 16 and 18), and, like a Change step, it is refused rather than written unrecorded when the bound adapter isn't installed (decision 26).
+31. **The text to purge comes on standard input, given again to apply** (M2-09.T2). A flag would leave it in the shell's history and the list of processes, and quorfee keeping it between the two steps would be one more copy to purge. So `--apply` needs whoever has it, which a gate's holder may not: the owner or whoever reported it.
+32. **A purge's places are named in its Change's `affects` as they will be after the purge**, so the record never holds a path that held the text (M2-09.T2).
+33. **A purge's own Change gets a `purged` step when it is applied**, so the log shows which approved purges were applied and `--apply` can refuse a second run (M2-09.T2), and `check` can say when an approved purge waits to be applied.
+34. **A standalone app is purged by a Change of its own, approved with the suite's purge**, naming it, so the app's log stays complete without a second decision by the app's gate holder (M2-09.T2): the suite's gate already decided it.

@@ -47,6 +47,12 @@ public sealed record RepositoryFileChange(string Path, byte[]? Content)
 /// <summary>One recorded change, as history lists it.</summary>
 public sealed record RepositoryChange(string Point, IReadOnlyList<string> Parents, string Why, IReadOnlyList<string> Paths);
 
+/// <summary>A place a purge couldn't reach, in plain words, and what can be done about it.</summary>
+public sealed record RepositoryUnreached(string Place, IReadOnlyList<string> Options);
+
+/// <summary>What a purge did: the latest point after it, how many changes, proposals and paths held a text, and what it couldn't reach.</summary>
+public sealed record RepositoryPurge(string Point, int Changes, int Proposals, int Paths, IReadOnlyList<RepositoryUnreached> Unreached);
+
 /// <summary>The outcome of one operation: done with its value, or why not, with any informers.</summary>
 public sealed record RepositoryOutcome<T>(AdapterStatus Status, T? Value, string? Reason, IReadOnlyList<AdapterInformer> Informers)
 {
@@ -138,6 +144,48 @@ public sealed class RepositoryAdapter(string id, RepositoryDeclaration declarati
             }
 
             return changes;
+        });
+    }
+
+    /// <summary>Whether the adapter offers the optional purge operation (repository/1, ADR 0013).</summary>
+    public bool Purges => Declaration.Operations.Contains("purge");
+
+    /// <summary>
+    /// Purges every text from everything the repository keeps, history included, once the purge's Change has passed its
+    /// gate (the optional purge operation, ADR 0013). Returns how much held a text, and the places the adapter knows may
+    /// still hold one, never the texts.
+    /// </summary>
+    public RepositoryOutcome<RepositoryPurge> Purge(string folder, IReadOnlyList<string> texts, RepositoryActor by, string gate, string change)
+    {
+        var input = new JsonObject
+        {
+            ["texts"] = new JsonArray([.. texts.Select(x => (JsonNode)x)]),
+            ["by"] = by.ToJson(),
+            ["gate"] = gate,
+            ["change"] = change,
+        };
+        return Call(folder, "purge", input, r =>
+        {
+            var point = Text(r["point"]);
+            if (point is null || r["found"] is not JsonObject found || r["unreached"] is not JsonArray unreached)
+            {
+                return null;
+            }
+
+            var places = new List<RepositoryUnreached>();
+            foreach (var place in unreached.OfType<JsonObject>())
+            {
+                var where = Text(place["place"]);
+                var options = (place["options"] as JsonArray ?? []).Select(Text).OfType<string>().ToList();
+                if (where is null || options.Count == 0)
+                {
+                    return null;
+                }
+
+                places.Add(new(where, options));
+            }
+
+            return new RepositoryPurge(point, Number(found["changes"]), Number(found["proposals"]), Number(found["paths"]), places);
         });
     }
 
