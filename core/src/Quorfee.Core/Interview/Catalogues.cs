@@ -2,6 +2,9 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
+using Quorfee.Core.Repositories;
+using Quorfee.Core.Suites;
+
 namespace Quorfee.Core.Interview;
 
 /// <summary>
@@ -41,4 +44,23 @@ public sealed class NothingInstalled : IAdapterCatalogue, IWorkflowCatalogue
     IReadOnlyList<AdapterOption> IAdapterCatalogue.Installed(string capability) => [];
 
     IReadOnlyList<WorkflowOption> IWorkflowCatalogue.Installed(string purpose) => [];
+}
+
+/// <summary>
+/// The repository adapters installed beside quorfee (M2-07), offered for the <c>repository</c> capability, with the
+/// traits <c>free</c> and <c>runs-locally</c> from their declarations. They are the only adapters that can be installed
+/// before the adapter manifest (M4-03), whose capability resolution (M4-03.T2) offers every capability's installed
+/// adapters in place of this. A suite that already binds a repository adapter isn't asked again, so this matters only
+/// to a suite made as a plain folder; choosing one there provisions the suite repository through it, as
+/// <c>quorfee init</c> would have (interview contract, decision 11).
+/// </summary>
+public sealed class InstalledRepositoryAdapters(IReadOnlyList<InstalledAdapter> installed) : IAdapterCatalogue
+{
+    public IReadOnlyList<AdapterOption> Installed(string capability) => capability != ProfileBindings.Repository
+        ? []
+        : [.. installed.Select(a => new AdapterOption(
+            a.Package.Id,
+            a.Package.Name,
+            capability,
+            new HashSet<string>([.. a.Package.Free ? ["free"] : Array.Empty<string>(), .. a.Declaration.RunsOnOwnerMachine ? ["runs-locally"] : Array.Empty<string>()], StringComparer.Ordinal)))];
 }

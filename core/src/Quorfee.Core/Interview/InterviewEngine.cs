@@ -85,8 +85,15 @@ public sealed class InterviewEngine(IAdapterCatalogue adapters, IWorkflowCatalog
     private const string AskLaterMeans = "I'll ask again when the answer is needed.";
 
     /// <summary>Runs the flow with the owner, and gives back what was captured.</summary>
+    /// <param name="flow">The flow.</param>
+    /// <param name="asker">Whoever puts the questions to the owner.</param>
+    /// <param name="bound">
+    /// The adapters the suite already binds, by capability, such as the repository adapter <c>quorfee init</c>
+    /// provisioned with. A question for one of their capabilities isn't asked, and isn't reported as having nothing
+    /// installed: its binding stands, and later questions that must be compatible with it are filtered by it.
+    /// </param>
     /// <exception cref="InterviewStoppedException">The owner stopped the interview.</exception>
-    public InterviewRecord Run(InterviewFlow flow, IInterviewAsker asker)
+    public InterviewRecord Run(InterviewFlow flow, IInterviewAsker asker, IReadOnlyDictionary<string, string>? bound = null)
     {
         var run = new RunState(flow, asker);
         foreach (var question in flow.Questions)
@@ -98,6 +105,13 @@ public sealed class InterviewEngine(IAdapterCatalogue adapters, IWorkflowCatalog
 
             if (question.When is not null && !Holds(question.When, run))
             {
+                continue;
+            }
+
+            // Already bound: changing it is a Change, so it isn't asked again (the profile contract's rule 5).
+            if (question.Answer is { Kind: AnswerKind.Adapter, Capability: { } capability } && bound is not null && bound.TryGetValue(capability, out var keep))
+            {
+                run.AllChosen[question.Id] = [keep];
                 continue;
             }
 
@@ -218,13 +232,17 @@ public sealed class InterviewEngine(IAdapterCatalogue adapters, IWorkflowCatalog
         var answer = question.Answer;
         var isAdapter = answer.Kind == AnswerKind.Adapter;
         var what = isAdapter ? $"adapter for {answer.Capability}" : $"workflow pattern for {answer.Purpose}";
+        var any = isAdapter ? adapters.Installed(answer.Capability!) : [];
         List<(string Id, string Name, IReadOnlySet<string> Traits)> installed = isAdapter
-            ? adapters.Installed(answer.Capability!).Where(a => WorksWithEarlierAnswers(a, answer, run)).Select(a => (a.Id, a.Name, a.Traits)).ToList()
+            ? any.Where(a => WorksWithEarlierAnswers(a, answer, run)).Select(a => (a.Id, a.Name, a.Traits)).ToList()
             : workflows.Installed(answer.Purpose!).Select(w => (w.Id, w.Name, w.Traits)).ToList();
         if (installed.Count == 0)
         {
-            // Never quietly: the owner is told, and nothing is chosen for them.
-            var message = $"\"{question.Ask}\" No {what} is installed{(answer.CompatibleWith.Count > 0 ? " that works with your earlier answers" : "")}, so I've left it to ask later. Installing one lets you answer it.";
+            // Never quietly: the owner is told, and nothing is chosen for them. The earlier answers are named as the
+            // reason only when some are installed but none works with them.
+            var message = any.Count > 0
+                ? $"\"{question.Ask}\" {(any.Count == 1 ? "The installed adapter" : $"None of the {any.Count} installed adapters")} for {answer.Capability} {(any.Count == 1 ? "doesn't work" : "works")} with your earlier answers, so I've left it to ask later. Installing one that does lets you answer it."
+                : $"\"{question.Ask}\" No {what} is installed, so I've left it to ask later. Installing one lets you answer it.";
             run.Asker.Tell(message);
             run.Notices.Add(message);
             run.AskLater.Add(question.Id);

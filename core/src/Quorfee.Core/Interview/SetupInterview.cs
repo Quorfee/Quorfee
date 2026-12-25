@@ -64,10 +64,14 @@ public sealed class SetupInterview(IInterviewAsker asker, IAdapterCatalogue adap
             return new(PlaceholderProfileInterview.StateOf(repositoryRoot), [why]);
         }
 
+        // The bindings quorfee init provisioned with are kept (the profile contract's rule 5): their questions aren't
+        // asked, since choosing another adapter for one of them is a Change.
+        // As above: a fixed file name in the chosen suite repository.
+        var kept = File.Exists(profile) ? ProfileBindings.Read(File.ReadAllText(profile)) : new Dictionary<string, string>(); // nosemgrep
         InterviewRecord record;
         try
         {
-            record = new InterviewEngine(adapters, workflows).Run(flow, asker);
+            record = new InterviewEngine(adapters, workflows).Run(flow, asker, kept);
         }
         catch (InterviewStoppedException e)
         {
@@ -75,13 +79,9 @@ public sealed class SetupInterview(IInterviewAsker asker, IAdapterCatalogue adap
             return new(PlaceholderProfileInterview.StateOf(repositoryRoot), [$"{e.Message} Nothing was saved."]);
         }
 
-        // The bindings quorfee init provisioned with are kept (the profile contract's rule 5). Choosing another
-        // adapter for one of them is a Change, so an answer that differs is left out, and the owner told.
-        // As above: a fixed file name in the chosen suite repository.
-        var kept = File.Exists(profile) ? ProfileBindings.Read(File.ReadAllText(profile)) : new Dictionary<string, string>(); // nosemgrep
-        var notices = record.Answers
-            .Where(a => a.Kind == AnswerKind.Adapter && a.Capability is { } c && kept.TryGetValue(c, out var bound) && bound != a.Values[0])
-            .Select(a => $"The suite repository was made with {kept[a.Capability!]}, so it stays the profile's {a.Capability} adapter. Choosing {a.Values[0]} instead is a Change that moves the whole history.")
+        var notices = flow.Questions
+            .Where(q => q.Answer.Kind == AnswerKind.Adapter && q.Answer.Capability is { } c && kept.ContainsKey(c))
+            .Select(q => $"The suite repository was made with {kept[q.Answer.Capability!]}, so it stays the profile's {q.Answer.Capability} adapter, and I didn't ask \"{q.Ask}\". Choosing another is a Change that moves the whole history.")
             .ToList();
         var capabilities = flow.Questions.Where(q => q.Answer.Capability is not null).ToDictionary(q => q.Id, q => q.Answer.Capability!, StringComparer.Ordinal);
 

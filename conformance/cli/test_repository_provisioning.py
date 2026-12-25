@@ -8,7 +8,8 @@ Drives the built `quorfee` tool through the command line contract (contracts/cli
 adapters makes the suite repository through the free one on the owner's own machine, records its binding in the
 profile and every file as the first change; `status` names the adapter; `export` writes the whole history in the
 neutral format (repository-history/1), which is checked against its schema. With a preference that isn't installed,
-or two free local adapters and no preference, `init` refuses and writes nothing.
+or two free local adapters and no preference, `init` refuses and writes nothing. `interview`, run later in a terminal,
+records the profile it writes through the same adapter (M2-01.T4).
 
 The adapters are the test-only plain folder beside the repository capability's contract tests, always, and the
 adapter package QUORFEE_REPOSITORY_ADAPTER names, as CI names the reference adapter. Each is copied into a folder of
@@ -219,6 +220,70 @@ class ProvisioningThroughAnAdapter(unittest.TestCase):
             str(self.adapters("none")),
         )
         self.assertEqual([p["code"] for p in output["problems"]], ["no-repository-adapter"])
+
+    # M2-01.T4: the setup interview answered later, in a terminal, records the profile through the suite's adapter,
+    # and doesn't ask for, or call uninstalled, the repository adapter the suite was made with.
+    @unittest.skipUnless(os.name == "posix", "the interview needs a terminal, which this test makes with pty")
+    def test_a_later_interview_records_the_profile_through_the_adapter(self):
+        import pty
+
+        flow = (CONTRACTS / "interview" / "setup.json").read_text(encoding="utf-8")
+        release = write_release(
+            self.base / "with-interview", "1.0.0", more={"/".join(("contracts", "interview", "setup.json")): flow}
+        )
+        for label, package in packages().items():
+            with self.subTest(adapter=label):
+                adapter_id = json.loads((package / "repository.json").read_text(encoding="utf-8"))["package"]["id"]
+                adapters = self.adapters(f"interview-{label}", (label, package))
+                suite = self.base / f"interviewed-{label}"
+                flags = ("--repository", str(suite), "--adapters", str(adapters), "--by", "Sam Example")
+                code, output = self.run_json(
+                    "--non-interactive", "init", "--name", "Example Suite", "--bundle", str(release), *flags
+                )
+                self.assertEqual((code, output["profile"]), (0, "not-set-up"), output)
+
+                # An individual, on the web, with the look and feel left to ask later.
+                main, terminal = pty.openpty()
+                try:
+                    os.write(main, b"2\n1\n\n")
+                    # The command is the program under test, named in QUORFEE_CLI, run from an argument list with no
+                    # shell, so nothing is injected.
+                    done = subprocess.run(  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
+                        [
+                            *COMMAND,
+                            "--json",
+                            "interview",
+                            *flags,
+                        ],  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args
+                        cwd=self.base,
+                        stdin=terminal,
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        timeout=300,
+                        check=False,
+                    )
+                finally:
+                    os.close(terminal)
+                    os.close(main)
+                output = json.loads(done.stdout)
+                self.validate(output, self.cli_schema)
+                self.assertEqual((done.returncode, output["outcome"], output["profile"]), (0, "done", "set-up"), output)
+                self.assertNotIn("Where should I keep your apps?", done.stderr)
+                self.assertFalse(any("No adapter for repository" in n for n in output["notices"]), output)
+                self.assertTrue(
+                    any(adapter_id in n and "moves the whole history" in n for n in output["notices"]), output
+                )
+                profile = (suite / "profile.md").read_text(encoding="utf-8")
+                self.assertIn(f'adapters:\n  repository: "{adapter_id}"\n', profile)
+
+                out = self.base / f"interview-export-{label}"
+                code, output = self.run_json("export", "--to", str(out), *flags[:4])
+                self.assertEqual(code, 0, output)
+                changes = self.check_export(out)["changes"]
+                self.assertEqual(len(changes), 2, changes)
+                self.assertEqual(changes[1]["by"], {"kind": "person", "name": "Sam Example"})
+                self.assertEqual([f["path"] for f in changes[1]["files"]], ["profile.md"])
 
     def test_apps_inside_standalone_and_moved_out_with_their_history(self):
         for label, package in packages().items():

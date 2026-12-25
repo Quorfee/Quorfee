@@ -246,6 +246,76 @@ public sealed class SuiteRepository
         }
     }
 
+    /// <summary>
+    /// Starts the profile interview in a suite made earlier, as <c>quorfee interview</c> does, and records the profile
+    /// it writes through the repository adapter the profile binds, by <paramref name="by"/>, as <c>quorfee init</c>
+    /// records it (M2-01.T4). Refused, asking nothing, when the bound adapter isn't installed here, since the profile's
+    /// history couldn't be kept. If the adapter can't record it, <c>profile.md</c> is put back as it was. With no
+    /// adapter bound, the suite is a plain folder, and the profile is written as before, unless the owner chose one of
+    /// the installed repository adapters in the interview: the suite repository is then provisioned through it, with
+    /// every file but the adapter's own recorded as the first change, as <c>init</c> provisions it (M2-07.R2).
+    /// </summary>
+    public SuiteReport AnswerInterview(IProfileInterview interview, RepositoryActor by)
+    {
+        InstalledAdapter? adapter = null;
+        var provisioned = false;
+        if (BoundAdapter() is { } bound)
+        {
+            adapter = Installed.FirstOrDefault(a => a.Package.Id == bound);
+            if (adapter is null)
+            {
+                return Report(SuiteOutcome.Refused, null, [new("adapter-not-installed", PlaceholderProfileInterview.FileName, $"The profile binds the repository adapter {bound}, which isn't installed here, so the profile's history couldn't be kept and the setup interview didn't run. Install it beside quorfee, or name its folder with --adapters.")], []);
+            }
+        }
+
+        var before = File.Exists(ProfileFile) ? File.ReadAllBytes(ProfileFile) : null;
+        var entries = Directory.EnumerateFileSystemEntries(Root).ToHashSet(StringComparer.Ordinal);
+        var started = interview.Start(Root);
+        if (started.State != ProfileState.SetUp)
+        {
+            return Report(SuiteOutcome.Unchanged, null, [], [.. started.Notices, ProfileNotSetUp]);
+        }
+
+        if (adapter is null && BoundAdapter() is { } chosen)
+        {
+            adapter = Installed.FirstOrDefault(a => a.Package.Id == chosen);
+            provisioned = adapter is not null;
+        }
+
+        if (adapter is null)
+        {
+            return Report(SuiteOutcome.Done, null, [], started.Notices);
+        }
+
+        var recorded = provisioned
+            ? adapter.Open().Record(Root, by, $"Keep the suite's history through {adapter.Package.Id}, as the owner chose in the setup interview.", FilesToRecord(adapter.Declaration))
+            : adapter.Open().Record(Root, by, "Record the owner's answers to the setup interview in the profile.", [new RepositoryFileChange(PlaceholderProfileInterview.FileName, File.ReadAllBytes(ProfileFile))]);
+        if (!recorded.Done)
+        {
+            // Whatever the adapter made in the folder on a failed provisioning, such as its own folder, goes too.
+            if (provisioned)
+            {
+                entries.Add(ProfileFile);
+                UndoNew(entries);
+            }
+
+            if (before is null)
+            {
+                File.Delete(ProfileFile);
+            }
+            else
+            {
+                File.WriteAllBytes(ProfileFile, before);
+            }
+
+            var why = recorded.Status == AdapterStatus.NeedsChoice ? string.Join(" ", recorded.Informers) : recorded.Reason;
+            return Report(SuiteOutcome.Failed, null, [new("repository-failed", PlaceholderProfileInterview.FileName, $"The repository adapter {adapter.Package.Id} couldn't record the profile, so profile.md was put back as it was and your answers weren't saved: {why}")], []);
+        }
+
+        IReadOnlyList<string> made = provisioned ? [$"The suite repository's history is kept through {adapter.Package.Name} ({adapter.Package.Id}) from now on: everything in it was recorded as its first change. Moving to another later is a Change that moves the whole history."] : [];
+        return Report(SuiteOutcome.Done, null, [], [.. started.Notices, .. made, .. recorded.Informers.Select(i => i.ToString())]);
+    }
+
     /// <summary>Reports on the repository and changes nothing.</summary>
     public SuiteReport Status()
     {
