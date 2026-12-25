@@ -1,0 +1,16 @@
+{
+  "format": "owner-types/1",
+  "version": "1.0.0",
+  "owner-types": [
+    {
+      "id": "organisation",
+      "name": "An organisation",
+      "description": "A business, club, society or other body, which often has corporate IT, a directory for signing in, branding and operating rules. These are captured before first use, and its gates can be as formal as its rules require."
+    },
+    {
+      "id": "individual",
+      "name": "An individual",
+      "description": "One person building apps for themselves. No corporate question is asked, and most gates collapse into one quick confirmation by the owner."
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:quorfee:contract:profile-migration/1",
+  "title": "Quorfee profile migration",
+  "description": "One migration of a profile's front matter from one major version of the profile contract to the next, format profile-migration/1, as data that any reader can apply in order, step by step. The rules a schema can't express are in this contract's README.md.",
+  "type": "object",
+  "required": ["format", "from", "to", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "format": { "const": "profile-migration/1" },
+    "from": { "description": "The profile format it migrates from, such as profile/1.", "$ref": "#/$defs/format" },
+    "to": { "description": "The profile format it migrates to: the next major version.", "$ref": "#/$defs/format" },
+    "steps": {
+      "description": "What to do, in order. A step that names a field not there does nothing, except supply.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "description": "Set a top-level field to a value.",
+            "type": "object",
+            "required": ["set", "value"],
+            "additionalProperties": false,
+            "properties": { "set": { "$ref": "#/$defs/field" }, "value": {} }
+          },
+          {
+            "description": "Rename a top-level field, keeping its value.",
+            "type": "object",
+            "required": ["rename", "to"],
+            "additionalProperties": false,
+            "properties": { "rename": { "$ref": "#/$defs/field" }, "to": { "$ref": "#/$defs/field" } }
+          },
+          {
+            "description": "Remove a top-level field.",
+            "type": "object",
+            "required": ["remove"],
+            "additionalProperties": false,
+            "properties": { "remove": { "$ref": "#/$defs/field" } }
+          },
+          {
+            "description": "Add a field whose value the old version doesn't hold, so whoever migrates supplies it: the person, asked in plain words, or a value given to the tool. Only when the field named by when is present; never over a value already there.",
+            "type": "object",
+            "required": ["supply", "ask"],
+            "additionalProperties": false,
+            "properties": {
+              "supply": { "$ref": "#/$defs/field" },
+              "ask": { "description": "The question for the person, in plain words.", "type": "string", "minLength": 1, "maxLength": 500 },
+              "when": { "description": "Supply it only when this field is present.", "$ref": "#/$defs/field" }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "format": { "type": "string", "pattern": "^profile/[1-9][0-9]*$" },
+    "field": { "type": "string", "pattern": "^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$", "maxLength": 64 }
+  }
+}

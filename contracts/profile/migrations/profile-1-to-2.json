@@ -1,0 +1,9 @@
+{
+  "format": "profile-migration/1",
+  "from": "profile/1",
+  "to": "profile/2",
+  "steps": [
+    { "set": "format", "value": "profile/2" },
+    { "supply": "owner", "when": "interview", "ask": "Who owns this suite? Give their name as the profile should name them: they hold every gate's responsibility until the profile gives it to someone else." }
+  ]
+}

@@ -280,4 +280,25 @@ public sealed class SetupInterviewTests : IDisposable
         Assert.True(offered.Traits.SetEquals(["free", "runs-locally"]));
         Assert.Empty(catalogue.Installed("hosting"));
     }
+
+    // M2-02.V3, the core's half: a test-only owner type, added to the flow as a new version of the owner-type
+    // catalogue adds it, is offered and recorded by the core unchanged. The contract's half is the profile
+    // contract's own test.
+    [Fact]
+    public void A_new_owner_type_needs_no_change_to_the_core()
+    {
+        var flow = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Setup))!;
+        flow["questions"]![0]!["answer"]!["options"]!.AsArray().Add(new System.Text.Json.Nodes.JsonObject { ["id"] = "example-test-type", ["label"] = "A test-only owner type" });
+        var root = scratch.Make("new-owner-type");
+        var asker = new ScriptedAsker(
+            ("owner-type", Reply.Choose("example-test-type")),
+            ("form-factors", Reply.Choose("web")),
+            ("look-and-feel", Reply.Skip));
+
+        var report = new SuiteRepository(root).Init(ReleaseWithInterview(scratch, flow.ToJsonString()), "New type", "new-type", new SetupInterview(asker, NothingInstalled.Instance, NothingInstalled.Instance));
+
+        asker.AssertFinished();
+        Assert.Equal(ProfileState.SetUp, report.Profile);
+        Assert.Contains("owner-type: \"example-test-type\"\n", File.ReadAllText(Path.Combine(root, "profile.md")), StringComparison.Ordinal);
+    }
 }
