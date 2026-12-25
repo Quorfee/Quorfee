@@ -101,6 +101,8 @@ The versions CI uses are pinned in [.github/workflows/ci.yml](.github/workflows/
 
 Never commit a secret, a credential or the owner's live data. If you find a vulnerability in Quorfee, don't open a public issue or pull request that describes it: tell the owner privately, and the Security Officer role (`approve-security`) handles it.
 
+If something that should never have been written is in the repository or its issues, such as a credential, someone's personal details or confidential news, don't quote it anywhere, and don't remove it with a commit of your own: tell the owner privately, and the owner follows [the purge procedure](docs/PURGE.md).
+
 ## Licence and contribution terms
 
 Quorfee's licences and contribution terms are decided ([ADR 0012](decisions/0012-licensing-and-embedding.md)): MPL 2.0 by default, other licences for some areas, and a Contributor Licence Agreement.
