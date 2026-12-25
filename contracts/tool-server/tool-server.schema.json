@@ -96,13 +96,15 @@
         "draftedBy": { "type": "string" },
         "decidedBy": { "type": "string" },
         "decidedOn": { "type": "string" },
+        "purge": { "description": "For a purge: the kind of information it purges (contracts/change, purge rules).", "enum": ["credential", "personal", "confidential", "other"] },
+        "purgeDescribed": { "description": "For a purge: what it purges, in the requester's own words, never the text.", "type": "string" },
         "gate": { "type": "string" },
         "affects": { "type": "array", "items": { "type": "string" } },
         "buildsOn": { "type": "array", "items": { "type": "string" } }
       }
     },
     "entry": {
-      "description": "One entry of the decision log (contracts/decision, format decision-log/1): one step of one record, with the record's title where it can be read.",
+      "description": "One entry of the decision log (contracts/decision, format decision-log/2, or a legacy decision-log/1 line): one step of one record, with the record's title where it can be read.",
       "type": "object",
       "required": ["seq", "time", "record", "id", "path", "event", "by"],
       "properties": {
@@ -110,9 +112,10 @@
         "time": { "description": "When the step was taken, in UTC.", "type": "string" },
         "record": { "enum": ["change", "decision"] },
         "id": { "type": "string" },
-        "path": { "description": "The record's file, from the repository's root.", "type": "string" },
-        "event": { "description": "The record's status after the step.", "enum": ["proposed", "approved", "accepted", "rejected", "withdrawn", "superseded"] },
+        "path": { "description": "The record's file, from the repository's root, found by its kind and id, since the log keeps no path.", "type": "string" },
+        "event": { "description": "The record's status after the step, or `purged`: a purge removed information from it and its history, and its status is unchanged.", "enum": ["proposed", "approved", "accepted", "rejected", "withdrawn", "superseded", "purged"] },
         "by": { "description": "Who took the step.", "type": "string" },
+        "change": { "description": "For a `purged` step: the purge's Change.", "type": "string", "pattern": "^[0-9]{4,}$" },
         "title": { "description": "The record's title now, when its file can be read.", "type": "string" }
       }
     },

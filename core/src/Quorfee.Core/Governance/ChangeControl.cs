@@ -19,7 +19,9 @@ namespace Quorfee.Core.Governance;
 /// <param name="DraftedBy">Who writes the record, when not whoever asks.</param>
 /// <param name="BuildsOn">What it follows from.</param>
 /// <param name="Body">The record's body for people, in Markdown. A short one is written from the rest when there is none.</param>
-public sealed record ChangeRequest(string Title, string Why, IReadOnlyList<string> Affects, string Gate, string RequestedBy, string? DraftedBy = null, IReadOnlyList<string>? BuildsOn = null, string? Body = null);
+/// <param name="Purge">On a purge (M2-09), the kind of information purged.</param>
+/// <param name="PurgeDescribed">On a purge, what it was, in the requester's own words.</param>
+public sealed record ChangeRequest(string Title, string Why, IReadOnlyList<string> Affects, string Gate, string RequestedBy, string? DraftedBy = null, IReadOnlyList<string>? BuildsOn = null, string? Body = null, string? Purge = null, string? PurgeDescribed = null);
 
 /// <summary>What a step on a Change did.</summary>
 /// <param name="Outcome">Done, Refused or Failed.</param>
@@ -167,6 +169,16 @@ public sealed partial class ChangeControl
             problems.Add(new("change-not-valid", null, "builds-on lists each item once."));
         }
 
+        if ((request.Purge is null) != (request.PurgeDescribed is null))
+        {
+            problems.Add(new("change-not-valid", null, "A purge gives both the kind of information and what it was, in the requester's own words."));
+        }
+        else if (request.Purge is not null)
+        {
+            Check(request.Purge, GovernanceContract.PurgeKinds.Contains, "the kind of information purged", string.Join(", ", GovernanceContract.PurgeKinds), problems);
+            Check(request.PurgeDescribed!, GovernanceContract.IsLine, "what was purged, in the requester's words", "one line of 1 to 200 characters", problems);
+        }
+
         if (Check(request.Gate, GovernanceContract.IsId, "gate", "a responsibility's id, such as approve-suite-change", problems))
         {
             GateInCatalogue(request.Gate, problems);
@@ -191,7 +203,7 @@ public sealed partial class ChangeControl
 
         var id = NextId(report);
         var path = $"{GovernanceContract.ChangesFolder}/{id}-{Slug(request.Title)}.md";
-        var change = new ChangeRecord(id, request.Title, request.Why, "proposed", request.RequestedBy, Date(now.Value), request.DraftedBy, null, null, request.Gate, request.Affects, buildsOn, path);
+        var change = new ChangeRecord(id, request.Title, request.Why, "proposed", request.RequestedBy, Date(now.Value), request.DraftedBy, null, null, request.Gate, request.Affects, buildsOn, path, request.Purge, request.PurgeDescribed);
         var text = Render(change, request.Body);
         var step = Write(change, text, previous: null, report, now.Value, request.DraftedBy ?? request.RequestedBy, $"Propose Change {id}: {request.Title}", []);
         return step.Outcome != SuiteOutcome.Done ? step : step with
@@ -270,7 +282,9 @@ public sealed partial class ChangeControl
             ? change with { Status = @event }
             : change with { Status = @event, DecidedBy = by, DecidedOn = Date(now.Value) };
         var verb = @event switch { "approved" => "Approve", "rejected" => "Reject", _ => "Withdraw" };
-        var step = Write(decided, Edit(text, decided), before, report, now.Value, by, $"{verb} Change {id}: {change.Title}", @event == "approved" ? change.Affects : []);
+        // A purge's files still hold what it purges until it is applied, so approving one records none of them.
+        var applies = @event == "approved" && change.Purge is null;
+        var step = Write(decided, Edit(text, decided), before, report, now.Value, by, $"{verb} Change {id}: {change.Title}", applies ? change.Affects : []);
         if (step.Outcome != SuiteOutcome.Done)
         {
             return step;
@@ -282,7 +296,11 @@ public sealed partial class ChangeControl
             notices.Add($"Quorfee can't yet check that {by} holds {change.Gate}: who holds each responsibility comes with the profile.");
         }
 
-        if (@event == "approved")
+        if (@event == "approved" && change.Purge is not null)
+        {
+            notices.Add($"Change {id} is a purge, approved but not yet applied: whoever has what it purges applies it with quorfee purge --apply {id}, giving it again on standard input. Quorfee never keeps it.");
+        }
+        else if (@event == "approved")
         {
             notices.Add(Recorder is null
                 ? $"Approving Change {id} applies it: change {string.Join(", ", change.Affects)} in the same commit as its record and its log entry."
@@ -395,6 +413,12 @@ public sealed partial class ChangeControl
             fields.Add(("builds-on", List(change.BuildsOn), false));
         }
 
+        if (change.Purge is not null)
+        {
+            fields.Add(("purge", change.Purge, false));
+            fields.Add(("purge-described", change.PurgeDescribed!, true));
+        }
+
         body ??= $"## What changes\n\n{change.Title}\n\n## Why\n\n{change.Why}\n\n## What it affects\n\n{string.Concat(change.Affects.Select(a => $"- `{a}`\n"))}";
         body = body.Replace("\r\n", "\n", StringComparison.Ordinal).TrimStart('\n');
         return $"{FrontMatter.Render(fields)}\n{body}{(body.EndsWith('\n') ? "" : "\n")}";
@@ -423,8 +447,37 @@ public sealed partial class ChangeControl
         return string.Join(newline, lines);
     }
 
+    /// <summary>
+    /// A record's text with a new salt (M2-09.T1, ADR 0013): its <c>salt</c> line replaced, or added at the end of its
+    /// front matter, so the log's hash of this version can't be used to test a guess at anything purged from it later.
+    /// Every other line, and the line endings, are kept.
+    /// </summary>
+    internal static string Salted(string text)
+    {
+        var newline = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').ToList();
+        var close = lines.IndexOf("---", 1);
+        if (lines.Count == 0 || lines[0] != "---" || close < 0)
+        {
+            return text;
+        }
+
+        var salt = $"salt: \"{Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16))}\"";
+        var at = lines.FindIndex(1, close - 1, l => l.StartsWith("salt:", StringComparison.Ordinal));
+        if (at < 0)
+        {
+            lines.Insert(close, salt);
+        }
+        else
+        {
+            lines[at] = salt;
+        }
+
+        return string.Join(newline, lines);
+    }
+
     /// <summary>One record written by a step: its new text, what it held before (null for a new record), and its log entry's fields.</summary>
-    private sealed record Step(string Kind, string Id, string Path, string Status, string Text, byte[]? Previous, string By);
+    private sealed record Step(string Kind, string Id, string Path, string Status, string Text, byte[]? Previous, string By, string? Change = null);
 
     // Writes the record and appends its entry together, and records them. If any of it fails, it is put back as it was.
     private ChangeResult Write(ChangeRecord change, string text, byte[]? previous, LogReport report, DateTimeOffset now, string by, string why, IReadOnlyList<string> also)
@@ -447,8 +500,8 @@ public sealed partial class ChangeControl
         var files = new List<(string File, byte[] Bytes, byte[]? Previous)>();
         foreach (var step in steps)
         {
-            var bytes = new UTF8Encoding(false).GetBytes(step.Text);
-            var entry = new LogEntry(++seq, Time(now), step.Kind, step.Id, step.Path, step.Status, step.By, DecisionLog.HashRecord(bytes), previousLine);
+            var bytes = new UTF8Encoding(false).GetBytes(Salted(step.Text));
+            var entry = new LogEntry(++seq, Time(now), step.Kind, step.Id, step.Path, step.Status, step.By, DecisionLog.HashRecord(bytes), previousLine, step.Change);
             var line = DecisionLog.Line(entry);
             previousLine = DecisionLog.HashLine(line);
             lines.Append(line).Append('\n');

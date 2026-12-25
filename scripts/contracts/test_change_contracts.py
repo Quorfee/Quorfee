@@ -298,20 +298,20 @@ class SchemaShape(unittest.TestCase):
         for folder, file, kind in [
             (CHANGE, "change.schema.json", "change"),
             (DECISION, "decision.schema.json", "decision"),
-            (DECISION, "decision-log.schema.json", "decision-log"),
+            (DECISION / "v1", "decision-log.schema.json", "decision-log"),
             (MEMORY, "memory.schema.json", "memory"),
         ]:
             schema = load(folder / file)
             self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema", file)
             self.assertEqual(schema["$id"], f"urn:quorfee:contract:{kind}/1", file)
             self.assertEqual(schema["properties"]["format"]["const"], f"{kind}/1", file)
-        schema = load(DECISION / "v2" / "decision-log.schema.json")
+        schema = load(DECISION / "decision-log.schema.json")
         self.assertEqual(schema["$id"], "urn:quorfee:contract:decision-log/2")
         self.assertEqual(schema["properties"]["format"]["const"], "decision-log/2")
 
     def test_decision_log_2_keeps_every_field_of_1_but_path_and_adds_only_change(self):
-        one = set(load(DECISION / "decision-log.schema.json")["properties"])
-        two = set(load(DECISION / "v2" / "decision-log.schema.json")["properties"])
+        one = set(load(DECISION / "v1" / "decision-log.schema.json")["properties"])
+        two = set(load(DECISION / "decision-log.schema.json")["properties"])
         self.assertEqual(two, (one - {"path"}) | {"change"})
 
     def test_every_field_is_described(self):
@@ -435,28 +435,33 @@ class ThePurgeExample(unittest.TestCase):
     def test_a_purged_step_can_follow_a_final_status_and_changes_none(self):
         lines = purge_lines()
         self.assertEqual(json.loads(lines[1])["event"], "approved")
-        self.assertEqual(json.loads(lines[-1])["event"], "purged")
-        step = json.loads(lines[-1])
-        step.update(seq=6, event="withdrawn", previous=sha256(lines[-1].encode("utf-8")))
+        self.assertEqual(json.loads(lines[-2])["event"], "purged")
+        step = json.loads(lines[-2])
+        step.update(seq=7, event="withdrawn", previous=sha256(lines[-1].encode("utf-8")))
         step.pop("change")
         self.assertIn(
-            "line 6: withdrawn can't follow approved for change 0001",
+            "line 7: withdrawn can't follow approved for change 0001",
             log2_problems([*lines, canonical(step)], PURGE, False),
         )
 
     def test_a_purge_not_approved_or_applied_twice_is_reported(self):
         lines = purge_lines()
-        unapproved = json.loads(lines[-1])
+        unapproved = json.loads(lines[-2])
         unapproved.update(change="0003")
         self.assertIn(
             "line 5: purged by Change 0003, which isn't approved",
-            log2_problems([*lines[:-1], canonical(unapproved)], PURGE, False),
+            log2_problems([*lines[:-2], canonical(unapproved)], PURGE, False),
         )
-        again = json.loads(lines[-1])
-        again.update(seq=6, time="2026-11-21T09:00:00Z", previous=sha256(lines[-1].encode("utf-8")))
+        again = json.loads(lines[-2])
+        again.update(seq=7, time="2026-11-21T09:00:00Z", previous=sha256(lines[-1].encode("utf-8")))
         self.assertIn(
-            "line 6: Change 0002 applied a second time", log2_problems([*lines, canonical(again)], PURGE, False)
+            "line 7: Change 0002 applied a second time", log2_problems([*lines, canonical(again)], PURGE, False)
         )
+
+    def test_the_purge_s_own_change_is_marked_applied_in_the_same_step(self):
+        last, own = (json.loads(line) for line in purge_lines()[-2:])
+        self.assertEqual((own["id"], own["event"], own["change"]), ("0002", "purged", "0002"))
+        self.assertEqual(own["time"], last["time"])
 
     def test_a_record_renamed_by_a_purge_is_still_found_and_an_edit_is_still_shown(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -480,9 +485,9 @@ class ThePurgeExample(unittest.TestCase):
             entry["previous"] = sha256(chain[-1].encode("utf-8"))
             chain.append(canonical(entry))
         self.assertEqual(log2_problems(chain, PURGE, False), [])
-        back = dict(first, seq=7, time="2026-11-21T00:00:00Z", previous=sha256(chain[-1].encode("utf-8")))
+        back = dict(first, seq=8, time="2026-11-21T00:00:00Z", previous=sha256(chain[-1].encode("utf-8")))
         self.assertIn(
-            "line 7: a decision-log/1 entry after a decision-log/2 one",
+            "line 8: a decision-log/1 entry after a decision-log/2 one",
             log2_problems([*chain, canonical(back)], PURGE, False),
         )
 
@@ -514,7 +519,7 @@ class AgainstTheSchemas(unittest.TestCase):
             validator = self.validator(folder, file)
             for name, doc in examples(folder).items():
                 self.assertEqual(list(validator.iter_errors(doc)), [], name)
-        log = self.validator(DECISION, "decision-log.schema.json")
+        log = self.validator(DECISION / "v1", "decision-log.schema.json")
         for line in log_lines():
             self.assertEqual(list(log.iter_errors(json.loads(line))), [], line)
 
@@ -542,7 +547,7 @@ class AgainstTheSchemas(unittest.TestCase):
         self.assert_refused(validator, {**accepted, "status": "proposed"}, "proposed, yet decided")
 
     def test_the_log_schema_refuses_bad_entries(self):
-        validator = self.validator(DECISION, "decision-log.schema.json")
+        validator = self.validator(DECISION / "v1", "decision-log.schema.json")
         first, second = (json.loads(line) for line in log_lines()[:2])
         self.assert_refused(validator, {**first, "previous": second["previous"]}, "first entry with a previous hash")
         self.assert_refused(validator, {**second, "previous": None}, "later entry with no previous hash")
@@ -556,7 +561,7 @@ class AgainstTheSchemas(unittest.TestCase):
         change = self.validator(CHANGE, "change.schema.json")
         for path in sorted((PURGE / "changes").glob("*.md")):
             self.assertEqual(list(change.iter_errors(front_matter(path))), [], path.name)
-        log = self.validator(DECISION / "v2", "decision-log.schema.json")
+        log = self.validator(DECISION, "decision-log.schema.json")
         for line in purge_lines():
             self.assertEqual(list(log.iter_errors(json.loads(line))), [], line)
 
@@ -573,7 +578,7 @@ class AgainstTheSchemas(unittest.TestCase):
         self.assert_refused(decision, {**accepted, "salt": "0" * 31}, "short salt")
 
     def test_the_log_2_schema_refuses_bad_entries(self):
-        validator = self.validator(DECISION / "v2", "decision-log.schema.json")
+        validator = self.validator(DECISION, "decision-log.schema.json")
         lines = [json.loads(line) for line in purge_lines()]
         approved, purged = lines[3], lines[4]
         self.assert_refused(validator, {**approved, "path": "changes/0002-x.md"}, "a path")

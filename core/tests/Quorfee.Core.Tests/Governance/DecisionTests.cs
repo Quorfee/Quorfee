@@ -46,7 +46,7 @@ public sealed class DecisionTests : IDisposable
 
         Assert.Equal(SuiteOutcome.Done, first.Outcome);
         Assert.Equal("decisions/0001-example-documents-are-plain-text.md", first.Decision.Path);
-        Assert.StartsWith("---\nformat: decision/1\nid: \"0001\"\ntitle: \"Example documents are plain text\"\nstatus: proposed\ndrafted-by: \"example-writer\"\ngate: \"approve-example-change\"\n---\n", proposedText, StringComparison.Ordinal);
+        Assert.StartsWith("---\nformat: decision/1\nid: \"0001\"\ntitle: \"Example documents are plain text\"\nstatus: proposed\ndrafted-by: \"example-writer\"\ngate: \"approve-example-change\"\nsalt: \"", proposedText, StringComparison.Ordinal);
         Assert.Equal(("accepted", "Example Owner", "2026-10-01"), (accepted.Decision!.Status, accepted.Decision.DecidedBy, accepted.Decision.DecidedOn));
         Assert.Contains("supersedes: [\"0001\"]\n", Text(second.Decision!.Path), StringComparison.Ordinal);
         Assert.Equal(SuiteOutcome.Done, replacing.Outcome);

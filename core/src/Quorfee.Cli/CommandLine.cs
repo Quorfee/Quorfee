@@ -21,6 +21,7 @@ internal sealed class CommandLine
         ["move-app"] = ["id", "to", "adapters", "by"],
         ["update"] = ["offer", "apply", "adapters", "by"],
         ["move-suite"] = ["propose", "repository-adapter", "apply", "to", "adapters", "by"],
+        ["purge"] = ["propose", "kind", "described", "why", "apply", "adapters", "by"],
         ["upgrade"] = ["bundle", "roll-back", "reinstall"],
         ["change"] = ["propose", "approve", "reject", "withdraw", "title", "why", "affects", "gate", "by", "drafted-by", "builds-on", "body", "adapters"],
         ["decision"] = ["propose", "accept", "reject", "title", "gate", "by", "change", "supersedes", "body", "adapters"],
@@ -35,7 +36,7 @@ internal sealed class CommandLine
 
     private static readonly HashSet<string> TakesValue = new(StringComparer.Ordinal)
     {
-        "repository", "name", "id", "bundle", "suite", "port", "revoke", "repository-adapter", "adapters", "to",
+        "repository", "name", "id", "bundle", "suite", "port", "revoke", "repository-adapter", "adapters", "to", "kind", "described",
         "approve", "reject", "withdraw", "accept", "apply", "change", "supersedes", "title", "why", "affects", "gate", "by", "drafted-by", "builds-on", "body", "record", "against",
     };
 
@@ -161,7 +162,7 @@ internal sealed class CommandLine
     {
         if (!Commands.TryGetValue(Command!, out var own))
         {
-            Fail($"`{Command}` isn't a command quorfee knows. The commands are init, interview, status, check, export, move-app, move-suite, update, upgrade, change, decision, log, serve, token and chat.");
+            Fail($"`{Command}` isn't a command quorfee knows. The commands are init, interview, status, check, export, move-app, move-suite, purge, update, upgrade, change, decision, log, serve, token and chat.");
             return;
         }
 
@@ -188,6 +189,11 @@ internal sealed class CommandLine
         if (Command == "move-suite" && (Has("propose") == Has("apply") || Has("propose") != Has("repository-adapter") || Has("apply") != Has("to")))
         {
             Fail("`move-suite` needs exactly one of `--propose` with `--repository-adapter <id>`, the adapter to move to, or `--apply <id>` with `--to <folder>`, the new or empty folder for the moved repository.");
+        }
+
+        if (Command == "purge" && (Has("propose") == Has("apply") || Has("propose") != Has("kind") || Has("propose") != Has("described") || (Has("apply") && Has("why"))))
+        {
+            Fail("`purge` needs exactly one of `--propose` with `--kind <credential, personal, confidential or other>` and `--described \"<a few plain words>\"`, or `--apply <id>`, the purge's approved Change. Either way, the text to purge goes on standard input, never on the command line.");
         }
 
         if (Command == "move-app" && (!Has("id") || !Has("to")))

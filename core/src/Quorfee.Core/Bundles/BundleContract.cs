@@ -70,11 +70,13 @@ public static class BundleContract
             KnownFormats: LoadKnownFormats(assembly));
     }
 
-    // Every contracts/<kind>/<kind>.schema.json in the repository is built into the core (Quorfee.Core.csproj).
+    // Every contracts/<kind>/<kind>.schema.json in the repository is built into the core (Quorfee.Core.csproj). An
+    // earlier major version kept for reading old files, such as contracts/decision/v1/, is one folder deeper, and is
+    // not the version this core writes, so it isn't counted.
     private static Dictionary<string, int> LoadKnownFormats(System.Reflection.Assembly assembly)
     {
         var known = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var name in assembly.GetManifestResourceNames().Where(n => n.StartsWith("contracts/", StringComparison.Ordinal) && n.EndsWith(".schema.json", StringComparison.Ordinal)))
+        foreach (var name in assembly.GetManifestResourceNames().Where(n => n.StartsWith("contracts/", StringComparison.Ordinal) && n.EndsWith(".schema.json", StringComparison.Ordinal) && n.Count(c => c == '/') == 2))
         {
             using var stream = assembly.GetManifestResourceStream(name)!;
             using var schema = JsonDocument.Parse(stream);

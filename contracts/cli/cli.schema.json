@@ -12,7 +12,7 @@
     },
     "command": {
       "description": "The command that ran. `quorfee` alone, or a command line that names no command, is `none`.",
-      "enum": ["init", "interview", "status", "check", "export", "move-app", "move-suite", "update", "upgrade", "change", "decision", "log", "serve", "token", "chat", "none"]
+      "enum": ["init", "interview", "status", "check", "export", "move-app", "move-suite", "purge", "update", "upgrade", "change", "decision", "log", "serve", "token", "chat", "none"]
     },
     "outcome": {
       "description": "What happened, matching the exit code (README.md, Exit codes).",
@@ -59,7 +59,7 @@
       "type": "string"
     },
     "informers": {
-      "description": "From `check`: a choice someone must make (INFORMERS.md), raised where an app contradicts what it inherits. Each comes with a problem that fails the check. Absent when there is none.",
+      "description": "From `check`: a choice someone must make (INFORMERS.md), raised where an app contradicts what it inherits. Each comes with a problem that fails the check. From `purge --apply`: each place the purge couldn't reach, and what can still be done, never quoting what was purged. Absent when there is none.",
       "type": "array",
       "items": {
         "type": "object",
@@ -82,6 +82,11 @@
           "recommended": { "description": "The choice recommended, as one of the options names it.", "type": "string" }
         }
       }
+    },
+    "places": {
+      "description": "From `purge`: where the text to purge was found, now or in history, as paths from the suite's root, a place in an app named by its folder. Never the text.",
+      "type": "array",
+      "items": { "type": "string" }
     },
     "offers": {
       "description": "From `update --offer`: each app offered the suite's version, as a Change proposed in the app.",
@@ -145,7 +150,7 @@
       "items": { "$ref": "#/$defs/caller" }
     },
     "change": {
-      "description": "From `change`: the Change as its record says after the step, or as it was when the step was refused. From `move-suite`: the Change that proposes or applies the move.",
+      "description": "From `change`: the Change as its record says after the step, or as it was when the step was refused. From `move-suite`: the Change that proposes or applies the move. From `purge`: the purge's Change.",
       "$ref": "#/$defs/change"
     },
     "decision": {
@@ -192,6 +197,8 @@
         "draftedBy": { "type": "string" },
         "decidedBy": { "type": "string" },
         "decidedOn": { "type": "string" },
+        "purge": { "description": "For a purge: the kind of information it purges (contracts/change, purge rules).", "enum": ["credential", "personal", "confidential", "other"] },
+        "purgeDescribed": { "description": "For a purge: what it purges, in the requester's own words, never the text.", "type": "string" },
         "gate": { "type": "string" },
         "affects": { "type": "array", "items": { "type": "string" } },
         "buildsOn": { "type": "array", "items": { "type": "string" } }
@@ -216,7 +223,7 @@
       }
     },
     "entry": {
-      "description": "One entry of the decision log (contracts/decision, format decision-log/1): one step of one record, with the record's title where it can be read.",
+      "description": "One entry of the decision log (contracts/decision, format decision-log/2, or a legacy decision-log/1 line): one step of one record, with the record's title where it can be read.",
       "type": "object",
       "required": ["seq", "time", "record", "id", "path", "event", "by"],
       "properties": {
@@ -224,9 +231,10 @@
         "time": { "description": "When the step was taken, in UTC.", "type": "string" },
         "record": { "enum": ["change", "decision"] },
         "id": { "type": "string" },
-        "path": { "description": "The record's file, from the repository's root.", "type": "string" },
-        "event": { "description": "The record's status after the step.", "enum": ["proposed", "approved", "accepted", "rejected", "withdrawn", "superseded"] },
+        "path": { "description": "The record's file, from the repository's root, found by its kind and id, since the log keeps no path.", "type": "string" },
+        "event": { "description": "The record's status after the step, or `purged`: a purge removed information from it and its history, and its status is unchanged.", "enum": ["proposed", "approved", "accepted", "rejected", "withdrawn", "superseded", "purged"] },
         "by": { "description": "Who took the step.", "type": "string" },
+        "change": { "description": "For a `purged` step: the purge's Change.", "type": "string", "pattern": "^[0-9]{4,}$" },
         "title": { "description": "The record's title now, when its file can be read.", "type": "string" }
       }
     },

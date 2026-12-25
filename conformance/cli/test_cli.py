@@ -334,12 +334,14 @@ class TheCommandLine(unittest.TestCase):
         lines = (suite / "decisions" / "log.jsonl").read_bytes().split(b"\n")
         self.assertEqual(lines[-1], b"", "every line of the log ends with a line feed")
         previous = None
-        for line in lines[:-1]:
+        # A decision-log/2 line keeps no path: the record is found by its kind and id, as log shows.
+        for line, shown in zip(lines[:-1], log["entries"], strict=True):
             entry = json.loads(line)
             self.assertEqual(canonical(entry), line, "each line is canonical JSON")
-            self.assertEqual(entry["previous"], previous)
+            self.assertEqual((entry["format"], entry["previous"]), ("decision-log/2", previous))
+            self.assertNotIn("path", entry)
             previous = hashlib.sha256(line).hexdigest()
-            record = (suite / entry["path"]).read_bytes().replace(b"\r\n", b"\n")
+            record = (suite / shown["path"]).read_bytes().replace(b"\r\n", b"\n")
             if entry["event"] == "approved":
                 self.assertEqual(entry["sha256"], hashlib.sha256(record).hexdigest())
 

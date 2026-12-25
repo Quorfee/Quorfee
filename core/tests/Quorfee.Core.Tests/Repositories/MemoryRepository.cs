@@ -34,10 +34,19 @@ internal sealed class MemoryRepository : IAdapterProgram
 
     public List<(string Operation, JsonObject Input, string Folder)> Requests { get; } = [];
 
+    /// <summary>Whether the adapter offers the optional <c>purge</c>, and so declares it.</summary>
+    public bool Purges { get; init; }
+
     /// <summary>The installed adapter running this program.</summary>
     public InstalledAdapter Installed(string id = "example/memory")
     {
-        var declaration = RepositoryDeclaration.Read(Declaration.Replace("example/memory", id, StringComparison.Ordinal), "repository.json", []) ?? throw new InvalidOperationException("The test declaration isn't valid.");
+        var text = Declaration.Replace("example/memory", id, StringComparison.Ordinal);
+        if (Purges)
+        {
+            text = text.Replace("\"import\"]", "\"import\",\"purge\"]", StringComparison.Ordinal);
+        }
+
+        var declaration = RepositoryDeclaration.Read(text, "repository.json", []) ?? throw new InvalidOperationException("The test declaration isn't valid.");
         return new InstalledAdapter("adapter", declaration) { Program = this };
     }
 
@@ -66,6 +75,7 @@ internal sealed class MemoryRepository : IAdapterProgram
             "history" => HistoryOf(changes, input),
             "export" => Export(changes, input),
             "import" => Import(changes, folder, input),
+            "purge" when Purges => Purge(changes, input),
             _ => new(AdapterStatus.Refused, new JsonObject { ["reason"] = $"The test adapter doesn't do {operation}." }, []),
         };
     }
@@ -94,6 +104,61 @@ internal sealed class MemoryRepository : IAdapterProgram
         var change = new Change($"p{++points}", changes.Count == 0 ? [] : [changes[^1].Point], input["by"]!.DeepClone().AsObject(), $"2026-12-20T10:{points:00}:00Z", input["why"]!.GetValue<string>(), paths, state);
         changes.Add(change);
         return Done(new JsonObject { ["point"] = change.Point });
+    }
+
+    // Replaces each text with the placeholder in every change's files, paths and reason, keeping every change's point,
+    // parents, actor and time (repository capability, purge rules 1 and 4). Renaming collisions aren't checked here.
+    private static AdapterResponse Purge(List<Change> changes, JsonObject input)
+    {
+        var texts = input["texts"]!.AsArray().Select(t => t!.GetValue<string>()).Where(t => t.Length > 0).OrderByDescending(t => t.Length).ToList();
+        string Clean(string value, string placeholder) => texts.Aggregate(value, (v, t) => v.Replace(t, placeholder, StringComparison.Ordinal));
+        byte[] CleanBytes(byte[] bytes)
+        {
+            foreach (var t in texts.Select(Encoding.UTF8.GetBytes))
+            {
+                var found = bytes.AsSpan().IndexOf(t);
+                while (found >= 0)
+                {
+                    bytes = [.. bytes[..found], .. "[purged]"u8.ToArray(), .. bytes[(found + t.Length)..]];
+                    found = bytes.AsSpan().IndexOf(t);
+                }
+            }
+
+            return bytes;
+        }
+
+        var rewritten = 0;
+        var renamed = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < changes.Count; i++)
+        {
+            var c = changes[i];
+            var state = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
+            foreach (var (path, bytes) in c.State)
+            {
+                var newPath = Clean(path, "purged");
+                if (newPath != path)
+                {
+                    renamed.Add(path);
+                }
+
+                state[newPath] = CleanBytes(bytes);
+            }
+
+            var purged = c with { Why = Clean(c.Why, "[purged]"), Paths = [.. c.Paths.Select(p => Clean(p, "purged"))], State = state };
+            if (purged.Why != c.Why || !purged.Paths.SequenceEqual(c.Paths) || c.State.Any(f => !state.TryGetValue(Clean(f.Key, "purged"), out var b) || !b.AsSpan().SequenceEqual(f.Value)))
+            {
+                rewritten++;
+            }
+
+            changes[i] = purged;
+        }
+
+        return Done(new JsonObject
+        {
+            ["point"] = changes.Count == 0 ? null : changes[^1].Point,
+            ["found"] = new JsonObject { ["files"] = new JsonArray(), ["changes"] = rewritten, ["proposals"] = 0, ["paths"] = renamed.Count },
+            ["unreached"] = new JsonArray(),
+        });
     }
 
     private static AdapterResponse Read(List<Change> changes, JsonObject input)

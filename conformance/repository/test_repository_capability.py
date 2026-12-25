@@ -415,6 +415,62 @@ class RepositoryCapabilityTests(unittest.TestCase):
                     "two adapters given the same story record the same history",
                 )
 
+    def test_purge_when_offered(self):
+        """Purging rules 1 to 5, for each adapter that lists the optional `purge` (M2-09.T2, T3)."""
+        secret = "the riverside office closes next spring"
+        for name, package in self.packages().items():
+            declaration = json.loads((package / "repository.json").read_text(encoding="utf-8"))
+            if "purge" not in declaration["operations"]:
+                continue
+            with self.subTest(adapter=name):
+                adapter = self.repository(name, package)
+                story(adapter)
+                adapter.call("record", {"by": SAM, "why": f"Note that {secret}.", "files": [
+                    text("ideas/plan.md", f"# Plan\n\nWe heard {secret}.\n"),
+                    text(f"ideas/{secret.replace(' ', '-')}.md", "# Moves\n"),
+                ]})  # fmt: skip
+                base = adapter.call("history", {"limit": 1})["result"]["changes"][0]["id"]
+                adapter.call(
+                    "record", {"by": SAM, "why": "Shorten the plan.", "files": [text("ideas/plan.md", "# Plan\n")]}
+                )
+                proposal = adapter.call(
+                    "propose", {"by": SAM, "why": "Say it again.", "files": [text("ideas/again.md", f"{secret}\n")]}
+                )["result"]["proposal"]
+                adapter.call("withdraw", {"proposal": proposal, "by": SAM, "why": f"Because {secret}."})
+                before = adapter.call("history", {})["result"]["changes"]
+                adapter.call("purge", {"texts": [secret], "by": SAM, "gate": "approve-suite-change", "change": "0001", "base": base}, expect="refused")  # fmt: skip
+
+                tip = before[0]["id"]
+                texts = [secret, secret.replace(" ", "-")]
+                result = adapter.call(
+                    "purge", {"texts": texts, "by": SAM, "gate": "approve-suite-change", "change": "0001", "base": tip}
+                )["result"]
+                self.assertGreaterEqual(result["found"]["changes"], 1)
+                self.assertEqual(result["found"]["files"], ["ideas/purged.md"])
+                self.assertGreaterEqual(result["found"]["proposals"], 1)
+                self.assertGreaterEqual(result["found"]["paths"], 1)
+                self.assertNotIn(secret, json.dumps(result))
+
+                # Rule 4: every change is kept, with its actor, time and order.
+                after = adapter.call("history", {})["result"]["changes"]
+                self.assertEqual([(c["by"], c["time"]) for c in after], [(c["by"], c["time"]) for c in before])
+                self.assertIn("Note that [purged].", [c["why"] for c in after])
+                # Rule 1: nothing kept gives the text back, at any point, in any proposal or export.
+                for change in after:
+                    paths = [f["path"] for f in change["files"] if f["action"] == "write"]
+                    if paths:
+                        read = adapter.call("read", {"paths": paths, "at": change["id"]})["result"]
+                        for data in contents(read["files"]).values():
+                            self.assertNotIn(secret.encode(), data)
+                self.assertIn("ideas/purged.md", [f["path"] for c in after for f in c["files"]])
+                out = self.work / f"purged-{name}"
+                adapter.call("export", {"to": str(out)})
+                check_export(self, self.schemas, out)
+                for file in [out / "history.json", *(out / "files").iterdir()]:
+                    self.assertNotIn(secret.encode(), file.read_bytes(), file.name)
+                    self.assertNotIn(secret.replace(" ", "-").encode(), file.read_bytes(), file.name)
+                self.assertEqual(len(json.loads((out / "history.json").read_text(encoding="utf-8"))["proposals"]), 5)
+
 
 if __name__ == "__main__":
     unittest.main()

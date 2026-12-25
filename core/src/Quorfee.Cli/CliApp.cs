@@ -95,6 +95,7 @@ internal static class CliApp
                 "move-app" => MoveApp(line, env),
                 "update" => Update(line, env),
                 "move-suite" => MoveSuite(line, env),
+                "purge" => Purge(line, env),
                 "upgrade" => Upgrade(line, env),
                 "change" => Change(line, env),
                 "decision" => Decision(line, env),
@@ -265,6 +266,38 @@ internal static class CliApp
             Repository = step.Location,
             Problems = step.Problems,
             Notices = [.. notices, .. step.Notices],
+        };
+    }
+
+    // Proposes purging information revealed by accident, as a suite-level Change, or applies the purge once approved.
+    // The text comes on standard input, never as a flag, so it stays out of shell history and process lists, and the
+    // core never keeps it (ADR 0013).
+    private static Result Purge(CommandLine line, CliEnvironment env)
+    {
+        var notices = new List<string>();
+        var installed = InstalledAdapters.Find(AdaptersOf(line, env), notices);
+        var by = RepositoryActor.Person(line.Value("by") ?? Environment.UserName);
+        if (env.InputIsTerminal)
+        {
+            env.Error.WriteLine("Paste what to purge, exactly as it was written, then end it with Ctrl-D (on Windows, Ctrl-Z then Enter). Quorfee doesn't keep it.");
+        }
+
+        var text = env.In.ReadToEnd().TrimEnd('\r', '\n');
+        var step = line.Value("apply") is { } id
+            ? Purges.Apply(RepositoryOf(line, env), id, text, by, installed)
+            : Purges.Propose(RepositoryOf(line, env), text, line.Value("kind")!, line.Value("described")!, line.Value("why"), by, installed);
+        return new Result("purge", step.Outcome switch
+        {
+            SuiteOutcome.Done => CliOutcome.Done,
+            SuiteOutcome.Refused => CliOutcome.Refused,
+            _ => CliOutcome.Failed,
+        })
+        {
+            Change = step.Change,
+            Places = step.Places,
+            Problems = step.Problems,
+            Notices = [.. notices, .. step.Notices],
+            Informers = step.Informers,
         };
     }
 
@@ -701,6 +734,8 @@ internal static class CliApp
             { Command: "update", Offers.Count: > 0 } => "Offered the suite's version to its apps, each as a Change through the app's own gate:",
             { Command: "update", Outcome: CliOutcome.Unchanged } => "Nothing was offered.",
             { Command: "move-suite", Repository: not null } => $"Moved the suite to {result.Repository}, with its whole history, as Change {result.Change?.Id} approved.",
+            { Command: "purge", Change: { Status: "approved" } } => $"Applied the purge, Change {result.Change!.Id}, everywhere Quorfee can reach. Some copies are out of its reach; see below.",
+            { Command: "purge" } => $"Proposed Change {result.Change?.Id}: {result.Change?.Title} ({result.Change?.Path}). It names where the text is, never the text.",
             { Command: "move-suite" } => $"Proposed Change {result.Change?.Id}: {result.Change?.Title} ({result.Change?.Path}).",
             { Command: "move-app" } => $"Moved the app {result.App?.Name} ({result.App?.Id}) out to its own repository, {result.Repository}, with its history.",
             { Command: "init" } => $"Made {result.Repository} the suite repository for {suite?.Name} ({suite?.Id}), with bundle {bundle?.Id} {bundle?.Version}.",
@@ -753,6 +788,11 @@ internal static class CliApp
                     text.AppendLine($"           {app.Update}");
                 }
             }
+        }
+
+        foreach (var place in result.Places ?? [])
+        {
+            text.AppendLine($"  - {place}");
         }
 
         foreach (var offer in result.Offers ?? [])
@@ -903,6 +943,17 @@ internal static class CliApp
                 w.WriteEndArray();
             }
 
+            if (result.Places is { } places)
+            {
+                w.WriteStartArray("places");
+                foreach (var place in places)
+                {
+                    w.WriteStringValue(place);
+                }
+
+                w.WriteEndArray();
+            }
+
             if (result.Offers is { } offers)
             {
                 w.WriteStartArray("offers");
@@ -1021,6 +1072,8 @@ internal static class CliApp
 
         public IReadOnlyList<UpdateOffer>? Offers { get; init; }
 
+        public IReadOnlyList<string>? Places { get; init; }
+
         public IReadOnlyList<SuiteInformer>? Informers { get; init; }
 
         public string? Repository { get; init; }
@@ -1071,6 +1124,9 @@ internal static class CliApp
                      history, recorded through the suite's repository adapter.
           move-suite Move the suite's whole history to another repository adapter, as a
                      suite-level Change: propose it, then apply it once approved.
+          purge      Purge information revealed by accident from the suite, its apps and
+                     their history, as a suite-level Change: propose it, then apply it
+                     once approved. Reports every copy it couldn't reach.
           update     Offer the suite's version to each app on an earlier one, as a Change
                      through the app's gate; or, in an app, apply an offer once approved.
           upgrade    Move the installed bundle to a newer release, roll back the last
@@ -1130,6 +1186,18 @@ internal static class CliApp
           --apply <id>             Move the suite as the approved Change with that id
                                    says. Needs --to.
           --to <folder>            The new or empty folder for the moved repository.
+          --adapters <folder>      Where the installed adapters are, as for init.
+          --by <text>              Who takes the step. Default: your account's name.
+
+        purge flags (exactly one of --propose or --apply; the text to purge goes on
+        standard input, never on the command line):
+          --propose                Propose purging the text everywhere the suite holds
+                                   it, history included, as a Change through
+                                   approve-suite-change. Needs --kind and --described.
+          --kind <kind>            credential, personal, confidential or other.
+          --described "<words>"    A few plain words on what it is, never the text.
+          --why "<text>"           Why it must go. Must not quote the text.
+          --apply <id>             Purge as the approved Change with that id says.
           --adapters <folder>      Where the installed adapters are, as for init.
           --by <text>              Who takes the step. Default: your account's name.
 

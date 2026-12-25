@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
+using Quorfee.Core.Governance;
 using Quorfee.Core.Repositories;
 using Quorfee.Core.Suites;
 
@@ -71,6 +72,7 @@ public static class RepositoryCheck
             return new(null, problems, notices);
         }
 
+        problems.AddRange(PurgesWaiting(root));
         var skipped = new List<string>();
         problems.AddRange(RepositoryScan.Scan(root, adapter?.Declaration.OwnFolders, skipped));
         if (skipped.Count > 0)
@@ -98,6 +100,28 @@ public static class RepositoryCheck
         }
 
         return null;
+    }
+
+    // Each approved purge not yet applied (M2-09.T2): until it is, what it purges is still there to read. A log that
+    // doesn't verify is quorfee log's to report, so it is read here only for the purged steps it holds.
+    private static IEnumerable<SuiteProblem> PurgesWaiting(string root)
+    {
+        if (!File.Exists(Path.Combine(root, GovernanceContract.LogPath)))
+        {
+            yield break;
+        }
+
+        var control = new ChangeControl(root);
+        var log = control.Verify();
+        foreach (var (_, path) in control.Records().Where(r => r.Kind == GovernanceContract.Change))
+        {
+            // The path is one Records() listed, directly in the repository's changes folder, so this isn't traversal.
+            var change = Records.ReadChange(File.ReadAllText(Path.Combine(root, path)), path, []); // nosemgrep
+            if (change is { Purge: not null, Status: "approved" } && !ChangeControl.Applied(log, change.Id))
+            {
+                yield return new("purge-not-applied", path, $"Change {change.Id} is a purge that has been approved but not applied, so what it purges is still there. Whoever has it applies it with quorfee purge --apply {change.Id}, giving it on standard input.");
+            }
+        }
     }
 
     // The installed repository adapter a profile binds; null when it binds none, or that one isn't installed.

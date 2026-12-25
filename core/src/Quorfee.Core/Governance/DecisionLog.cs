@@ -10,17 +10,22 @@ using Quorfee.Core.Suites;
 
 namespace Quorfee.Core.Governance;
 
-/// <summary>One entry of the decision log (contracts/decision, format decision-log/1): one step of one record.</summary>
+/// <summary>One entry of the decision log (contracts/decision, format decision-log/2, or decision-log/1 for a line written before it): one step of one record.</summary>
 /// <param name="Seq">Its place in the log, from 1.</param>
 /// <param name="Time">When the step was taken, UTC to the second.</param>
 /// <param name="Record"><c>change</c> or <c>decision</c>.</param>
 /// <param name="Id">The record's id.</param>
-/// <param name="Path">The record's file, from the repository's root.</param>
-/// <param name="Event">The record's status after the step.</param>
+/// <param name="Path">
+/// The record's file, from the repository's root. A <c>decision-log/2</c> line doesn't hold it: it is where the record
+/// is found by its kind and id, or empty when there is no such record. A <c>decision-log/1</c> line holds it.
+/// </param>
+/// <param name="Event">The record's status after the step, or <c>purged</c>.</param>
 /// <param name="By">Who took the step.</param>
 /// <param name="Sha256">The record file's hash just after the step, CRLF read as LF.</param>
 /// <param name="Previous">The hash of the line before, or null for the first.</param>
-public sealed record LogEntry(long Seq, string Time, string Record, string Id, string Path, string Event, string By, string Sha256, string? Previous);
+/// <param name="Change">On a <c>purged</c> entry, the id of the purge's Change; otherwise null.</param>
+/// <param name="Legacy">Whether the line is <c>decision-log/1</c>, written before <c>decision-log/2</c>.</param>
+public sealed record LogEntry(long Seq, string Time, string Record, string Id, string Path, string Event, string By, string Sha256, string? Previous, string? Change = null, bool Legacy = false);
 
 /// <summary>What reading and verifying a decision log found.</summary>
 /// <param name="Entries">Every entry that could be read, in the log's order.</param>
@@ -57,19 +62,31 @@ public static class DecisionLog
     /// <summary>The SHA-256 of one line of the log, as UTF-8 bytes without its line feed.</summary>
     public static string HashLine(string line) => Hex(SHA256.HashData(Strict.GetBytes(line)));
 
-    /// <summary>An entry as its line of the log: canonical JSON (RFC 8785), without the line feed.</summary>
+    /// <summary>
+    /// An entry as its line of the log: canonical JSON (RFC 8785), without the line feed. A new entry is written in
+    /// <c>decision-log/2</c>, without the record's path; a legacy entry is written as it was read.
+    /// </summary>
     public static string Line(LogEntry entry)
     {
         using var stream = new MemoryStream();
         using (var w = new Utf8JsonWriter(stream))
         {
             w.WriteStartObject();
-            w.WriteString("format", GovernanceContract.LogFormat);
+            w.WriteString("format", entry.Legacy ? GovernanceContract.LogFormat1 : GovernanceContract.LogFormat);
             w.WriteNumber("seq", entry.Seq);
             w.WriteString("time", entry.Time);
             w.WriteString("record", entry.Record);
             w.WriteString("id", entry.Id);
-            w.WriteString("path", entry.Path);
+            if (entry.Legacy)
+            {
+                w.WriteString("path", entry.Path);
+            }
+
+            if (entry.Change is not null)
+            {
+                w.WriteString("change", entry.Change);
+            }
+
             w.WriteString("event", entry.Event);
             w.WriteString("by", entry.By);
             w.WriteString("sha256", entry.Sha256);
@@ -102,7 +119,9 @@ public static class DecisionLog
         var problems = new List<SuiteProblem>();
         var file = Full(root, logPath);
         var bytes = file is not null && File.Exists(file) ? File.ReadAllBytes(file) : [];
-        var (entries, lastHash) = ReadLines(bytes, logPath, problems);
+        var recordList = records.ToList();
+        var (read, lastHash) = ReadLines(bytes, logPath, problems);
+        var entries = Locate(root, read, recordList);
 
         if (earlier is not null)
         {
@@ -111,6 +130,9 @@ public static class DecisionLog
 
         // Each record's steps, in order, keyed by its kind and id.
         var histories = new Dictionary<(string Kind, string Id), List<LogEntry>>();
+        var approved = new HashSet<string>(StringComparer.Ordinal);
+        var applied = new HashSet<string>(StringComparer.Ordinal);
+        LogEntry? before = null;
         foreach (var entry in entries)
         {
             var key = (entry.Record, entry.Id);
@@ -118,26 +140,92 @@ public static class DecisionLog
             {
                 histories[key] = history = [];
             }
-            else if (history[0].Path != entry.Path)
+            else if (entry.Legacy && history[0].Legacy && history[0].Path != entry.Path)
             {
                 problems.Add(new("log-id-reused", logPath, $"Entry {entry.Seq} gives {entry.Record} {entry.Id} the file {entry.Path}, but entry {history[0].Seq} gave it {history[0].Path}. A record's id is never reused or moved."));
             }
 
-            Follows(history.Count == 0 ? null : history[^1], entry, logPath, problems);
+            if (entry.Event == GovernanceContract.Purged)
+            {
+                Purged(history, entry, before, approved, applied, logPath, problems);
+            }
+            else
+            {
+                Follows(history.LastOrDefault(e => e.Event != GovernanceContract.Purged), entry, logPath, problems);
+                if (entry.Record == GovernanceContract.Change && entry.Event == "approved")
+                {
+                    approved.Add(entry.Id);
+                }
+            }
+
             history.Add(entry);
+            before = entry;
         }
 
         var titles = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var history in histories.Values)
         {
-            LastStepMatches(root, history[^1], logPath, titles, problems);
+            LastStepMatches(root, history[^1], history.LastOrDefault(e => e.Event != GovernanceContract.Purged), logPath, titles, problems);
         }
 
-        CheckRecords(root, records, histories, titles, problems);
+        CheckRecords(root, recordList, histories, titles, problems);
         return new LogReport(entries, problems, titles, lastHash);
     }
 
-    private static (List<LogEntry>, string?) ReadLines(byte[] bytes, string logPath, List<SuiteProblem> problems)
+    /// <summary>
+    /// Where each entry's record is: a <c>decision-log/2</c> entry's is found by its kind and id, among the records, as
+    /// the one file <c>&lt;id&gt;-&lt;slug&gt;.md</c>; so is a <c>decision-log/1</c> entry's whose path no longer holds
+    /// a file, as after a purge renamed it. Empty when there is no such record.
+    /// </summary>
+    private static List<LogEntry> Locate(string root, List<LogEntry> entries, IReadOnlyList<(string Kind, string Path)> records)
+    {
+        var byId = new Dictionary<(string Kind, string Id), string>();
+        foreach (var (kind, path) in records)
+        {
+            var name = System.IO.Path.GetFileName(path);
+            var dash = name.IndexOf('-', StringComparison.Ordinal);
+            var id = dash > 0 ? name[..dash] : System.IO.Path.GetFileNameWithoutExtension(name);
+            if (GovernanceContract.IsNumber(id))
+            {
+                byId.TryAdd((kind, id), path);
+            }
+        }
+
+        return [.. entries.Select(e =>
+        {
+            if (e.Legacy && Full(root, e.Path) is { } file && File.Exists(file))
+            {
+                return e;
+            }
+
+            return e with { Path = byId.TryGetValue((e.Record, e.Id), out var found) ? found : e.Legacy ? e.Path : "" };
+        })];
+    }
+
+    // Rules 6 and 10 for a purged entry: its record was proposed; its Change is approved; and a purge is applied once,
+    // in one step, so the purged entries naming one Change are next to each other, with the same time.
+    private static void Purged(List<LogEntry> history, LogEntry entry, LogEntry? before, HashSet<string> approved, HashSet<string> applied, string logPath, List<SuiteProblem> problems)
+    {
+        if (history.Count == 0)
+        {
+            problems.Add(new("log-step-out-of-order", logPath, $"Entry {entry.Seq} purges {entry.Record} {entry.Id} before it was proposed. Its first step is proposed."));
+        }
+
+        var change = entry.Change!;
+        var sameStep = before is not null && before.Event == GovernanceContract.Purged && before.Change == change && before.Time == entry.Time;
+        if (!approved.Contains(change))
+        {
+            problems.Add(new("log-purge-not-approved", logPath, $"Entry {entry.Seq} purges {entry.Record} {entry.Id} for Change {change}, which isn't approved before it. A purge is applied only once its Change is approved."));
+        }
+        else if (applied.Contains(change) && !sameStep)
+        {
+            problems.Add(new("log-purge-applied-twice", logPath, $"Entry {entry.Seq} purges {entry.Record} {entry.Id} for Change {change}, which was applied earlier. A purge is applied once, in one step."));
+        }
+
+        applied.Add(change);
+    }
+
+    private static (List<LogEntry> Entries, string? LastHash) ReadLines(byte[] bytes, string logPath, List<SuiteProblem> problems)
     {
         var entries = new List<LogEntry>();
         if (bytes.Length == 0)
@@ -166,6 +254,7 @@ public static class DecisionLog
         string? previousHash = null;
         long? lastSeq = null;
         string? lastTime = null;
+        var current = false;
         for (var n = 0; n < count; n++)
         {
             var line = lines[n];
@@ -189,6 +278,12 @@ public static class DecisionLog
                     problems.Add(new("log-time-backwards", logPath, $"Line {number} (entry {entry.Seq}) was taken at {entry.Time}, before the entry before it, at {lastTime}. Time never goes backwards in the log."));
                 }
 
+                if (entry.Legacy && current)
+                {
+                    problems.Add(new("log-format-backwards", logPath, $"Line {number} (entry {entry.Seq}) is {GovernanceContract.LogFormat1}, after a {GovernanceContract.LogFormat} line. Once one {GovernanceContract.LogFormat} line is written, every later line is {GovernanceContract.LogFormat}."));
+                }
+
+                current |= !entry.Legacy;
                 lastSeq = entry.Seq;
                 lastTime = entry.Time;
                 entries.Add(entry);
@@ -245,9 +340,11 @@ public static class DecisionLog
             }
 
             var why = new List<string>();
-            foreach (var property in e.EnumerateObject().Where(p => !GovernanceContract.LogFields.Contains(p.Name)))
+            var legacy = e.TryGetProperty("format", out var f) && f.ValueKind == JsonValueKind.String && f.GetString() == GovernanceContract.LogFormat1;
+            var fields = legacy ? GovernanceContract.LogFields1 : GovernanceContract.LogFields;
+            foreach (var property in e.EnumerateObject().Where(p => !fields.Contains(p.Name)))
             {
-                why.Add($"{property.Name} isn't a field of an entry");
+                why.Add($"{property.Name} isn't a field of a {(legacy ? GovernanceContract.LogFormat1 : GovernanceContract.LogFormat)} entry");
             }
 
             string? Text(string name, Func<string, bool> allows, string rule)
@@ -261,7 +358,7 @@ public static class DecisionLog
                 return value.GetString();
             }
 
-            var format = Text("format", f => f == GovernanceContract.LogFormat, GovernanceContract.LogFormat);
+            var format = Text("format", f => f == GovernanceContract.LogFormat || f == GovernanceContract.LogFormat1, $"{GovernanceContract.LogFormat}, or {GovernanceContract.LogFormat1} for a line written before it");
             long seq = 0;
             if (!e.TryGetProperty("seq", out var s) || s.ValueKind != JsonValueKind.Number || !s.TryGetInt64(out seq) || seq < 1)
             {
@@ -271,9 +368,23 @@ public static class DecisionLog
             var time = Text("time", GovernanceContract.IsTime, "a UTC time to the second, such as 2026-11-04T14:00:00Z");
             var record = Text("record", r => r is GovernanceContract.Change or GovernanceContract.Decision, "change or decision");
             var id = Text("id", GovernanceContract.IsNumber, "a number of at least four digits");
-            var path = Text("path", GovernanceContract.IsPath, "a path from the repository's root");
-            var statuses = record == GovernanceContract.Decision ? GovernanceContract.DecisionStatuses : GovernanceContract.ChangeStatuses;
+            var path = legacy ? Text("path", GovernanceContract.IsPath, "a path from the repository's root") : "";
+            IReadOnlyList<string> statuses = record == GovernanceContract.Decision ? GovernanceContract.DecisionStatuses : GovernanceContract.ChangeStatuses;
+            if (!legacy)
+            {
+                statuses = [.. statuses, GovernanceContract.Purged];
+            }
+
             var @event = Text("event", statuses.Contains, $"one of {string.Join(", ", statuses)}");
+            string? change = null;
+            if (@event == GovernanceContract.Purged)
+            {
+                change = Text("change", GovernanceContract.IsNumber, "the purge's Change id, a number of at least four digits");
+            }
+            else if (e.TryGetProperty("change", out _))
+            {
+                why.Add("change is given only on a purged entry");
+            }
             var by = Text("by", GovernanceContract.IsLine, "one line of 1 to 200 characters");
             var sha = Text("sha256", GovernanceContract.IsHash, "a SHA-256 in lower-case hexadecimal");
             string? previous = null;
@@ -301,7 +412,7 @@ public static class DecisionLog
             }
 
             _ = format;
-            return new LogEntry(seq, time!, record!, id!, path!, @event!, by!, sha!, previous);
+            return new LogEntry(seq, time!, record!, id!, path!, @event!, by!, sha!, previous, change, legacy);
         }
     }
 
@@ -352,13 +463,13 @@ public static class DecisionLog
         }
     }
 
-    // Rule 4: each record's last entry matches it, by hash and by status.
-    private static void LastStepMatches(string root, LogEntry last, string logPath, Dictionary<string, string> titles, List<SuiteProblem> problems)
+    // Rule 4: each record's last entry matches it by hash, and its last entry that isn't purged by status.
+    private static void LastStepMatches(string root, LogEntry last, LogEntry? lastStatus, string logPath, Dictionary<string, string> titles, List<SuiteProblem> problems)
     {
-        var file = Full(root, last.Path);
+        var file = last.Path.Length == 0 ? null : Full(root, last.Path);
         if (file is null || !File.Exists(file))
         {
-            problems.Add(new("log-record-missing", last.Path, $"The log's entry {last.Seq} is for {last.Record} {last.Id}, but its file isn't there. A record is never removed; restore it."));
+            problems.Add(new("log-record-missing", last.Path.Length == 0 ? logPath : last.Path, $"The log's entry {last.Seq} is for {last.Record} {last.Id}, but its file isn't there. A record is never removed; restore it."));
             return;
         }
 
@@ -379,9 +490,9 @@ public static class DecisionLog
         }
 
         var status = Records.StatusOf(text);
-        if (status is not null && status != last.Event)
+        if (status is not null && lastStatus is not null && status != lastStatus.Event)
         {
-            problems.Add(new("record-status-mismatch", last.Path, $"This record's status is {status}, but its last step, entry {last.Seq} of {logPath}, made it {last.Event}."));
+            problems.Add(new("record-status-mismatch", last.Path, $"This record's status is {status}, but its last step, entry {lastStatus.Seq} of {logPath}, made it {lastStatus.Event}."));
         }
 
         var fields = FrontMatter.ReadFields(text, out _);

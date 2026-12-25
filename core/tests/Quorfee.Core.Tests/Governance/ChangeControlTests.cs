@@ -72,6 +72,44 @@ public sealed class ChangeControlTests : IDisposable
     }
 
     [Fact]
+    public void The_contract_s_purge_example_verifies_in_decision_log_2_and_a_purge_misapplied_is_shown()
+    {
+        var example = Path.Combine(AppContext.BaseDirectory, "PurgeExample");
+        (string, string)[] records =
+        [
+            ("change", "changes/0001-plan-next-years-office-moves.md"),
+            ("change", "changes/0002-purge-information-revealed-by-accident.md"),
+        ];
+        var report = DecisionLog.Verify(example, GovernanceContract.LogPath, records);
+        Assert.Empty(report.Problems);
+        Assert.Equal(["0001", "0002"], report.Entries.Where(e => e.Event == GovernanceContract.Purged).Select(e => e.Id));
+        Assert.True(ChangeControl.Applied(report, "0002"));
+        var lines = File.ReadAllLines(Path.Combine(example, "decisions", "log.jsonl"));
+        foreach (var (line, entry) in lines.Zip(report.Entries))
+        {
+            Assert.Equal(line, DecisionLog.Line(entry));
+        }
+
+        // The same purge applied again, a day later, and a purge naming a Change that isn't approved.
+        var copy = scratch.Make("purge");
+        foreach (var file in Directory.EnumerateFiles(example, "*", SearchOption.AllDirectories))
+        {
+            var target = Path.Combine(copy, Path.GetRelativePath(example, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target);
+        }
+
+        var last = report.Entries[^1];
+        var again = last with { Seq = last.Seq + 1, Time = "2026-11-21T09:00:00Z", Previous = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(lines[^1]))) };
+        File.AppendAllText(Path.Combine(copy, "decisions", "log.jsonl"), DecisionLog.Line(again) + "\n");
+        Assert.Contains("log-purge-applied-twice", Codes(DecisionLog.Verify(copy, GovernanceContract.LogPath, records).Problems), StringComparison.Ordinal);
+
+        var unapproved = report.Entries[^2] with { Change = "0003" };
+        File.WriteAllText(Path.Combine(copy, "decisions", "log.jsonl"), string.Join('\n', [.. lines[..^2], DecisionLog.Line(unapproved)]) + "\n");
+        Assert.Contains("log-purge-not-approved", Codes(DecisionLog.Verify(copy, GovernanceContract.LogPath, records).Problems), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Proposing_writes_the_record_and_its_first_log_entry()
     {
         var result = Propose("Turn on the review rule", "rules/review.md", "profile.md");
@@ -81,9 +119,10 @@ public sealed class ChangeControlTests : IDisposable
         Assert.Equal("changes/0001-turn-on-the-review-rule.md", result.Change.Path);
         var text = File.ReadAllText(Path.Combine(root, "changes", "0001-turn-on-the-review-rule.md"));
         Assert.StartsWith("---\nformat: change/1\nid: \"0001\"\ntitle: \"Turn on the review rule\"\n", text, StringComparison.Ordinal);
-        Assert.Contains("status: proposed\nrequested-by: \"Example Owner\"\nrequested-on: \"2026-11-02\"\ngate: \"approve-example-change\"\naffects: [\"rules/review.md\", \"profile.md\"]\n---\n", text, StringComparison.Ordinal);
+        Assert.Contains("status: proposed\nrequested-by: \"Example Owner\"\nrequested-on: \"2026-11-02\"\ngate: \"approve-example-change\"\naffects: [\"rules/review.md\", \"profile.md\"]\nsalt: \"", text, StringComparison.Ordinal);
+        Assert.Matches("\nsalt: \"[0-9a-f]{32}\"\n---\n", text);
         Assert.Equal(
-            "{\"by\":\"Example Owner\",\"event\":\"proposed\",\"format\":\"decision-log/1\",\"id\":\"0001\",\"path\":\"changes/0001-turn-on-the-review-rule.md\",\"previous\":null,\"record\":\"change\",\"seq\":1,"
+            "{\"by\":\"Example Owner\",\"event\":\"proposed\",\"format\":\"decision-log/2\",\"id\":\"0001\",\"previous\":null,\"record\":\"change\",\"seq\":1,"
             + $"\"sha256\":\"{DecisionLog.HashRecord(Encoding.UTF8.GetBytes(text))}\",\"time\":\"2026-11-02T09:05:00Z\"}}\n",
             LogText);
         Assert.Empty(Control().Verify().Problems);
@@ -213,7 +252,7 @@ public sealed class ChangeControlTests : IDisposable
 
         var problems = Control().Verify().Problems;
 
-        Assert.Contains(problems, p => p.Code == "log-record-missing" && p.Path == path);
+        Assert.Contains(problems, p => p.Code == "log-record-missing" && p.Message.Contains("change 0001", StringComparison.Ordinal));
         Assert.Contains(problems, p => p.Code == "record-not-logged" && p.Path == "changes/0002-unlogged.md");
     }
 
@@ -335,7 +374,7 @@ public sealed class ChangeControlTests : IDisposable
             e.GetProperty("time").GetString()!,
             e.GetProperty("record").GetString()!,
             e.GetProperty("id").GetString()!,
-            e.GetProperty("path").GetString()!,
+            e.TryGetProperty("path", out var path) ? path.GetString()! : "",
             e.GetProperty("event").GetString()!,
             e.GetProperty("by").GetString()!,
             e.GetProperty("sha256").GetString()!,

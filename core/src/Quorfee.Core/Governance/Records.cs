@@ -21,6 +21,8 @@ namespace Quorfee.Core.Governance;
 /// <param name="Affects">The files it changes, as paths from the repository's root.</param>
 /// <param name="BuildsOn">What it follows from.</param>
 /// <param name="Path">Its file, relative to the repository.</param>
+/// <param name="Purge">On a purge (M2-09), the kind of information purged: credential, personal, confidential or other.</param>
+/// <param name="PurgeDescribed">On a purge, what it was, in the requester's own words, never the information itself.</param>
 public sealed record ChangeRecord(
     string Id,
     string Title,
@@ -34,7 +36,9 @@ public sealed record ChangeRecord(
     string Gate,
     IReadOnlyList<string> Affects,
     IReadOnlyList<string> BuildsOn,
-    string Path);
+    string Path,
+    string? Purge = null,
+    string? PurgeDescribed = null);
 
 /// <summary>A decision record's front matter (contracts/decision, format decision/1).</summary>
 /// <param name="Id">Its number, such as <c>0001</c>.</param>
@@ -89,6 +93,13 @@ internal static partial class Records
         var gate = Text(fields, "gate", true, GovernanceContract.IsId, IdRule, path, problems);
         var affects = List(fields, "affects", true, GovernanceContract.IsPath, "a path from the repository's root, with no .. and not starting with /", path, problems);
         var buildsOn = List(fields, "builds-on", false, GovernanceContract.IsLine, LineRule, path, problems);
+        var purge = Text(fields, "purge", false, GovernanceContract.PurgeKinds.Contains, string.Join(", ", GovernanceContract.PurgeKinds), path, problems);
+        var purgeDescribed = Text(fields, "purge-described", false, GovernanceContract.IsLine, LineRule, path, problems);
+        _ = Text(fields, "salt", false, GovernanceContract.IsSalt, "32 lower-case hexadecimal characters", path, problems);
+        if (fields.ContainsKey("purge") != fields.ContainsKey("purge-described"))
+        {
+            problems.Add(new("record-not-valid", path, "A purge gives both purge, the kind of information, and purge-described, what it was in the requester's own words."));
+        }
 
         if (status is not null)
         {
@@ -106,7 +117,7 @@ internal static partial class Records
         }
 
         return problems.Count == before
-            ? new ChangeRecord(id!, title!, why!, status!, requestedBy!, requestedOn!, draftedBy, decidedBy, decidedOn, gate!, affects!, buildsOn ?? [], path)
+            ? new ChangeRecord(id!, title!, why!, status!, requestedBy!, requestedOn!, draftedBy, decidedBy, decidedOn, gate!, affects!, buildsOn ?? [], path, purge, purgeDescribed)
             : null;
     }
 

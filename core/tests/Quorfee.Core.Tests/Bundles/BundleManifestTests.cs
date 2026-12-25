@@ -65,6 +65,9 @@ public sealed class BundleManifestTests
     public void Knows_the_format_versions_of_the_contracts_built_into_it()
     {
         Assert.Equal(1, BundleContract.KnownFormats["bundle"]);
+
+        // The version written now, not the earlier one kept in contracts/decision/v1/ for reading old logs.
+        Assert.Equal(2, BundleContract.KnownFormats["decision-log"]);
     }
 
     [Theory]
