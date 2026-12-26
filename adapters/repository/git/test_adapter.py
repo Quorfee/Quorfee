@@ -206,6 +206,51 @@ class GitAdapterTests(unittest.TestCase):
         self.call("purge", {**request, "base": self.git("rev-parse", "HEAD")}, expect="needs-choice")
         self.assertEqual(self.git("rev-parse", "HEAD~1"), before)
 
+    def test_a_purge_works_in_a_repository_with_sha_256_ids(self):
+        env = {**CLEAN_GIT, "GIT_DEFAULT_HASH": "sha256"}
+        self.call("record", {"by": SAM, "why": "Start.", "files": [write("notes.md", "the hill farm sale\n")]}, env=env)
+        self.assertEqual(self.git("rev-parse", "--show-object-format"), "sha256")
+        tip = self.git("rev-parse", "HEAD")
+        request = {
+            "texts": ["hill farm sale"],
+            "by": SAM,
+            "gate": "approve-suite-change",
+            "change": "0001",
+            "base": tip,
+        }
+        result = self.call("purge", request, env=env)
+        self.assertEqual(result["found"]["changes"], 1)
+        self.assertEqual(len(result["point"]), 64)
+        self.assertEqual((self.folder / "notes.md").read_text(), "the [purged]\n")
+
+    def test_a_purge_renames_branches_and_tags_that_hold_the_text_and_tells_what_it_left(self):
+        request = self.purge_story("old site")
+        self.git("branch", "old-site-move", "HEAD~1")
+        self.git(
+            "-c",
+            "user.name=Sam",
+            "-c",
+            "user.email=sam@example.invalid",
+            "tag",
+            "-a",
+            "-m",
+            "Before the old site went.",
+            "v1",
+            "HEAD~1",
+        )
+        # A copy on another branch, wrapped onto two lines: not what the core asked for, so it is told, not purged.
+        self.git("checkout", "-q", "-b", "draft", "HEAD~2")
+        (self.folder / "draft.md").write_text("the old\nsite\n")
+        self.git("add", "draft.md")
+        self.git("-c", "user.name=Sam", "-c", "user.email=sam@example.invalid", "commit", "-q", "-m", "Draft.")
+        self.git("checkout", "-q", "main")
+        result = self.call("purge", {**request, "texts": ["old site", "old-site"]})
+        names = self.git("for-each-ref", "--format=%(refname)")
+        self.assertNotIn("old-site", names)
+        self.assertIn("refs/heads/purged-move", names)
+        self.assertNotIn("old site", self.git("cat-file", "-p", "v1"))
+        self.assertTrue(any("written another way" in u["place"] for u in result["unreached"]), result["unreached"])
+
 
 if __name__ == "__main__":
     unittest.main()

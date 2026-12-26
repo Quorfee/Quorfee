@@ -52,7 +52,6 @@ OPERATIONS = (
 )
 STATES = {"open": "proposals", "accepted": "accepted", "withdrawn": "withdrawn"}
 TRAILER = re.compile(r"^Quorfee-(By|Accepted|Proposal|Withdrawn): (.*)$")
-EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 
 class Refused(Exception):
@@ -123,7 +122,17 @@ class Git:
         return self.resolve(self.branch()) if self.exists() else None
 
     def tree_of(self, commit: str | None) -> str:
-        return self.text("rev-parse", f"{commit}^{{tree}}") if commit else EMPTY_TREE
+        return self.text("rev-parse", f"{commit}^{{tree}}") if commit else self.empty_tree()
+
+    def empty_tree(self) -> str:
+        """The empty tree's id, in whichever object format the repository uses: SHA-1 or SHA-256."""
+        if not hasattr(self, "_empty"):
+            self._empty = self.text("hash-object", "-w", "-t", "tree", "--stdin", data=b"")
+        return self._empty
+
+    def zero(self) -> str:
+        """The id that stands for no object, as long as the repository's ids."""
+        return "0" * len(self.empty_tree())
 
     def write_tree(self, base_tree: str, files: list[dict]) -> str:
         """A new tree: base_tree with each file written or removed, built in a private index."""
@@ -160,7 +169,7 @@ class Git:
     def move_branch(self, new: str, old: str | None) -> None:
         """Moves the accepted branch to new, only if it is still at old, and brings the checked-out files along."""
         branch = self.branch()
-        args = ["update-ref", branch, new] + ([old] if old else ["0" * 40])
+        args = ["update-ref", branch, new] + ([old] if old else [self.zero()])
         self.run(*args)
         if old and not self.is_bare():
             # Moves the index and working files from old to new where nobody has changed them. Where someone has,
@@ -256,7 +265,7 @@ def commit_info(git: Git, commit: str) -> dict:
 
 def touched(git: Git, commit: str, parents: list[str]) -> list[dict]:
     """The paths a commit wrote or removed, compared with its first parent."""
-    against = parents[0] if parents else EMPTY_TREE
+    against = parents[0] if parents else git.empty_tree()
     out = git.run("diff-tree", "-r", "-z", "--no-renames", "--name-status", against, commit).decode("utf-8")
     fields = [f for f in out.split("\0") if f]
     files = []
@@ -398,7 +407,7 @@ def op_propose(git: Git, i: dict) -> dict:
     pid = f"p{len(proposal_refs(git)) + 1}"
     tree = git.write_tree(git.tree_of(base), i["files"])
     commit = git.commit(tree, [base], message(i["why"], By=i["by"], Proposal=pid), i["by"], now())
-    git.run("update-ref", f"refs/quorfee/proposals/{pid}", commit, "0" * 40)
+    git.run("update-ref", f"refs/quorfee/proposals/{pid}", commit, git.zero())
     return {"proposal": pid}
 
 
@@ -439,7 +448,7 @@ def op_accept(git: Git, i: dict) -> dict:
     text = message(info["why"], By=info["by"], Accepted=acceptance)
     commit = git.commit(tree, [old, head], text, info["by"], now(), committer=i["by"])
     git.move_branch(commit, old)
-    git.run("update-ref", f"refs/quorfee/accepted/{i['proposal']}", head, "0" * 40)
+    git.run("update-ref", f"refs/quorfee/accepted/{i['proposal']}", head, git.zero())
     git.run("update-ref", "-d", ref, head)
     return {"point": commit}
 
@@ -468,7 +477,7 @@ def op_withdraw(git: Git, i: dict) -> dict:
     head = git.resolve(ref)
     record = {"by": i["by"], "time": now(), "why": i["why"]}
     marker = git.commit(git.tree_of(head), [head], message("Withdrawn.", Withdrawn=record), i["by"], record["time"])
-    git.run("update-ref", f"refs/quorfee/withdrawn/{i['proposal']}", marker, "0" * 40)
+    git.run("update-ref", f"refs/quorfee/withdrawn/{i['proposal']}", marker, git.zero())
     git.run("update-ref", "-d", ref, head)
     return {"proposal": i["proposal"], "state": "withdrawn"}
 
@@ -576,7 +585,7 @@ def op_import(git: Git, i: dict) -> dict:
         if p["state"] == "withdrawn":
             w = p["withdrawn"]
             commit = git.commit(git.tree_of(commit), [commit], message("Withdrawn.", Withdrawn=w), w["by"], w["time"])
-        git.run("update-ref", f"refs/quorfee/{STATES[p['state']]}/{p['id']}", commit, "0" * 40)
+        git.run("update-ref", f"refs/quorfee/{STATES[p['state']]}/{p['id']}", commit, git.zero())
         ids[p["id"]] = p["id"]
     informers = [
         {
@@ -612,11 +621,16 @@ class Purger:
         for t in texts:
             forms.add(json.dumps(t.decode("utf-8"), ensure_ascii=False)[1:-1].encode("utf-8"))
         self.texts = sorted(forms, key=len, reverse=True)
+        # Each text written another way, with any white space between its words: told, not purged, since only the
+        # core finds forms (repository capability, purging rule 2).
+        self.loose = [re.compile(rb"\s+".join(re.escape(w) for w in t.split())) for t in texts if t.split()]
+        self.variants = 0
         self.blobs: dict[str, str] = {}
         self.trees: dict[str, str] = {}
         self.commits: dict[str, str] = {}
         self.own: set[str] = set()  # commits whose own tree or message held a text, not only their parents
         self.renamed: set[bytes] = set()
+        self.width = len(git.empty_tree()) // 2  # bytes in an object id: 20 for SHA-1, 32 for SHA-256
         self.reader = subprocess.Popen(
             ["git", "cat-file", "--batch"],
             cwd=git.root,
@@ -646,10 +660,15 @@ class Purger:
             data = data.replace(t, placeholder)
         return data
 
+    def left(self, data: bytes) -> None:
+        if any(p.search(data) for p in self.loose):
+            self.variants += 1
+
     def blob(self, oid: str) -> str:
         if oid not in self.blobs:
             _, data = self.read(oid)
             cleaned = self.clean(data)
+            self.left(cleaned)
             self.blobs[oid] = oid if cleaned == data else self.git.text("hash-object", "-w", "--stdin", data=cleaned)
         return self.blobs[oid]
 
@@ -661,8 +680,8 @@ class Purger:
         while i < len(data):
             space = data.index(b" ", i)
             nul = data.index(b"\0", space)
-            mode, name, child = data[i:space], data[space + 1 : nul], data[nul + 1 : nul + 21].hex()
-            i = nul + 21
+            mode, name, child = data[i:space], data[space + 1 : nul], data[nul + 1 : nul + 1 + self.width].hex()
+            i = nul + 1 + self.width
             new_name = self.clean(name, PATH_PLACEHOLDER)
             if new_name != name:
                 self.renamed.add(at + name)
@@ -705,6 +724,7 @@ class Purger:
                 continue
             lines.append(line)
         cleaned = self.clean(body)
+        self.left(cleaned)
         own |= cleaned != body
         new_data = b"\n".join(lines) + b"\n\n" + cleaned
         if new_data == data:
@@ -726,6 +746,9 @@ class Purger:
         for line in head.split(b"\n"):
             if line.startswith(b"object "):
                 line = b"object " + self.tag(line[7:].decode()).encode()
+            elif line.startswith(b"tag "):
+                # The tag's own name, renamed as its ref is.
+                line = self.clean(line, PATH_PLACEHOLDER)
             lines.append(line)
         # A tag's signature sits in its body, after its message, and can't sign the new tag.
         body = self.clean(body).split(b"-----BEGIN PGP SIGNATURE-----")[0]
@@ -783,21 +806,20 @@ def op_purge(git: Git, i: dict) -> tuple[dict, list[dict]]:
     finally:
         purger.close()
 
-    before_tree = git.tree_of(tip) if tip else EMPTY_TREE
+    before_tree = git.tree_of(tip) if tip else git.empty_tree()
     branch = git.branch()
     proposals = {ref for ref in kept if ref.startswith("refs/quorfee/")}
     touched_proposals = sum(1 for ref in proposals if chain(git, ref, kept) & purger.own)
     on_branch = set(git.text("rev-list", tip).split()) if tip else set()
 
-    # Every ref moves to its rewritten commit; the accepted branch, and its checked-out files, last.
-    for ref, new in moved.items():
-        if new != kept[ref] and ref != branch:
-            git.run("update-ref", ref, new, kept[ref])
+    # Every ref moves to its rewritten commit; the accepted branch, and its checked-out files, last. Ref names go to git
+    # on standard input, since a name may hold a text.
+    updates = [f"update {ref} {new} {kept[ref]}" for ref, new in moved.items() if new != kept[ref] and ref != branch]
     # Remote-tracking refs name copies elsewhere: kept, they would keep the old objects, and rewritten, they would say
     # the copies were purged. So they are removed, and the next fetch brings them back as the copies really are.
-    for ref in refs:
-        if ref.startswith("refs/remotes/"):
-            git.run("update-ref", "-d", ref)
+    updates += [f"delete {ref} {oid}" for ref, oid in refs.items() if ref.startswith("refs/remotes/")]
+    if updates:
+        git.run("update-ref", "--stdin", data=("\n".join(updates) + "\n").encode("utf-8"))
     files: list[str] = []
     if tip and moved.get(branch, tip) != tip:
         new_tip = moved[branch]
@@ -805,6 +827,54 @@ def op_purge(git: Git, i: dict) -> tuple[dict, list[dict]]:
         fields = [f for f in out.decode("utf-8").split("\0") if f]
         files = sorted(p for status, p in zip(fields[0::2], fields[1::2], strict=True) if status != "D")
         git.move_branch(new_tip, tip)
+
+    # A branch or tag whose name holds a text is renamed, as a path is; one whose new name is taken is told.
+    unreached: list[dict] = []
+    taken = 0
+    for ref in sorted(kept):
+        if not ref.startswith(("refs/heads/", "refs/tags/")):
+            continue
+        renamed = purger.clean(ref.encode("utf-8"), PATH_PLACEHOLDER).decode("utf-8")
+        if renamed == ref:
+            continue
+        if git.resolve(renamed) or renamed in kept:
+            taken += 1
+            continue
+        target = moved[ref]
+        git.run("update-ref", "--stdin", data=f"create {renamed} {target}\ndelete {ref} {target}\n".encode("utf-8"))
+        if ref == branch:
+            git.run("symbolic-ref", "HEAD", renamed)
+        purger.renamed.add(ref.encode("utf-8"))
+    if taken:
+        unreached.append(
+            {
+                "place": f"{taken} {'branch or tag name' if taken == 1 else 'branch or tag names'} holding it, "
+                "whose purged names are taken by others.",
+                "options": [
+                    "Rename or delete those branches and tags with git, then purge again",
+                    "Delete those branches and tags",
+                ],
+            }
+        )
+    # Branch settings are kept under the branch's name, so the settings file is purged as a path is.
+    config = git.root / ".git" / "config"
+    if config.exists():
+        data = config.read_bytes()
+        cleaned = purger.clean(data, PATH_PLACEHOLDER)
+        if cleaned != data:
+            config.write_bytes(cleaned)
+    if purger.variants:
+        unreached.append(
+            {
+                "place": f"{purger.variants} {'file or message' if purger.variants == 1 else 'files or messages'} in the "
+                "repository still holding it, written another way, "
+                "such as wrapped differently on a branch other than the accepted one.",
+                "options": [
+                    "Purge again, giving it as it is written there",
+                    "Delete the branches or tags that hold it",
+                ],
+            }
+        )
 
     # Nothing git keeps may give a text back: reflogs, objects no longer reachable, and files that copy a message.
     git.run("reflog", "expire", "--expire=now", "--expire-unreachable=now", "--all")
@@ -817,7 +887,7 @@ def op_purge(git: Git, i: dict) -> tuple[dict, list[dict]]:
         (git.root / ".git" / name).unlink(missing_ok=True)
     git.run("gc", "--quiet", "--prune=now")
 
-    unreached = [
+    unreached += [
         {
             "place": f"The copy of this repository at the remote {name}, and every clone or fork made from it.",
             "options": [
