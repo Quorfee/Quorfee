@@ -11,6 +11,7 @@ using Quorfee.Core.Repositories;
 using Quorfee.Core.Bundles;
 using Quorfee.Core.Governance;
 using Quorfee.Core.Interview;
+using Quorfee.Core.Profiles;
 using Quorfee.Core.Suites;
 using Quorfee.Core.Tools;
 
@@ -79,7 +80,7 @@ internal static class CliApp
         var command = line.Command is not null && CommandLine.Commands.ContainsKey(line.Command) ? line.Command : "none";
         if (line.Error is not null || line.Command is null)
         {
-            var message = line.Error ?? "Give a command: init, interview, status, check, export, move-app, update, upgrade, change, decision, log, serve, token or chat.";
+            var message = line.Error ?? "Give a command: init, interview, status, check, export, move-app, update, purge, profile, upgrade, change, decision, log, serve, token or chat.";
             return Write(env, json, new Result(command, CliOutcome.Usage) { Problems = [new("usage", null, message)] });
         }
 
@@ -96,6 +97,7 @@ internal static class CliApp
                 "update" => Update(line, env),
                 "move-suite" => MoveSuite(line, env),
                 "purge" => Purge(line, env),
+                "profile" => ProfileChange(line, env),
                 "upgrade" => Upgrade(line, env),
                 "change" => Change(line, env),
                 "decision" => Decision(line, env),
@@ -301,6 +303,48 @@ internal static class CliApp
         };
     }
 
+    // Proposes a new profile, or the profile migrated to the latest version, as a Change; or applies one once approved.
+    private static Result ProfileChange(CommandLine line, CliEnvironment env)
+    {
+        var notices = new List<string>();
+        var suite = new SuiteRepository(RepositoryOf(line, env), InstalledAdapters.Find(AdaptersOf(line, env), notices));
+        var by = RepositoryActor.Person(line.Value("by") ?? Environment.UserName);
+        ProfileStep step;
+        if (line.Value("apply") is { } id)
+        {
+            step = ProfileChanges.Apply(suite, id, by);
+        }
+        else
+        {
+            var file = line.Value("file") is { } given ? Path.GetFullPath(given, env.CurrentDirectory) : null;
+            if (file is not null && !File.Exists(file))
+            {
+                return new Result("profile", CliOutcome.Refused) { Problems = [new("file-missing", file, $"There is no file at {file} to propose as the profile.")], Notices = notices };
+            }
+
+            // The person named the file to propose, so reading it isn't traversal.
+            var document = file is null ? null : File.ReadAllText(file); // nosemgrep
+            var supplied = line.Value("owner") is { } owner ? new Dictionary<string, string> { ["owner"] = owner } : [];
+            step = ProfileChanges.Propose(suite, document, line.Has("migrate"), supplied, line.Value("why"), by);
+        }
+
+        return new Result("profile", step.Outcome switch
+        {
+            SuiteOutcome.Done => CliOutcome.Done,
+            SuiteOutcome.Unchanged => CliOutcome.Unchanged,
+            SuiteOutcome.Refused => CliOutcome.Refused,
+            _ => CliOutcome.Failed,
+        })
+        {
+            Change = step.Change,
+            ProfileChanges = step.Outcome is SuiteOutcome.Done or SuiteOutcome.Unchanged ? step.Changes : null,
+            Marked = step.Outcome == SuiteOutcome.Done ? step.Marked : null,
+            Applied = step.Applied,
+            Problems = step.Problems,
+            Notices = [.. notices, .. step.Notices],
+        };
+    }
+
     private static Result FromApp(string command, AppStep step, List<string> notices) => new(command, step.Outcome switch
     {
         SuiteOutcome.Done => CliOutcome.Done,
@@ -320,7 +364,7 @@ internal static class CliApp
     // nothing else can be installed, so those questions are left to ask later, and the person is told why
     // (interview contract, decision 11).
     private static IProfileInterview InterviewFor(CommandLine line, CliEnvironment env, IReadOnlyList<InstalledAdapter> installed) => CanAsk(line, env)
-        ? new SetupInterview(new ConsoleAsker(env.In, env.Error), new InstalledRepositoryAdapters(installed), NothingInstalled.Instance)
+        ? new SetupInterview(new ConsoleAsker(env.In, env.Error), new InstalledRepositoryAdapters(installed), NothingInstalled.Instance, line.Value("by") ?? Environment.UserName)
         : new PlaceholderProfileInterview();
 
     private static Result Interview(CommandLine line, CliEnvironment env)
@@ -736,6 +780,9 @@ internal static class CliApp
             { Command: "move-suite", Repository: not null } => $"Moved the suite to {result.Repository}, with its whole history, as Change {result.Change?.Id} approved.",
             { Command: "purge", Change: { Status: "approved" } } => $"Applied the purge, Change {result.Change!.Id}, everywhere Quorfee can reach. Some copies are out of its reach; see below.",
             { Command: "purge" } => $"Proposed Change {result.Change?.Id}: {result.Change?.Title} ({result.Change?.Path}). It names where the text is, never the text.",
+            { Command: "profile", Outcome: CliOutcome.Unchanged } => "Nothing in the profile changes. Nothing was proposed.",
+            { Command: "profile", Applied: true } => $"Changed the profile, as Change {result.Change?.Id} approved. What changed:",
+            { Command: "profile" } => $"Proposed Change {result.Change?.Id}: {result.Change?.Title} ({result.Change?.Path}). What it changes:",
             { Command: "move-suite" } => $"Proposed Change {result.Change?.Id}: {result.Change?.Title} ({result.Change?.Path}).",
             { Command: "move-app" } => $"Moved the app {result.App?.Name} ({result.App?.Id}) out to its own repository, {result.Repository}, with its history.",
             { Command: "init" } => $"Made {result.Repository} the suite repository for {suite?.Name} ({suite?.Id}), with bundle {bundle?.Id} {bundle?.Version}.",
@@ -793,6 +840,14 @@ internal static class CliApp
         foreach (var place in result.Places ?? [])
         {
             text.AppendLine($"  - {place}");
+        }
+
+        if (result.Outcome == CliOutcome.Done)
+        {
+            foreach (var change in result.ProfileChanges ?? [])
+            {
+                text.AppendLine($"  - {change}");
+            }
         }
 
         foreach (var offer in result.Offers ?? [])
@@ -943,6 +998,33 @@ internal static class CliApp
                 w.WriteEndArray();
             }
 
+            if (result.ProfileChanges is { } profileChanges)
+            {
+                w.WriteStartArray("profileChanges");
+                foreach (var sentence in profileChanges)
+                {
+                    w.WriteStringValue(sentence);
+                }
+
+                w.WriteEndArray();
+            }
+
+            if (result.Marked is { } marked)
+            {
+                w.WriteStartArray("marked");
+                foreach (var app in marked)
+                {
+                    w.WriteStringValue(app);
+                }
+
+                w.WriteEndArray();
+            }
+
+            if (result.Command == "profile" && result.Outcome == CliOutcome.Done)
+            {
+                w.WriteBoolean("applied", result.Applied);
+            }
+
             if (result.Places is { } places)
             {
                 w.WriteStartArray("places");
@@ -1074,6 +1156,12 @@ internal static class CliApp
 
         public IReadOnlyList<string>? Places { get; init; }
 
+        public IReadOnlyList<string>? ProfileChanges { get; init; }
+
+        public IReadOnlyList<string>? Marked { get; init; }
+
+        public bool Applied { get; init; }
+
         public IReadOnlyList<SuiteInformer>? Informers { get; init; }
 
         public string? Repository { get; init; }
@@ -1127,6 +1215,9 @@ internal static class CliApp
           purge      Purge information revealed by accident from the suite, its apps and
                      their history, as a suite-level Change: propose it, then apply it
                      once approved. Reports every copy it couldn't reach.
+          profile    Change the suite's profile once it is set up, as a Change through the
+                     gate the profile names: propose a new profile, or move it to the latest
+                     version, then apply it once approved.
           update     Offer the suite's version to each app on an earlier one, as a Change
                      through the app's gate; or, in an app, apply an offer once approved.
           upgrade    Move the installed bundle to a newer release, roll back the last
@@ -1198,6 +1289,19 @@ internal static class CliApp
           --described "<words>"    A few plain words on what it is, never the text.
           --why "<text>"           Why it must go. Must not quote the text.
           --apply <id>             Purge as the approved Change with that id says.
+          --adapters <folder>      Where the installed adapters are, as for init.
+          --by <text>              Who takes the step. Default: your account's name.
+
+        profile flags (exactly one of --propose or --apply):
+          --propose                Propose a change to the profile, as a Change. Needs
+                                   --file or --migrate.
+          --file <profile.md>      The whole new profile, in the latest version.
+          --migrate                Move the profile to the latest version.
+          --owner <name>           With --migrate: who owns the suite, when it asks.
+          --why "<text>"           Why the profile changes.
+          --apply <id>             Write the profile the approved Change with that id
+                                   proposes, marking apps for regeneration when the
+                                   adapters change.
           --adapters <folder>      Where the installed adapters are, as for init.
           --by <text>              Who takes the step. Default: your account's name.
 

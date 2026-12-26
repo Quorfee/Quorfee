@@ -17,6 +17,11 @@
     "suite-version": {
       "description": "The suite version the app is on, in semantic versioning 2.0.0. It moves only through a Change in the app, through the app's own gate.",
       "$ref": "#/$defs/version"
+    },
+    "regenerate": {
+      "description": "Marks the app for regeneration: the id of the Change that last changed the adapters it is built with, since it was last generated. Written by the core when that Change is applied (or, for a standalone app, when it takes a suite version that binds other adapters), and cleared by whatever regenerates the app.",
+      "type": "string",
+      "pattern": "^[0-9]{4,}$"
     }
   },
   "$defs": {

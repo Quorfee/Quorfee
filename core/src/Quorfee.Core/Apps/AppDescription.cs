@@ -12,11 +12,17 @@ namespace Quorfee.Core.Apps;
 /// </summary>
 public sealed record AppDescription(string Id, string Name, string Owner, string Suite, string SuiteVersion)
 {
+    /// <summary>
+    /// The id of the Change that last changed the technology the app is built with, since it was last generated: the
+    /// app is marked for regeneration (contracts/app, rule 6). Null when it isn't marked.
+    /// </summary>
+    public string? Regenerate { get; init; }
+
     /// <summary>Writes the document, with a short body for people.</summary>
     public string Render() =>
         FrontMatter.Render([
             ("format", AppContract.Format, false), ("id", Id, true), ("name", Name, true), ("owner", Owner, true),
-            ("suite", Suite, true), ("suite-version", SuiteVersion, true),
+            ("suite", Suite, true), ("suite-version", SuiteVersion, true), .. Regenerate is null ? [] : new[] { ("regenerate", Regenerate, true) },
         ])
         + $"# {Name}\n\nSay here what {Name} is for.\n";
 
@@ -26,6 +32,25 @@ public sealed record AppDescription(string Id, string Name, string Owner, string
     /// </summary>
     public static string WithSuiteVersion(string document, string version) =>
         System.Text.RegularExpressions.Regex.Replace(document, "^suite-version:.*$", $"suite-version: {FrontMatter.Quote(version)}", System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+    /// <summary>
+    /// The app description <paramref name="document"/> marked for regeneration by Change <paramref name="change"/>:
+    /// its <c>regenerate</c> line replaced, or added at the end of the front matter, and every other line kept as it is.
+    /// </summary>
+    public static string WithRegenerate(string document, string change)
+    {
+        var line = $"regenerate: {FrontMatter.Quote(change)}";
+        var options = System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.CultureInvariant;
+        if (System.Text.RegularExpressions.Regex.IsMatch(document, "^regenerate:.*$", options, TimeSpan.FromSeconds(1)))
+        {
+            return System.Text.RegularExpressions.Regex.Replace(document, "^regenerate:.*$", line, options, TimeSpan.FromSeconds(1));
+        }
+
+        // The front matter closes at the first fence after the opening one.
+        var newline = document.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        var close = document.IndexOf($"{newline}---", 3, StringComparison.Ordinal);
+        return close < 0 ? document : document[..close] + newline + line + document[close..];
+    }
 
     /// <summary>
     /// Reads and checks an app description, naming <paramref name="path"/> in its problems. Returns null, with the
@@ -77,6 +102,12 @@ public sealed record AppDescription(string Id, string Name, string Owner, string
         var owner = Field("owner", AppContract.IsLine, Line);
         var suite = Field("suite", AppContract.IsId, Kebab);
         var version = Field("suite-version", AppContract.IsVersion, "a semantic version, such as 0.1.0");
-        return problems.Count == before ? new AppDescription(id!, name!, owner!, suite!, version!) : null;
+        string? regenerate = null;
+        if (fields.ContainsKey("regenerate"))
+        {
+            regenerate = Field("regenerate", v => System.Text.RegularExpressions.Regex.IsMatch(v, "^[0-9]{4,}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)), "the id of a Change, such as 0012");
+        }
+
+        return problems.Count == before ? new AppDescription(id!, name!, owner!, suite!, version!) { Regenerate = regenerate } : null;
     }
 }

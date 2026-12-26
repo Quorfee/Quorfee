@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 using Quorfee.Core.Governance;
+using Quorfee.Core.Profiles;
 using Quorfee.Core.Repositories;
 using Quorfee.Core.Suites;
 
@@ -44,6 +45,7 @@ public static class RepositoryCheck
             // The folder is the repository the person running Quorfee chose, and the file name is fixed, so this isn't
             // traversal.
             SuiteDescription.Read(File.ReadAllText(Path.Combine(root, SuiteContract.FileName)), problems); // nosemgrep
+            CheckProfile(root, problems, notices);
             var apps = Path.Combine(root, AppContract.AppsFolder);
             if (Directory.Exists(apps))
             {
@@ -81,6 +83,35 @@ public static class RepositoryCheck
         }
 
         return new(kind, problems, notices) { Informers = InheritanceInformers.For(problems) };
+    }
+
+    // The suite's profile, against the profile contract (M2-02.R1). The placeholder, with no front matter, isn't a
+    // profile yet, and status says so. A profile/1 profile is still read, and a notice says it can move to profile/2.
+    private static void CheckProfile(string root, List<SuiteProblem> problems, List<string> notices)
+    {
+        var path = Path.Combine(root, PlaceholderProfileInterview.FileName);
+
+        // As above: a fixed file name in the chosen repository.
+        if (!File.Exists(path) || !FrontMatter.StartsWithFence(File.ReadAllText(path))) // nosemgrep
+        {
+            return;
+        }
+
+        var read = new List<string>();
+        var profile = ProfileText.Read(File.ReadAllText(path), read); // nosemgrep
+        if (profile is null)
+        {
+            problems.AddRange(read.Select(r => new SuiteProblem("profile-not-valid", PlaceholderProfileInterview.FileName, r)));
+            return;
+        }
+
+        problems.AddRange(ProfileRules.Check(profile, root));
+        if (profile.Format == Profile.Format1)
+        {
+            notices.Add(profile.IsSetUp
+                ? $"The profile is {Profile.Format1}, which Quorfee still reads. Moving it to {Profile.Format2} records who owns the suite, so the profile can say who holds each gate."
+                : $"The profile is {Profile.Format1}, which Quorfee still reads. The setup interview writes {Profile.Format2} when it runs.");
+        }
     }
 
     /// <summary>

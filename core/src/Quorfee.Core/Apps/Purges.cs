@@ -565,7 +565,7 @@ public static partial class Purges
 
         var body = Body(suiteChange.Purge!, suiteChange.PurgeDescribed!, affects, historyOnly, []);
         var proposed = control.Propose(new ChangeRequest(Title, suiteChange.Why, affects, AppGate, suiteChange.RequestedBy, null, [$"Change {suiteChange.Id} of {suiteId}"], body, suiteChange.Purge, suiteChange.PurgeDescribed));
-        return proposed.Outcome != SuiteOutcome.Done ? proposed : control.Decide(proposed.Change!.Id, "approved", suiteChange.DecidedBy ?? by.Name);
+        return proposed.Outcome != SuiteOutcome.Done ? proposed : control.Decide(proposed.Change!.Id, "approved", suiteChange.DecidedBy ?? by.Name, decidedElsewhere: true);
     }
 
     // Where a record's log is: "" for the repository's own, or "apps/<id>/" for an app inside the suite.

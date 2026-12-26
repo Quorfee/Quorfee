@@ -48,7 +48,7 @@ public sealed class InterviewCommandTests : IDisposable
         Assert.DoesNotContain("directory", error, StringComparison.Ordinal);
         Assert.DoesNotContain("Are these apps", output, StringComparison.Ordinal);
         var profile = File.ReadAllText(Path.Combine(Suite, "profile.md"));
-        Assert.StartsWith("---\nformat: profile/1\n", profile, StringComparison.Ordinal);
+        Assert.StartsWith("---\nformat: profile/2\n", profile, StringComparison.Ordinal);
         Assert.Contains("owner-type: \"individual\"", profile, StringComparison.Ordinal);
         Assert.Contains("  form-factors: [\"web\"]", profile, StringComparison.Ordinal);
     }

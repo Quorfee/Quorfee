@@ -31,6 +31,11 @@ SPDX-License-Identifier: MPL-2.0
     <!-- The interview flows: the default setup flow and the contract's worked example. -->
     <None Include="../../../contracts/interview/setup.json" Link="Contract/interview/setup.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../contracts/interview/examples/*.json" Link="Contract/interview/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The profile contract: its worked examples, the owner-type catalogue and the migrations. -->
+    <None Include="../../../contracts/profile/examples/profile.md" Link="Contract/profile/v1/profile.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../contracts/profile/examples/v2/*.md" Link="Contract/profile/v2/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../contracts/profile/owner-types.json" Link="Contract/profile/owner-types.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../contracts/profile/migrations/*.json" Link="Contract/profile/migrations/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- The requirements language's worked example: the Markdown and the model it reads into. -->
     <None Include="../../../contracts/requirements/examples/*" Link="Contract/requirements/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- The Change and decision examples, at the paths their example log names, from a repository root of their own. -->

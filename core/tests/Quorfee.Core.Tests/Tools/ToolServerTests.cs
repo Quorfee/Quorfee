@@ -8,6 +8,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using Quorfee.Core.Tests.Bundles;
+using Quorfee.Core.Suites;
 using Quorfee.Core.Tools;
 
 namespace Quorfee.Core.Tests.Tools;
@@ -177,7 +178,6 @@ public sealed class ToolServerTests : IDisposable
     }
 
     [Theory]
-    [InlineData("profile.set")]
     [InlineData("requirements.draft")]
     public void A_tool_that_isnt_available_yet_says_so(string tool)
     {
@@ -209,6 +209,8 @@ public sealed class ToolServerTests : IDisposable
     [InlineData("project.create", """{"name": ""}""", "input-too-short")]
     [InlineData("project.create", """{"app": "yes"}""", "input-type")]
     [InlineData("status", "[]", "input-not-object")]
+    [InlineData("profile.set", """{"why": "w"}""", "input-missing")]
+    [InlineData("profile.set", """{"profile": ""}""", "input-too-short")]
     [InlineData("change.request", """{"why": "w", "affects": ["a.md"], "gate": "g"}""", "input-missing")]
     [InlineData("change.request", """{"title": "t", "why": "w", "affects": "a.md", "gate": "g"}""", "input-type")]
     [InlineData("change.request", """{"title": "t", "why": "w", "affects": [], "gate": "g"}""", "input-too-short")]
@@ -222,6 +224,31 @@ public sealed class ToolServerTests : IDisposable
 
         Assert.Equal("usage", result.Outcome);
         Assert.Equal(code, result.Problems.First().Code);
+    }
+
+    [Fact]
+    public void The_profile_is_set_up_through_chat_then_changed_only_by_proposing_a_change()
+    {
+        Assert.Equal("done", server.Call("mcp", owner, "project.create", Input("""{"name": "Example Suite"}""")).Outcome);
+        Governance.ChangeControlTests.WriteGate(server.Settings.Repository, "approve-suite-change");
+        static string Profile(string storage) => JsonSerializer.Serialize(new Dictionary<string, string>
+        {
+            ["profile"] = $"---\nformat: profile/2\ninterview: \"setup\"\nowner-type: \"individual\"\nowner: \"Owner\"\nadapters:\n  storage: \"{storage}\"\nprofile-changes:\n  needs-approval: false\n---\n# Profile\n",
+        });
+
+        var setUp = server.Call("mcp", owner, "profile.set", Input(Profile("example/plain-files")));
+        Assert.Equal("done", setUp.Outcome);
+        Assert.Equal(ProfileState.SetUp, PlaceholderProfileInterview.StateOf(server.Settings.Repository));
+
+        var invalid = server.Call("mcp", owner, "profile.set", Input("""{"profile": "---\nformat: profile/2\n---\n"}"""));
+        Assert.Equal("refused", invalid.Outcome);
+
+        // Even when the profile needs no approval, chat only proposes.
+        var proposed = server.Call("http", owner, "profile.set", Input(Profile("example/cloud-files")));
+        Assert.Equal("done", proposed.Outcome);
+        Assert.Equal(("proposed", "Owner"), (proposed.Change!.Status, proposed.Change.RequestedBy));
+        Assert.Equal(["The storage adapter changes from example/plain-files to example/cloud-files."], proposed.ProfileChanges);
+        Assert.Contains("example/plain-files", File.ReadAllText(Path.Combine(server.Settings.Repository, "profile.md")), StringComparison.Ordinal);
     }
 
     [Fact]

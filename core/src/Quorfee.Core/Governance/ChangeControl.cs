@@ -221,7 +221,11 @@ public sealed partial class ChangeControl
     /// <param name="id">The Change's id.</param>
     /// <param name="event"><c>approved</c>, <c>rejected</c> or <c>withdrawn</c>.</param>
     /// <param name="by">Who takes the step, as the profile names them.</param>
-    public ChangeResult Decide(string id, string @event, string by)
+    public ChangeResult Decide(string id, string @event, string by) => Decide(id, @event, by, decidedElsewhere: false);
+
+    // decidedElsewhere: a standalone app's own record of a suite purge, approved by the suite's gate holder, whose
+    // approval stands for the app's gate too (cli contract, decision 34), so the app's gate holder isn't checked.
+    internal ChangeResult Decide(string id, string @event, string by, bool decidedElsewhere)
     {
         if (@event is not ("approved" or "rejected" or "withdrawn"))
         {
@@ -272,6 +276,13 @@ public sealed partial class ChangeControl
             return Refused(change, [new("not-requester", change.Path, $"Only whoever asked for Change {id}, {change.RequestedBy}, withdraws it. Whoever holds {change.Gate} approves or rejects it instead.")]);
         }
 
+        // Rule 3: whoever approves or rejects holds the gate's responsibility, as the profile says (profile contract, rule 8).
+        string? holderNotice = null;
+        if (@event != "withdrawn" && !decidedElsewhere && Profiles.ProfileGates.Check(CatalogueRoot, by, change.Gate, $"{(@event == "approved" ? "approve" : "reject")} Change {id}", out holderNotice) is { } notHolder)
+        {
+            return Refused(change, [notHolder]);
+        }
+
         var now = Now(report, problems);
         if (now is null)
         {
@@ -291,9 +302,9 @@ public sealed partial class ChangeControl
         }
 
         var notices = new List<string>();
-        if (@event != "withdrawn")
+        if (holderNotice is not null)
         {
-            notices.Add($"Quorfee can't yet check that {by} holds {change.Gate}: who holds each responsibility comes with the profile.");
+            notices.Add(holderNotice);
         }
 
         if (@event == "approved" && change.Purge is not null)

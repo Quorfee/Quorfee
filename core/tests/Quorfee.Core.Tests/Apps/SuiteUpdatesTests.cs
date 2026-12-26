@@ -120,6 +120,25 @@ public sealed class SuiteUpdatesTests : IDisposable
     }
 
     [Fact]
+    public void A_standalone_app_taking_a_version_that_binds_other_adapters_is_marked_for_regeneration()
+    {
+        var (suite, _, standalone) = Published();
+        var profile = File.ReadAllText(Path.Combine(suite.Root, "profile.md"));
+        var bound = profile.Replace("adapters:\n", "adapters:\n  storage: \"example/cloud-files\"\n", StringComparison.Ordinal);
+        var listed = File.ReadAllText(Path.Combine(suite.Root, "suite.md")).Replace("version: \"0.2.0\"", "version: \"0.3.0\"", StringComparison.Ordinal);
+        Provisioned.Record(suite, adapter, "Publish 0.3.0, keeping files in the cloud.", ("profile.md", bound), ("suite.md", listed));
+        SuiteUpdates.Offer(suite, Sam);
+        Assert.Equal(SuiteOutcome.Done, StepRecorders.Control(standalone, [adapter], out _)!.Decide("0001", "approved", "Sam Example").Outcome);
+
+        var applied = SuiteUpdates.Apply(standalone, "0001", [adapter], Sam);
+
+        Assert.Equal(SuiteOutcome.Done, applied.Outcome);
+        Assert.Contains(applied.Notices, n => n.Contains("marked for regeneration", StringComparison.Ordinal));
+        Assert.Equal("0001", AppDescription.Read(File.ReadAllText(Path.Combine(standalone, "app.md")), "app.md", [])!.Regenerate);
+        Assert.True(AppInheritance.CheckStandalone(standalone).IsValid);
+    }
+
+    [Fact]
     public void An_update_that_the_app_would_override_is_refused()
     {
         var (suite, inside, _) = Published();

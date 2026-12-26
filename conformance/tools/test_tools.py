@@ -46,7 +46,9 @@ INPUTS = {
     "status": {},
     "project.create": {"name": "Example Suite"},
     "profile.get": {},
-    "profile.set": {},
+    "profile.set": {
+        "profile": '---\nformat: profile/2\ninterview: "setup"\nowner-type: "individual"\nowner: "Owner"\n---\n# Profile\n'
+    },
     "requirements.draft": {},
     "change.request": {
         "title": "Turn on the review rule",

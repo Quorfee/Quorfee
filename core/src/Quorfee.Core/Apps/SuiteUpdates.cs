@@ -291,6 +291,7 @@ public static partial class SuiteUpdates
         {
             [AppContract.FileName] = Encoding.UTF8.GetBytes(AppDescription.WithSuiteVersion(appText, version)),
         };
+        var regenerate = false;
         if (standalone)
         {
             var copy = Path.Combine(appRoot, AppContract.InheritedFolder);
@@ -302,6 +303,17 @@ public static partial class SuiteUpdates
             foreach (var (path, bytes) in inherited.Value!)
             {
                 writes[$"{AppContract.InheritedFolder}/{path}"] = bytes;
+            }
+
+            // A standalone app is marked for regeneration when the version it takes binds other adapters (M2-02.R2).
+            // The file name is fixed, inside the app's own inherited copy, so this isn't traversal.
+            var oldProfile = Path.Combine(copy, Profiles.ProfileText.FileName);
+            var was = File.Exists(oldProfile) ? Profiles.ProfileText.Read(File.ReadAllText(oldProfile), []) : null; // nosemgrep
+            var now = inherited.Value!.TryGetValue(Profiles.ProfileText.FileName, out var newProfile) ? Profiles.ProfileText.Read(Encoding.UTF8.GetString(newProfile), []) : null;
+            if (was is not null && now is not null && Profiles.ProfileChanges.AdaptersChange(was, now))
+            {
+                writes[AppContract.FileName] = Encoding.UTF8.GetBytes(AppDescription.WithRegenerate(AppDescription.WithSuiteVersion(appText, version), changeId));
+                regenerate = true;
             }
 
             // The file name is fixed, so this isn't traversal.
@@ -320,7 +332,13 @@ public static partial class SuiteUpdates
             return new(SuiteOutcome.Failed, null, [new("repository-failed", null, $"The repository adapter {adapter.Package.Id} couldn't record the update, so the app was put back: {SuiteHistory.Why(recorded)}")], []);
         }
 
-        return new(SuiteOutcome.Done, new AppMade(app.Id, app.Name, version, standalone, appRoot), [], [.. recorded.Informers.Select(i => i.ToString())]);
+        var notices = recorded.Informers.Select(i => i.ToString()).ToList();
+        if (regenerate)
+        {
+            notices.Add($"Suite version {version} binds other adapters, so {app.Name} is marked for regeneration, with regenerate: \"{changeId}\" in {AppContract.FileName}. Its requirements are unchanged.");
+        }
+
+        return new(SuiteOutcome.Done, new AppMade(app.Id, app.Name, version, standalone, appRoot), [], notices);
     }
 
     /// <summary>The title of a Change that offers suite version <paramref name="version"/> of suite <paramref name="suite"/>.</summary>

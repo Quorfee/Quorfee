@@ -56,6 +56,11 @@
           "description": "From `change.request`: the Change as its record now says, or as it was when the request was refused.",
           "$ref": "#/$defs/change"
         },
+        "profileChanges": {
+          "description": "From `profile.set`, once the profile is set up: what the proposed profile changes, in plain English.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
         "entries": {
           "description": "From `log.query`: the decision log's entries asked for, in the log's order. When the outcome is `problems`, the log doesn't verify and these entries can't be trusted.",
           "type": "array",
@@ -147,8 +152,14 @@
       },
       "profile.set": {
         "title": "Set the profile",
-        "description": "Change the suite's profile. Not available in this version: it comes with the profile's format and the setup interview, which define its input.",
-        "type": "object"
+        "description": "Set up the suite's profile from the setup interview answered in the chat, or, once it is set up, propose changing it, as a Change through the gate the profile names. Give the whole profile, as profile.md would hold it (format profile/2).",
+        "type": "object",
+        "required": ["profile"],
+        "properties": {
+          "profile": { "description": "The whole profile: profile.md's front matter, in format profile/2, and its body.", "type": "string", "minLength": 1 },
+          "why": { "description": "Why the profile changes, in one line. Used only when it is set up already.", "type": "string", "minLength": 1 }
+        },
+        "additionalProperties": false
       },
       "requirements.draft": {
         "title": "Draft requirements",

@@ -380,4 +380,38 @@ public sealed class ChangeControlTests : IDisposable
             e.GetProperty("sha256").GetString()!,
             e.GetProperty("previous").ValueKind == System.Text.Json.JsonValueKind.Null ? null : e.GetProperty("previous").GetString());
     }
+
+    // M2-02: whoever approves or rejects a Change holds its gate, as the profile says: those its gates list, or the owner.
+    [Fact]
+    public void Only_whoever_holds_the_gate_approves_or_rejects()
+    {
+        File.WriteAllText(Path.Combine(root, "profile.md"), $"---\nformat: profile/2\ninterview: \"setup\"\nowner-type: \"individual\"\nowner: \"Example Owner\"\n---\n# Profile\n");
+        Assert.Equal(SuiteOutcome.Done, Propose().Outcome);
+        var refused = Control().Decide("0001", "approved", "Someone Else");
+        Assert.Equal(("not-gate-holder", SuiteOutcome.Refused), (Codes(refused.Problems), refused.Outcome));
+        Assert.Contains("the profile gives it to Example Owner", refused.Problems[0].Message, StringComparison.Ordinal);
+        var approved = Control().Decide("0001", "approved", "Example Owner");
+        Assert.Equal(SuiteOutcome.Done, approved.Outcome);
+        Assert.DoesNotContain(approved.Notices, n => n.Contains("can't check", StringComparison.Ordinal));
+
+        // A gate the profile gives to someone else is theirs alone.
+        File.WriteAllText(Path.Combine(root, "profile.md"), $"---\nformat: profile/2\ninterview: \"setup\"\nowner-type: \"individual\"\nowner: \"Example Owner\"\ngates:\n  {Gate}:\n    - person: \"Kim Example\"\n---\n# Profile\n");
+        Assert.Equal(SuiteOutcome.Done, Propose("Another").Outcome);
+        Assert.Equal("not-gate-holder", Codes(Control().Decide("0002", "rejected", "Example Owner").Problems));
+        Assert.Equal(SuiteOutcome.Done, Control().Decide("0002", "rejected", "Kim Example").Outcome);
+
+        // Withdrawing is whoever asked, whatever the gate.
+        Assert.Equal(SuiteOutcome.Done, Propose("A third").Outcome);
+        Assert.Equal(SuiteOutcome.Done, Control().Decide("0003", "withdrawn", "Example Owner").Outcome);
+    }
+
+    [Fact]
+    public void A_profile_that_cant_say_who_holds_the_gate_leaves_a_notice()
+    {
+        Assert.Equal(SuiteOutcome.Done, Propose().Outcome);
+        Assert.Contains(Control().Decide("0001", "approved", "Example Owner").Notices, n => n.Contains("the profile isn't set up yet", StringComparison.Ordinal));
+        File.WriteAllText(Path.Combine(root, "profile.md"), "---\nformat: profile/1\ninterview: \"setup\"\nowner-type: \"individual\"\n---\n# Profile\n");
+        Assert.Equal(SuiteOutcome.Done, Propose("Another").Outcome);
+        Assert.Contains(Control().Decide("0002", "approved", "Example Owner").Notices, n => n.Contains("doesn't name its owner", StringComparison.Ordinal));
+    }
 }

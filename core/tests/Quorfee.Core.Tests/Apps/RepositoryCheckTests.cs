@@ -36,6 +36,21 @@ public sealed class RepositoryCheckTests : IDisposable
         Assert.True(app.IsValid);
     }
 
+    // M2-02.R1: check validates the suite's profile, and says when it can move to profile/2.
+    [Fact]
+    public void The_profile_is_checked_against_its_contract()
+    {
+        var suite = SuiteRoot();
+        Write(suite, "profile.md", "---\nformat: profile/2\ninterview: \"setup\"\nowner-type: \"individual\"\n---\n# Profile\n");
+        var report = RepositoryCheck.Check(suite);
+        Assert.Contains(report.Problems, p => p.Code == "profile-not-valid" && p.Message.Contains("names its owner", StringComparison.Ordinal));
+
+        Write(suite, "profile.md", "---\nformat: profile/1\ninterview: \"setup\"\nowner-type: \"individual\"\n---\n# Profile\n");
+        report = RepositoryCheck.Check(suite);
+        Assert.DoesNotContain(report.Problems, p => p.Code == "profile-not-valid");
+        Assert.Contains(report.Notices, n => n.Contains("Moving it to profile/2", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void An_override_a_credential_and_a_data_export_each_fail_and_name_the_file()
     {

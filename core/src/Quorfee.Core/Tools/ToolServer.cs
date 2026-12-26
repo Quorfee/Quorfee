@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using Quorfee.Core.Apps;
 using Quorfee.Core.Governance;
+using Quorfee.Core.Profiles;
 using Quorfee.Core.Repositories;
 using Quorfee.Core.Suites;
 
@@ -19,6 +20,8 @@ public sealed record ToolResult(string Tool, string Outcome)
     public string? ProfileText { get; init; }
 
     public ChangeRecord? Change { get; init; }
+
+    public IReadOnlyList<string>? ProfileChanges { get; init; }
 
     public IReadOnlyList<LogEntry>? Entries { get; init; }
 
@@ -136,7 +139,7 @@ public sealed class ToolServer
                 "status" => Status(),
                 "project.create" => CreateProject(input, caller),
                 "profile.get" => GetProfile(),
-                "profile.set" => NotAvailable(tool, "Setting the profile isn't available in this version. It comes with the profile's format and the setup interview."),
+                "profile.set" => SetProfile(input, caller),
                 "requirements.draft" => NotAvailable(tool, "Drafting requirements isn't available in this version. It comes with requirements drafting."),
                 "change.request" => RequestChange(input, caller),
                 "log.query" => QueryLog(input),
@@ -239,6 +242,40 @@ public sealed class ToolServer
         }
 
         return From("project.create", suite.Report(SuiteOutcome.Done, null, [], [$"Made the app {made.Name} ({made.Id}) inside the suite, in {AppContract.AppsFolder}/{made.Id}/, on suite version {made.SuiteVersion}.", .. notices, .. step.Notices]));
+    }
+
+    // Sets up the profile from the interview answered in chat, or proposes a change to it, as the caller (M2-02.T2).
+    // A change is only proposed: deciding through chat waits for the hook's checks (contract decision 9).
+    private ToolResult SetProfile(JsonElement input, Caller caller)
+    {
+        var document = input.GetProperty("profile").GetString()!;
+        var why = input.TryGetProperty("why", out var w) ? w.GetString() : null;
+        var found = new List<string>();
+        var suite = new SuiteRepository(Settings.Repository, Installed(found));
+        var by = RepositoryActor.Person(caller.Name);
+        if (PlaceholderProfileInterview.StateOf(Settings.Repository) != ProfileState.SetUp)
+        {
+            var report = suite.AnswerInterview(new GivenProfile(document), by);
+            var result = From("profile.set", report);
+            return report.Outcome == SuiteOutcome.Unchanged
+                ? result with { Outcome = "refused", Problems = [new("profile-not-valid", PlaceholderProfileInterview.FileName, string.Join(" ", report.Notices.Take(report.Notices.Count - 1)))], Notices = found }
+                : result with { Notices = [.. found, .. result.Notices] };
+        }
+
+        var step = ProfileChanges.Propose(suite, document, false, new Dictionary<string, string>(), why, by, approveAtOnce: false);
+        return new("profile.set", step.Outcome switch
+        {
+            SuiteOutcome.Done => "done",
+            SuiteOutcome.Unchanged => "done",
+            SuiteOutcome.Refused => "refused",
+            _ => "failed",
+        })
+        {
+            Change = step.Change,
+            ProfileChanges = step.Changes,
+            Problems = step.Problems,
+            Notices = [.. found, .. step.Notices],
+        };
     }
 
     // The caller is whoever asks for the Change, as the token names them.
@@ -397,6 +434,17 @@ public sealed class ToolServer
         {
             w.WritePropertyName("change");
             GovernanceJson.WriteChange(w, change);
+        }
+
+        if (result.ProfileChanges is { } profileChanges)
+        {
+            w.WriteStartArray("profileChanges");
+            foreach (var sentence in profileChanges)
+            {
+                w.WriteStringValue(sentence);
+            }
+
+            w.WriteEndArray();
         }
 
         if (result.Entries is { } entries)
