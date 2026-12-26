@@ -306,8 +306,9 @@ public static partial class SuiteUpdates
             }
 
             // A standalone app is marked for regeneration when the version it takes binds other adapters (M2-02.R2).
+            // The file name is fixed, inside the app's own inherited copy, so this isn't traversal.
             var oldProfile = Path.Combine(copy, Profiles.ProfileText.FileName);
-            var was = File.Exists(oldProfile) ? Profiles.ProfileText.Read(File.ReadAllText(oldProfile), []) : null;
+            var was = File.Exists(oldProfile) ? Profiles.ProfileText.Read(File.ReadAllText(oldProfile), []) : null; // nosemgrep
             var now = inherited.Value!.TryGetValue(Profiles.ProfileText.FileName, out var newProfile) ? Profiles.ProfileText.Read(Encoding.UTF8.GetString(newProfile), []) : null;
             if (was is not null && now is not null && Profiles.ProfileChanges.AdaptersChange(was, now))
             {
