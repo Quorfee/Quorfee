@@ -320,7 +320,7 @@ internal static class CliApp
     // nothing else can be installed, so those questions are left to ask later, and the person is told why
     // (interview contract, decision 11).
     private static IProfileInterview InterviewFor(CommandLine line, CliEnvironment env, IReadOnlyList<InstalledAdapter> installed) => CanAsk(line, env)
-        ? new SetupInterview(new ConsoleAsker(env.In, env.Error), new InstalledRepositoryAdapters(installed), NothingInstalled.Instance)
+        ? new SetupInterview(new ConsoleAsker(env.In, env.Error), new InstalledRepositoryAdapters(installed), NothingInstalled.Instance, line.Value("by") ?? Environment.UserName)
         : new PlaceholderProfileInterview();
 
     private static Result Interview(CommandLine line, CliEnvironment env)

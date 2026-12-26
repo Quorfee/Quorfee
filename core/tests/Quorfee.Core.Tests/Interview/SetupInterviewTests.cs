@@ -43,7 +43,7 @@ public sealed class SetupInterviewTests : IDisposable
             ("look-and-feel", Reply.Say("Calm and plain, with \"large\" type.")),
             ("operating-rules", Reply.Skip));
 
-        var report = new SuiteRepository(root).Init(ReleaseWithInterview(scratch), "Example", "example", new SetupInterview(asker, installed, NothingInstalled.Instance));
+        var report = new SuiteRepository(root).Init(ReleaseWithInterview(scratch), "Example", "example", new SetupInterview(asker, installed, NothingInstalled.Instance, "Sam Example"));
 
         asker.AssertFinished();
         Assert.Equal(SuiteOutcome.Done, report.Outcome);
@@ -52,9 +52,10 @@ public sealed class SetupInterviewTests : IDisposable
         Assert.Contains(report.Notices, n => n.Contains("No adapter for hosting is installed", StringComparison.Ordinal));
         Assert.Equal(
             "---\n" +
-            "format: profile/1\n" +
+            "format: profile/2\n" +
             "interview: \"setup\"\n" +
             "owner-type: \"organisation\"\n" +
+            "owner: \"Sam Example\"\n" +
             "adapters:\n" +
             "  repository: \"example/local-folder\"\n" +
             "answers:\n" +
@@ -76,7 +77,7 @@ public sealed class SetupInterviewTests : IDisposable
         var root = scratch.Make("stopped");
         var asker = new ScriptedAsker(("owner-type", Reply.Choose("individual")));
 
-        var report = new SuiteRepository(root).Init(ReleaseWithInterview(scratch), "Stopped", "stopped", new SetupInterview(asker, NothingInstalled.Instance, NothingInstalled.Instance));
+        var report = new SuiteRepository(root).Init(ReleaseWithInterview(scratch), "Stopped", "stopped", new SetupInterview(asker, NothingInstalled.Instance, NothingInstalled.Instance, "Sam Example"));
 
         Assert.Equal(SuiteOutcome.Done, report.Outcome);
         Assert.Equal(ProfileState.NotSetUp, report.Profile);
@@ -95,7 +96,7 @@ public sealed class SetupInterviewTests : IDisposable
         })
         {
             var root = scratch.Make(Guid.NewGuid().ToString("N"));
-            var report = new SuiteRepository(root).Init(release, "Plain", "plain", new SetupInterview(new ScriptedAsker(), NothingInstalled.Instance, NothingInstalled.Instance));
+            var report = new SuiteRepository(root).Init(release, "Plain", "plain", new SetupInterview(new ScriptedAsker(), NothingInstalled.Instance, NothingInstalled.Instance, "Sam Example"));
 
             Assert.Equal(ProfileState.NotSetUp, report.Profile);
             Assert.Contains(report.Notices, n => n.Contains(expected, StringComparison.Ordinal));
@@ -114,7 +115,7 @@ public sealed class SetupInterviewTests : IDisposable
             var root = scratch.Make(Guid.NewGuid().ToString("N"));
             File.WriteAllText(Path.Combine(root, "profile.md"), content);
 
-            var result = new SetupInterview(new ScriptedAsker(), NothingInstalled.Instance, NothingInstalled.Instance).Start(root);
+            var result = new SetupInterview(new ScriptedAsker(), NothingInstalled.Instance, NothingInstalled.Instance, "Sam Example").Start(root);
 
             Assert.Contains(notice, result.Notices);
             Assert.Equal(content, File.ReadAllText(Path.Combine(root, "profile.md")));
@@ -131,7 +132,7 @@ public sealed class SetupInterviewTests : IDisposable
             ("form-factors", Reply.Choose("desktop")),
             ("look-and-feel", Reply.Skip));
 
-        new SuiteRepository(root).Init(ReleaseWithInterview(scratch), "Mine", "mine", new SetupInterview(asker, NothingInstalled.Instance, NothingInstalled.Instance));
+        new SuiteRepository(root).Init(ReleaseWithInterview(scratch), "Mine", "mine", new SetupInterview(asker, NothingInstalled.Instance, NothingInstalled.Instance, "Sam Example"));
 
         var profile = File.ReadAllText(Path.Combine(root, "profile.md"));
         Assert.Contains("answers:\n  form-factors: [\"desktop\"]\n", profile, StringComparison.Ordinal);
@@ -153,7 +154,7 @@ public sealed class SetupInterviewTests : IDisposable
             ("look-and-feel", Reply.Skip));
         // Another repository adapter is installed, yet the question isn't asked: choosing another is a Change.
         var installed = new TestCatalogue(TestCatalogue.Adapter("example/other", "repository", ["free", "runs-locally"]));
-        var started = new SetupInterview(asker, installed, NothingInstalled.Instance).Start(root);
+        var started = new SetupInterview(asker, installed, NothingInstalled.Instance, "Sam Example").Start(root);
 
         asker.AssertFinished();
         Assert.Equal(ProfileState.SetUp, started.State);
@@ -190,7 +191,7 @@ public sealed class SetupInterviewTests : IDisposable
     {
         var (root, program, adapter) = Provisioned();
 
-        var report = new SuiteRepository(root, [adapter]).AnswerInterview(new SetupInterview(Individual(), NothingInstalled.Instance, NothingInstalled.Instance), RepositoryActor.Person("Sam Example"));
+        var report = new SuiteRepository(root, [adapter]).AnswerInterview(new SetupInterview(Individual(), NothingInstalled.Instance, NothingInstalled.Instance, "Sam Example"), RepositoryActor.Person("Sam Example"));
 
         Assert.Equal(SuiteOutcome.Done, report.Outcome);
         Assert.Equal(ProfileState.SetUp, report.Profile);
@@ -209,7 +210,7 @@ public sealed class SetupInterviewTests : IDisposable
         var before = File.ReadAllText(Path.Combine(root, "profile.md"));
         program.Refuse["record"] = 1;
 
-        var report = new SuiteRepository(root, [adapter]).AnswerInterview(new SetupInterview(Individual(), NothingInstalled.Instance, NothingInstalled.Instance), RepositoryActor.Person("Sam Example"));
+        var report = new SuiteRepository(root, [adapter]).AnswerInterview(new SetupInterview(Individual(), NothingInstalled.Instance, NothingInstalled.Instance, "Sam Example"), RepositoryActor.Person("Sam Example"));
 
         Assert.Equal(SuiteOutcome.Failed, report.Outcome);
         Assert.Equal("repository-failed", Assert.Single(report.Problems).Code);
@@ -224,7 +225,7 @@ public sealed class SetupInterviewTests : IDisposable
         var before = File.ReadAllText(Path.Combine(root, "profile.md"));
         var asker = new ScriptedAsker();
 
-        var report = new SuiteRepository(root, []).AnswerInterview(new SetupInterview(asker, NothingInstalled.Instance, NothingInstalled.Instance), RepositoryActor.Person("Sam Example"));
+        var report = new SuiteRepository(root, []).AnswerInterview(new SetupInterview(asker, NothingInstalled.Instance, NothingInstalled.Instance, "Sam Example"), RepositoryActor.Person("Sam Example"));
 
         Assert.Equal(SuiteOutcome.Refused, report.Outcome);
         Assert.Equal("adapter-not-installed", Assert.Single(report.Problems).Code);
@@ -238,7 +239,7 @@ public sealed class SetupInterviewTests : IDisposable
         var root = scratch.Make("plain");
         new SuiteRepository(root).Init(ReleaseWithInterview(scratch), "Plain", "plain", new PlaceholderProfileInterview());
 
-        var report = new SuiteRepository(root, []).AnswerInterview(new SetupInterview(Individual(), NothingInstalled.Instance, NothingInstalled.Instance), RepositoryActor.Person("Sam Example"));
+        var report = new SuiteRepository(root, []).AnswerInterview(new SetupInterview(Individual(), NothingInstalled.Instance, NothingInstalled.Instance, "Sam Example"), RepositoryActor.Person("Sam Example"));
 
         Assert.Equal(SuiteOutcome.Done, report.Outcome);
         Assert.Equal(ProfileState.SetUp, report.Profile);
@@ -259,7 +260,7 @@ public sealed class SetupInterviewTests : IDisposable
             ("form-factors", Reply.Choose("web")),
             ("look-and-feel", Reply.Skip));
 
-        var report = new SuiteRepository(root, installed).AnswerInterview(new SetupInterview(asker, new InstalledRepositoryAdapters(installed), NothingInstalled.Instance), RepositoryActor.Person("Sam Example"));
+        var report = new SuiteRepository(root, installed).AnswerInterview(new SetupInterview(asker, new InstalledRepositoryAdapters(installed), NothingInstalled.Instance, "Sam Example"), RepositoryActor.Person("Sam Example"));
 
         asker.AssertFinished();
         Assert.Equal(SuiteOutcome.Done, report.Outcome);
@@ -295,7 +296,7 @@ public sealed class SetupInterviewTests : IDisposable
             ("form-factors", Reply.Choose("web")),
             ("look-and-feel", Reply.Skip));
 
-        var report = new SuiteRepository(root).Init(ReleaseWithInterview(scratch, flow.ToJsonString()), "New type", "new-type", new SetupInterview(asker, NothingInstalled.Instance, NothingInstalled.Instance));
+        var report = new SuiteRepository(root).Init(ReleaseWithInterview(scratch, flow.ToJsonString()), "New type", "new-type", new SetupInterview(asker, NothingInstalled.Instance, NothingInstalled.Instance, "Sam Example"));
 
         asker.AssertFinished();
         Assert.Equal(ProfileState.SetUp, report.Profile);

@@ -9,7 +9,7 @@ namespace Quorfee.Core.Suites;
 
 /// <summary>
 /// The capability bindings in a profile's <c>adapters</c> field, and whether the profile is set up (contracts/profile,
-/// <c>profile/1</c>). A profile that isn't set up yet may hold only the bindings <c>quorfee init</c> provisioned with
+/// <c>profile/2</c>, or <c>profile/1</c> written before it). A profile that isn't set up yet may hold only the bindings <c>quorfee init</c> provisioned with
 /// (the contract's rule 5); the setup interview keeps them when it writes the rest.
 /// </summary>
 public static partial class ProfileBindings
@@ -62,7 +62,7 @@ public static partial class ProfileBindings
     /// <summary>A profile that isn't set up yet, holding only these bindings.</summary>
     public static string RenderBindingsOnly(IReadOnlyDictionary<string, string> bindings)
     {
-        var text = new StringBuilder("---\nformat: profile/1\nadapters:\n");
+        var text = new StringBuilder("---\nformat: profile/2\nadapters:\n");
         foreach (var (capability, adapter) in bindings.OrderBy(b => b.Key, StringComparer.Ordinal))
         {
             text.Append("  ").Append(capability).Append(": ").Append(FrontMatter.Quote(adapter)).Append('\n');

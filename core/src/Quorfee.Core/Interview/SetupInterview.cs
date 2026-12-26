@@ -12,7 +12,11 @@ namespace Quorfee.Core.Interview;
 /// a Change. If the flow can't be read, or the owner stops part-way, nothing is written but the placeholder, and the
 /// owner is told why.
 /// </summary>
-public sealed class SetupInterview(IInterviewAsker asker, IAdapterCatalogue adapters, IWorkflowCatalogue workflows) : IProfileInterview
+/// <param name="asker">Whoever puts the questions to the owner.</param>
+/// <param name="adapters">The adapters installed, which the interview offers.</param>
+/// <param name="workflows">The workflow patterns installed, which the interview offers.</param>
+/// <param name="owner">Who answers, as the profile will name them: the owner, who holds every gate until the profile says otherwise.</param>
+public sealed class SetupInterview(IInterviewAsker asker, IAdapterCatalogue adapters, IWorkflowCatalogue workflows, string owner) : IProfileInterview
 {
     /// <summary>The notice when the profile is already set up.</summary>
     public const string AlreadySetUp = "The profile is already set up, so the setup interview didn't run. Changing the profile is a Change.";
@@ -86,7 +90,7 @@ public sealed class SetupInterview(IInterviewAsker asker, IAdapterCatalogue adap
         var capabilities = flow.Questions.Where(q => q.Answer.Capability is not null).ToDictionary(q => q.Id, q => q.Answer.Capability!, StringComparer.Ordinal);
 
         // As above: a fixed file name in the chosen suite repository.
-        File.WriteAllText(profile, ProfileDocument.Render(record, kept, capabilities), new System.Text.UTF8Encoding(false)); // nosemgrep
+        File.WriteAllText(profile, ProfileDocument.Render(record, owner, kept, capabilities), new System.Text.UTF8Encoding(false)); // nosemgrep
         return new(ProfileState.SetUp, [.. record.Notices, .. notices]);
     }
 }

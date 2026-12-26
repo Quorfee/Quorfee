@@ -140,6 +140,10 @@ class ProvisioningThroughAnAdapter(unittest.TestCase):
                 profile = (suite / "profile.md").read_text(encoding="utf-8")
                 self.assertIn(f'adapters:\n  repository: "{adapter_id}"\n', profile)
                 self.assertEqual(output["profile"], "not-set-up")
+                # M2-02: init writes profile/2, and check finds the profile valid against its contract.
+                self.assertTrue(profile.startswith("---\nformat: profile/2\n"), profile)
+                code, output = self.run_json("check", "--repository", str(suite), "--adapters", str(adapters))
+                self.assertEqual((code, output["outcome"]), (0, "done"), output)
 
                 code, output = self.run_json("status", "--repository", str(suite), "--adapters", str(adapters))
                 self.assertEqual((code, output["outcome"]), (0, "done"), output)

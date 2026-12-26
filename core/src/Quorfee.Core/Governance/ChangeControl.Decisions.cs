@@ -137,6 +137,11 @@ public sealed partial class ChangeControl
             return RefusedDecision(decision, [new("decision-final", decision.Path, $"Decision {id} is already {decision.Status}. A decision in force is replaced by proposing a new one that supersedes it.")]);
         }
 
+        if (Profiles.ProfileGates.Check(CatalogueRoot, by, decision.Gate, $"{(@event == "accepted" ? "accept" : "reject")} decision {id}", out var holderNotice) is { } notHolder)
+        {
+            return RefusedDecision(decision, [notHolder]);
+        }
+
         var now = Now(report, problems);
         if (now is null)
         {
@@ -174,7 +179,7 @@ public sealed partial class ChangeControl
             return new DecisionResult(SuiteOutcome.Failed, null, [], [failure], []);
         }
 
-        var notices = new List<string> { $"Quorfee can't yet check that {by} holds {decision.Gate}: who holds each responsibility comes with the profile." };
+        var notices = holderNotice is null ? new List<string>() : [holderNotice];
         if (@event == "accepted" && decision.Supersedes.Count > 0)
         {
             notices.Add($"Decision {id} supersedes {string.Join(", ", decision.Supersedes)}, which {(decision.Supersedes.Count == 1 ? "is" : "are")} now superseded.");
