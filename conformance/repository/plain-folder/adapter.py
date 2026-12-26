@@ -413,7 +413,10 @@ def op_purge(folder: Folder, i: dict) -> dict:
                     g["sha256"] = folder.keep(cleaned)
                     changed = True
             out.append(g)
-        return out, changed
+        # A change that renamed a file to the name the purge gives its old name, as a purge of a record's title does,
+        # now writes and removes one path: it keeps the write.
+        written = {g["path"] for g in out if g["action"] != "remove"}
+        return [g for g in out if g["action"] != "remove" or g["path"] not in written], changed
 
     def clean_why(entry: dict, key: str = "why") -> bool:
         if key in entry and clean_text(entry[key]) != entry[key]:
@@ -421,13 +424,15 @@ def op_purge(folder: Folder, i: dict) -> dict:
             return True
         return False
 
-    # Two paths a placeholder would make one are not purged (rule 4).
-    every_path = {f["path"] for c in folder.changes() for f in c["files"]}
-    every_path |= {f["path"] for p in folder.proposals().values() for f in p["files"]}
-    targets: dict[str, str] = {}
-    for path in sorted(every_path):
-        target = clean_text(path, PATH_PLACEHOLDER)
-        if target in targets and targets[target] != path or (target != path and target in every_path):
+    # Two paths a placeholder would make one, at any one point or in any one proposal, are not purged (rule 4). A path
+    # that was renamed, the old name gone before the new one came, is no clash.
+    states = [set(folder.state_at(c["id"])) for c in folder.changes()]
+    for p in folder.proposals().values():
+        base = set(folder.state_at(p["base"])) if p.get("base") else set()
+        states.append(base | {f["path"] for f in p["files"]})
+    for paths in states:
+        targets = {clean_text(path, PATH_PLACEHOLDER) for path in paths}
+        if len(targets) < len(paths):
             raise NeedsChoice(
                 [
                     {
@@ -442,7 +447,6 @@ def op_purge(folder: Folder, i: dict) -> dict:
                     }
                 ]
             )
-        targets[target] = path
 
     before = folder.state_at(folder.tip()) if folder.tip() else {}
     changes, changed_count = [], 0

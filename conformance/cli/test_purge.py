@@ -13,7 +13,11 @@ purged credential raises an informer saying it must be replaced.
 
 V1 and V2 run on the test-only plain folder beside the repository capability's contract tests, and on the adapter
 package QUORFEE_REPOSITORY_ADAPTER names, as CI names the reference adapter; V3 on a copy of the plain folder that
-doesn't offer `purge`.
+doesn't offer `purge`, and its credential case on each adapter that does.
+
+Then each gap independent testing found (M2-09.T5): a text in a Change's title, which its file name holds cut short; a
+text a record holds escaped; a text only in a proposal the repository keeps; a rename onto a file already there; and a
+name the decision log holds, refused saying why.
 
 Run: QUORFEE_CLI=/path/to/quorfee python -m unittest conformance/cli/test_purge.py
 """
@@ -25,6 +29,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -241,6 +246,137 @@ class PurgingRevealedInformation(unittest.TestCase):
             self.assertGreaterEqual(len(informer["options"]), 2)
         for out in self.outputs:
             self.assertNotIn(leaked, out)
+
+    def test_v3_a_purged_credential_must_be_replaced_on_each_adapter_that_purges(self):
+        def check(adapters: Path) -> None:
+            leaked = "PASS" + "WORD=correct-horse-battery-staple"
+            suite = self.suite(adapters, f"the shared login is {leaked} for everyone")
+            output = self.purge(suite, adapters, leaked, kind="credential", described="a shared login")
+            self.assertEqual(output["outcome"], "done", output)
+            self.assertIn("replace", " ".join(i["summary"] for i in output["informers"]).lower())
+            for path in suite.rglob("*"):
+                if path.is_file():
+                    self.assertNotIn(leaked.encode(), path.read_bytes(), path)
+            for out in self.outputs:
+                self.assertNotIn(leaked, out)
+
+        self.each_package(check)
+
+    def flags(self, suite: Path, adapters: Path, by: str = "Sam Example") -> tuple[str, ...]:
+        return ("--repository", str(suite), "--adapters", str(adapters), "--by", by)
+
+    def purge(
+        self, suite: Path, adapters: Path, text: str, kind: str = "confidential", described: str = "a remark"
+    ) -> dict:
+        """Proposes, approves and applies a purge of the text, returning what applying it gave."""
+        flags = self.flags(suite, adapters)
+        code, output = self.run_json("purge", "--propose", "--kind", kind, "--described", described, *flags, given=text)
+        if code != 0:
+            return output
+        change = output["change"]["id"]
+        self.run_json("change", "--approve", change, *self.flags(suite, adapters, "Olive Owner"))
+        return self.run_json("purge", "--apply", change, *flags, given=text)[1]
+
+    def change(self, suite: Path, adapters: Path, title: str, why: str = "Planning ahead.") -> dict:
+        flags = self.flags(suite, adapters)
+        code, output = self.run_json(
+            "change", "--propose", "--title", title, "--why", why, "--affects", "ideas/next-year.md",
+            "--gate", "approve-suite-change", *flags,
+        )  # fmt: skip
+        self.assertEqual(code, 0, output)
+        self.run_json("change", "--approve", output["change"]["id"], *flags)
+        return output["change"]
+
+    def assert_log_verifies(self, suite: Path) -> None:
+        code, output = self.run_json("log", "--repository", str(suite))
+        self.assertEqual((code, output["outcome"]), (0, "done"), output)
+
+    def test_a_text_in_a_title_and_its_file_name_is_purged(self):
+        def check(adapters: Path) -> None:
+            suite = self.suite(adapters)
+            told = self.change(suite, adapters, f"Announce that {SENTENCE}")
+            self.assertNotIn(SENTENCE.replace(" ", "-"), told["path"])
+            output = self.purge(suite, adapters, SENTENCE)
+            self.assertEqual(output["outcome"], "done", output)
+            self.assertTrue((suite / "changes" / f"{told['id']}-announce-that-purged.md").exists())
+            self.assertFalse((suite / told["path"]).exists())
+            self.assert_nowhere(suite, SENTENCE)
+            self.assertFalse([p for p in suite.rglob("*") if "riverside" in p.name])
+            self.assert_log_verifies(suite)
+
+        self.each_package(check)
+
+    def test_a_text_a_record_holds_escaped_is_purged_and_the_log_verifies(self):
+        def check(adapters: Path) -> None:
+            quoted = 'the "Zebra" plant shuts next autumn for good'
+            suite = self.suite(adapters)
+            told = self.change(suite, adapters, f"Say {quoted}")
+            self.assertIn('\\"Zebra\\"', (suite / told["path"]).read_text(encoding="utf-8"))
+            output = self.purge(suite, adapters, quoted)
+            self.assertEqual(output["outcome"], "done", output)
+            for path in suite.rglob("*"):
+                if path.is_file():
+                    self.assertNotIn(b"Zebra", path.read_bytes(), path)
+            self.assert_log_verifies(suite)
+
+        self.each_package(check)
+
+    def test_a_text_only_in_a_proposal_is_found_and_purged(self):
+        def check(adapters: Path) -> None:
+            suite = self.suite(adapters)
+            package = next((adapters / "repository").iterdir())
+            request = {
+                "protocol": "1.0",
+                "capability": "repository",
+                "operation": "propose",
+                "input": {
+                    "by": {"kind": "person", "name": "Sam Example"},
+                    "why": "An idea about the hill farm sale next month.",
+                    "files": [{"path": "ideas/farm.md", "action": "write", "encoding": "utf-8", "content": "x\n"}],
+                },
+            }
+            # The adapter under test, copied into this test's own folder, run with this Python from an argument list.
+            done = subprocess.run(  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
+                [sys.executable, str(package / "adapter.py")],
+                cwd=suite,
+                input=json.dumps(request).encode(),
+                capture_output=True,
+                timeout=60,
+                check=False,
+            )
+            self.assertEqual(json.loads(done.stdout)["status"], "done", done.stdout)
+            output = self.purge(suite, adapters, "hill farm sale")
+            self.assertEqual(output["outcome"], "done", output)
+            self.assert_nowhere(suite, "the hill farm sale next month")
+            self.assert_log_verifies(suite)
+
+        self.each_package(check)
+
+    def test_a_rename_onto_a_file_already_there_is_refused(self):
+        def check(adapters: Path) -> None:
+            suite = self.suite(adapters)
+            (suite / "ideas" / "riverside-office.md").write_text("a\n", encoding="utf-8", newline="\n")
+            (suite / "ideas" / "purged.md").write_text("b\n", encoding="utf-8", newline="\n")
+            flags = self.flags(suite, adapters)
+            code, output = self.run_json(
+                "purge", "--propose", "--kind", "other", "--described", "an office", *flags, given="riverside office"
+            )
+            self.assertEqual([p["code"] for p in output["problems"]], ["purge-path-taken"], output)
+            self.assertEqual((suite / "ideas" / "purged.md").read_text(encoding="utf-8"), "b\n")
+
+        self.each_package(check)
+
+    def test_a_name_the_decision_log_holds_is_refused_saying_why(self):
+        def check(adapters: Path) -> None:
+            suite = self.suite(adapters)
+            flags = self.flags(suite, adapters)
+            code, output = self.run_json(
+                "purge", "--propose", "--kind", "personal", "--described", "a name", *flags, given="Sam Example"
+            )
+            self.assertEqual([p["code"] for p in output["problems"]], ["purge-in-log"], output)
+            self.assertIn("who took a step", output["problems"][0]["message"])
+
+        self.each_package(check)
 
 
 if __name__ == "__main__":

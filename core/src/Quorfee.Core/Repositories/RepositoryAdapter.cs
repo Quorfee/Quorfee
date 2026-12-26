@@ -47,6 +47,9 @@ public sealed record RepositoryFileChange(string Path, byte[]? Content)
 /// <summary>One recorded change, as history lists it.</summary>
 public sealed record RepositoryChange(string Point, IReadOnlyList<string> Parents, string Why, IReadOnlyList<string> Paths);
 
+/// <summary>A proposal the repository keeps: its why, the why it was withdrawn with, and, when asked for by id, the files it writes.</summary>
+public sealed record RepositoryProposal(string Id, string State, string Why, string? WithdrawnWhy, IReadOnlyDictionary<string, byte[]> Files);
+
 /// <summary>A place a purge couldn't reach, in plain words, and what can be done about it.</summary>
 public sealed record RepositoryUnreached(string Place, IReadOnlyList<string> Options);
 
@@ -145,6 +148,50 @@ public sealed class RepositoryAdapter(string id, RepositoryDeclaration declarati
 
             return changes;
         });
+    }
+
+    /// <summary>
+    /// The proposals the repository keeps, open, accepted and withdrawn, each with the files it writes: listed, then each
+    /// asked for by its id, since the list gives no files.
+    /// </summary>
+    public RepositoryOutcome<IReadOnlyList<RepositoryProposal>> Proposals(string folder)
+    {
+        var listed = Call<IReadOnlyList<string>>(folder, "proposals", [], r => (r["proposals"] as JsonArray)?.OfType<JsonObject>().Select(p => Text(p["id"])).OfType<string>().ToList());
+        if (!listed.Done)
+        {
+            return new(listed.Status, null, listed.Reason, listed.Informers);
+        }
+
+        var proposals = new List<RepositoryProposal>();
+        foreach (var id in listed.Value!)
+        {
+            var one = Call(folder, "proposals", new JsonObject { ["id"] = id }, r =>
+            {
+                if ((r["proposals"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault() is not { } p)
+                {
+                    return null;
+                }
+
+                var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
+                foreach (var file in (p["files"] as JsonArray ?? []).OfType<JsonObject>())
+                {
+                    if (Text(file["path"]) is { } path && Text(file["content"]) is { } content)
+                    {
+                        files[path] = Text(file["encoding"]) == "base64" ? Convert.FromBase64String(content) : Encoding.UTF8.GetBytes(content);
+                    }
+                }
+
+                return new RepositoryProposal(id, Text(p["state"]) ?? "", Text(p["why"]) ?? "", Text(p["withdrawn"]?["why"]), files);
+            });
+            if (!one.Done)
+            {
+                return new(one.Status, null, one.Reason, one.Informers);
+            }
+
+            proposals.Add(one.Value!);
+        }
+
+        return new(AdapterStatus.Done, proposals, null, []);
     }
 
     /// <summary>Whether the adapter offers the optional purge operation (repository/1, ADR 0013).</summary>

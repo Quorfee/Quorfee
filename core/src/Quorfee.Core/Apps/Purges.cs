@@ -4,6 +4,8 @@
 
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Quorfee.Core.Governance;
 using Quorfee.Core.Repositories;
@@ -86,12 +88,19 @@ public static partial class Purges
         var found = reaches.Select(r => (Reach: r, Found: Find(r, matcher!))).ToList();
         if (found.FirstOrDefault(f => f.Found.InLog.Count > 0) is { Reach: not null } logged)
         {
-            return PurgeReport.Refused(null, new SuiteProblem("purge-in-log", logged.Found.InLog[0], "What you asked to purge is in a decision log, which is never rewritten, so it can't be purged. Ask the owner what to do: a decision log written before decision-log/2 keeps each record's path, which can hold a record's title."));
+            return PurgeReport.Refused(null, InLog(logged.Reach, logged.Found.InLog[0], matcher!));
         }
 
         if (found.All(f => !f.Found.Any))
         {
-            return PurgeReport.Refused(null, new SuiteProblem("purge-not-found", null, "What you asked to purge isn't in the suite, its history, or any of its standalone apps. Check it was given exactly as written, on standard input."));
+            var unread = found.SelectMany(f => f.Found.Unread).ToList();
+            var also = unread.Count == 0 ? "" : $" It couldn't read {string.Join(" or ", unread)}.";
+            return PurgeReport.Refused(null, new SuiteProblem("purge-not-found", null, $"What you asked to purge isn't in anything Quorfee can read: the suite's files, its accepted history and its proposals, and those of each standalone app it lists.{also} A repository can keep more than Quorfee reads, such as a version control system's other branches and tags, and their names: if it is only there, remove it with that system's own tools, as its own guide says. Otherwise check it was given exactly as written, on standard input."));
+        }
+
+        if (found.Select(f => Taken(f.Reach, f.Found, matcher!)).FirstOrDefault(t => t is not null) is { } taken)
+        {
+            return PurgeReport.Refused(null, taken);
         }
 
         var control = StepRecorders.Control(suite.Root, installed, out var refusal, clock);
@@ -108,7 +117,7 @@ public static partial class Purges
             affects.Add(SuiteContract.FileName);
         }
 
-        var body = Body(kind, described, affects, main.Places.Count == 0, apps);
+        var body = Body(kind, described, affects, main.Places.Count == 0, apps, main.Proposals);
         var request = new ChangeRequest(Title, why, affects, Gate, by.Name, null, [], body, kind, described);
         Holds(matcher!, text, ("the Change's places", string.Join("\n", affects)), ("the Change's body", body), problems);
         if (problems.Count > 0)
@@ -182,7 +191,12 @@ public static partial class Purges
         var found = reaches.Select(r => (Reach: r, Found: Find(r, matcher!))).ToList();
         if (found.FirstOrDefault(f => f.Found.InLog.Count > 0) is { Reach: not null } logged)
         {
-            return PurgeReport.Refused(change, new SuiteProblem("purge-in-log", logged.Found.InLog[0], "What you asked to purge is in a decision log, which is never rewritten, so nothing has been purged."));
+            return PurgeReport.Refused(change, InLog(logged.Reach, logged.Found.InLog[0], matcher!));
+        }
+
+        if (found.Select(f => Taken(f.Reach, f.Found, matcher!)).FirstOrDefault(t => t is not null) is { } taken)
+        {
+            return PurgeReport.Refused(change, taken);
         }
 
         var notices = new List<string>();
@@ -248,7 +262,13 @@ public static partial class Purges
         // Whether the history could be read.
         public bool HistoryRead { get; set; }
 
-        public bool Any => Forms.Count > 0 || Places.Count > 0;
+        // Proposals, open or closed, that hold it.
+        public int Proposals { get; set; }
+
+        // What the repository keeps that couldn't be read: its history, or its proposals.
+        public List<string> Unread { get; } = [];
+
+        public bool Any => Forms.Count > 0 || Places.Count > 0 || Proposals > 0;
     }
 
     private sealed record Step(SuiteOutcome Outcome, IReadOnlyList<string> Places, IReadOnlyList<SuiteProblem> Problems, IReadOnlyList<string> Notices, IReadOnlyList<SuiteInformer> Informers);
@@ -297,14 +317,14 @@ public static partial class Purges
     }
 
     // Finds the text in a repository: in its files now, and, through its adapter, in every earlier version.
-    private static Found Find(Reach reach, Regex matcher)
+    private static Found Find(Reach reach, Pattern matcher)
     {
         var found = new Found();
         foreach (var path in Files(reach))
         {
             var bytes = File.ReadAllBytes(Path.Combine(reach.Root, path));
             var inContent = Look(matcher, bytes, found);
-            var inPath = Look(matcher, path, found);
+            var inPath = LookPath(matcher, path, found);
             if (IsLog(path))
             {
                 if (inContent || inPath)
@@ -331,9 +351,11 @@ public static partial class Purges
             return found;
         }
 
+        InProposals(reach, matcher, found);
         var history = reach.Adapter.History(reach.Root);
         if (!history.Done)
         {
+            found.Unread.Add($"{reach.Label}'s history");
             return found;
         }
 
@@ -352,7 +374,7 @@ public static partial class Purges
             var read = reach.Adapter.Read(reach.Root, paths, change.Point);
             foreach (var path in paths)
             {
-                var inPath = Look(matcher, path, found);
+                var inPath = LookPath(matcher, path, found);
                 var bytes = read.Done && read.Value!.TryGetValue(path, out var b) ? b : null;
                 var inContent = bytes is not null && Look(matcher, bytes, found);
                 if (bytes is not null && path.EndsWith($"{AppContract.InheritedFolder}/{AppContract.StampName}", StringComparison.Ordinal))
@@ -416,8 +438,30 @@ public static partial class Purges
         return found;
     }
 
+    // Finds the text in the proposals a repository keeps, open or closed: in their whys, and in the files they write.
+    private static void InProposals(Reach reach, Pattern matcher, Found found)
+    {
+        var proposals = reach.Adapter!.Proposals(reach.Root);
+        if (!proposals.Done)
+        {
+            found.Unread.Add($"{reach.Label}'s proposals");
+            return;
+        }
+
+        foreach (var proposal in proposals.Value!)
+        {
+            var held = Look(matcher, proposal.Why, found) | (proposal.WithdrawnWhy is { } why && Look(matcher, why, found));
+            foreach (var (path, bytes) in proposal.Files)
+            {
+                held |= LookPath(matcher, path, found) | Look(matcher, bytes, found);
+            }
+
+            found.Proposals += held ? 1 : 0;
+        }
+    }
+
     // Purges one repository: rewrites its files, logs the purge, records it, and asks its adapter to purge history.
-    private static Step ApplyIn(Reach reach, Found found, ChangeControl control, ChangeRecord change, string suiteId, RepositoryActor by, Regex matcher, IReadOnlyList<InstalledAdapter> installed, Func<DateTimeOffset>? clock)
+    private static Step ApplyIn(Reach reach, Found found, ChangeControl control, ChangeRecord change, string suiteId, RepositoryActor by, Pattern matcher, IReadOnlyList<InstalledAdapter> installed, Func<DateTimeOffset>? clock)
     {
         var id = change.Id;
         var forms = found.Forms.OrderByDescending(f => f.Length).ThenBy(f => f, StringComparer.Ordinal).ToList();
@@ -518,7 +562,7 @@ public static partial class Purges
             if (purged.Done)
             {
                 notices.Add($"The repository adapter {reach.Adapter.Id} purged {reach.Label}'s history: {purged.Value!.Changes} earlier changes, {purged.Value.Proposals} proposals and {purged.Value.Paths} paths held it.");
-                informers.AddRange(purged.Value.Unreached.Select(u => new SuiteInformer($"{u.Place} may still hold what was purged from {reach.Label}.", null, [.. u.Options.Select(o => new InformerOption(o, "as the repository adapter describes"))], u.Options[0])));
+                informers.AddRange(purged.Value.Unreached.Select(u => new SuiteInformer($"{u.Place.TrimEnd('.')} may still hold what was purged from {reach.Label}.", null, [.. u.Options.Select(o => new InformerOption(o, "as the repository adapter describes"))], u.Options[0])));
             }
             else
             {
@@ -536,7 +580,7 @@ public static partial class Purges
     }
 
     // A standalone app's own record of the suite's purge: proposed, approved by the same approval, and applied with it.
-    private static Step AppPurge(Reach reach, Found found, ChangeRecord suiteChange, string suiteId, RepositoryActor by, Regex matcher, IReadOnlyList<InstalledAdapter> installed, Func<DateTimeOffset>? clock)
+    private static Step AppPurge(Reach reach, Found found, ChangeRecord suiteChange, string suiteId, RepositoryActor by, Pattern matcher, IReadOnlyList<InstalledAdapter> installed, Func<DateTimeOffset>? clock)
     {
         var control = StepRecorders.Control(reach.Root, installed, out var refusal, clock);
         if (control is null)
@@ -566,6 +610,61 @@ public static partial class Purges
         var body = Body(suiteChange.Purge!, suiteChange.PurgeDescribed!, affects, historyOnly, []);
         var proposed = control.Propose(new ChangeRequest(Title, suiteChange.Why, affects, AppGate, suiteChange.RequestedBy, null, [$"Change {suiteChange.Id} of {suiteId}"], body, suiteChange.Purge, suiteChange.PurgeDescribed));
         return proposed.Outcome != SuiteOutcome.Done ? proposed : control.Decide(proposed.Change!.Id, "approved", suiteChange.DecidedBy ?? by.Name);
+    }
+
+    // Why a decision log holding the text means it can't be purged, as the log shows it: a name of who took a step, or
+    // a record's path, which a log begun before decision-log/2 keeps (decision contract, rule 11).
+    private static SuiteProblem InLog(Reach reach, string log, Pattern matcher)
+    {
+        var file = Path.Combine(reach.Root, log);
+        var fields = new SortedSet<string>(StringComparer.Ordinal);
+        if (File.Exists(file))
+        {
+            foreach (var line in File.ReadLines(file))
+            {
+                try
+                {
+                    if (JsonNode.Parse(line) is JsonObject entry)
+                    {
+                        fields.UnionWith(entry.Where(e => e.Value is JsonValue v && v.TryGetValue<string>(out var x) && (matcher.Content.IsMatch(x) || (e.Key == "path" && matcher.Path.IsMatch(x)))).Select(e => e.Key));
+                    }
+                }
+                catch (JsonException)
+                {
+                    // A line that isn't JSON is the log check's to report.
+                }
+            }
+        }
+
+        var start = $"What you asked to purge is in the decision log {log}";
+        return new("purge-in-log", log, fields.Contains("by")
+            ? $"{start}, as the name of who took a step. A decision log keeps who took each step and is never rewritten, so a purge can't remove a name it holds, and nothing has been changed. If it is someone's name, purge what was written about them instead, giving it without the name."
+            : fields.Contains("path")
+                ? $"{start}, in a record's path, which a log begun before decision-log/2 keeps and which can hold the record's title. A decision log is never rewritten, so nothing has been changed. Ask the owner whether to leave those words in the log, or to start a new suite repository, with a new log, from the current files."
+                : $"{start}, which is never rewritten, so it can't be purged, and nothing has been changed. Ask the owner what to do.");
+    }
+
+    // A rename a purge would make onto a file that is already there, or two files it would rename to one name: refused,
+    // since one file would replace the other. The message names only the path that is there, which doesn't hold it.
+    private static SuiteProblem? Taken(Reach reach, Found found, Pattern matcher)
+    {
+        var rename = Renamed(matcher);
+        var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in found.Current)
+        {
+            var target = rename(path);
+            if (target == path)
+            {
+                continue;
+            }
+
+            if (!targets.Add(target) || File.Exists(Path.Combine(reach.Root, target)) || Directory.Exists(Path.Combine(reach.Root, target)))
+            {
+                return new("purge-path-taken", target, $"The purge would rename a file that holds it to {target}{(reach.Standalone ? $" in {reach.Label}" : "")}, which is taken, so nothing has been changed. Rename or move {target} first, then purge again.");
+            }
+        }
+
+        return null;
     }
 
     // Where a record's log is: "" for the repository's own, or "apps/<id>/" for an app inside the suite.
@@ -607,9 +706,14 @@ public static partial class Purges
         }
     }
 
+    // What a purge looks for: the text in content, and the text in a path.
+    private sealed record Pattern(Regex Content, Regex Path, IReadOnlyList<string> Words);
+
     // The text as a pattern: its words in order, with any run of white space between them, so that a sentence wrapped
-    // across lines is found too. Each match is purged as the exact form it was written in.
-    private static Regex? Matcher(string text, List<SuiteProblem> problems)
+    // across lines is found too, and each character also as a record or other structured file escapes it: a quote as
+    // \", a backslash doubled, a slash as \/, a character beyond ASCII as \u and its code, and a line break between
+    // words as \n. Each match is purged as the exact form it was written in, so a record still verifies, on any adapter.
+    private static Pattern? Matcher(string text, List<SuiteProblem> problems)
     {
         var words = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         if (words.Length == 0)
@@ -618,11 +722,34 @@ public static partial class Purges
             return null;
         }
 
-        return new Regex(string.Join(@"\s+", words.Select(Regex.Escape)), RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
+        var content = new Regex(string.Join(@"(?:\s|\\[nrt])+", words.Select(Escaped)), RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
+        var plain = Words(text);
+        var path = plain.Count == 0 ? content : new Regex($"(?<![a-z0-9]){string.Join("[^a-z0-9]+", plain.Select(Regex.Escape))}(?![a-z0-9])", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, TimeSpan.FromSeconds(5));
+        return new Pattern(content, path, plain);
+    }
+
+    private static string Escaped(string word)
+    {
+        var pattern = new StringBuilder();
+        foreach (var rune in word.EnumerateRunes())
+        {
+            var c = rune.ToString();
+            pattern.Append(c switch
+            {
+                "\"" => "\\\\?\"",
+                "\\" => "\\\\{1,2}",
+                "/" => "\\\\?/",
+                "'" => "'{1,2}",
+                _ when rune.Value < 0x80 => Regex.Escape(c),
+                _ => $"(?:{Regex.Escape(c)}|{string.Concat(c.Select(u => $"\\\\u(?i:{(int)u:x4})"))})",
+            });
+        }
+
+        return pattern.ToString();
     }
 
     // Purge rule 1 of the change contract: a record holds none of what it purges, nor any run of three of its words.
-    private static void Holds(Regex matcher, string text, (string What, string Value) first, (string What, string Value) second, List<SuiteProblem> problems)
+    private static void Holds(Pattern matcher, string text, (string What, string Value) first, (string What, string Value) second, List<SuiteProblem> problems)
     {
         var words = Words(text);
         foreach (var (what, value) in new[] { first, second }.Where(x => x.Value.Length > 0))
@@ -630,7 +757,7 @@ public static partial class Purges
             var held = Words(value);
             var joined = $" {string.Join(' ', held)} ";
             var run = Math.Min(Run, words.Count);
-            var holds = matcher.IsMatch(value) || Enumerable.Range(0, words.Count - run + 1).Any(i => joined.Contains($" {string.Join(' ', words.Skip(i).Take(run))} ", StringComparison.Ordinal));
+            var holds = matcher.Content.IsMatch(value) || Enumerable.Range(0, words.Count - run + 1).Any(i => joined.Contains($" {string.Join(' ', words.Skip(i).Take(run))} ", StringComparison.Ordinal));
             if (holds)
             {
                 problems.Add(new("purge-record-holds-it", null, $"{char.ToUpperInvariant(what[0])}{what[1..]} would hold some of what is purged. Say what kind of information it was, without repeating any of it."));
@@ -640,7 +767,48 @@ public static partial class Purges
 
     private static List<string> Words(string text) => [.. NotWord().Split(text.ToLowerInvariant()).Where(w => w.Length > 0)];
 
-    private static bool Look(Regex matcher, byte[] bytes, Found found) => IsText(bytes) ? Look(matcher, Encoding.UTF8.GetString(bytes), found) : Look(matcher, Encoding.Latin1.GetString(bytes), found);
+    private static bool Look(Pattern matcher, byte[] bytes, Found found) => IsText(bytes) ? Look(matcher, Encoding.UTF8.GetString(bytes), found) : Look(matcher, Encoding.Latin1.GetString(bytes), found);
+
+    private static bool Look(Pattern matcher, string text, Found found) => Look(matcher.Content, text, found);
+
+    // A path holds the text in any of its forms, or as a title is written in a record's file name: its words in order,
+    // in any case, with anything that isn't a letter or digit between them.
+    private static bool LookPath(Pattern matcher, string path, Found found)
+    {
+        var any = Look(matcher.Content, path, found) | Look(matcher.Path, path, found);
+        if (Cut(matcher, path) is { } cut)
+        {
+            found.Forms.Add(cut);
+            any = true;
+        }
+
+        return any;
+    }
+
+    // A record's file name holds its title cut to whole words within 60 characters, so a title that ends with the text
+    // can end in only its first words. At least three of them (purge rule 1 of the change contract allows fewer),
+    // ending the name, where the next word wouldn't have fitted.
+    private static string? Cut(Pattern matcher, string path)
+    {
+        var m = RecordPath().Match(path);
+        if (!m.Success)
+        {
+            return null;
+        }
+
+        var name = Path.GetFileNameWithoutExtension(path);
+        var slug = name[(m.Groups[2].Value.Length + 1)..];
+        for (var k = matcher.Words.Count - 1; k >= Run; k--)
+        {
+            var prefix = string.Join('-', matcher.Words.Take(k));
+            if ((slug == prefix || slug.EndsWith("-" + prefix, StringComparison.Ordinal)) && slug.Length + 1 + matcher.Words[k].Length > 60)
+            {
+                return prefix;
+            }
+        }
+
+        return null;
+    }
 
     private static bool Look(Regex matcher, string text, Found found)
     {
@@ -674,7 +842,12 @@ public static partial class Purges
         Encoding.Latin1.GetBytes(forms.Aggregate(Encoding.Latin1.GetString(bytes), (t, f) => t.Replace(Encoding.Latin1.GetString(Encoding.UTF8.GetBytes(f)), Placeholder, StringComparison.Ordinal)));
 
     // A path with every part of it that holds the text replaced by the path placeholder.
-    private static Func<string, string> Renamed(Regex matcher) => path => string.Join('/', path.Split('/').Select(segment => matcher.Replace(segment, PathPlaceholder)));
+    private static Func<string, string> Renamed(Pattern matcher) => path =>
+    {
+        var cut = Cut(matcher, path);
+        var renamed = string.Join('/', path.Split('/').Select(segment => matcher.Path.Replace(matcher.Content.Replace(segment, PathPlaceholder), PathPlaceholder)));
+        return cut is null ? renamed : renamed[..^($"{cut}.md".Length)] + $"{PathPlaceholder}.md";
+    };
 
     private static void Restore(List<(string File, byte[]? Bytes)> originals)
     {
@@ -720,14 +893,26 @@ public static partial class Purges
         return (m.Groups[1].Value == GovernanceContract.ChangesFolder ? GovernanceContract.Change : GovernanceContract.Decision, m.Groups[2].Value);
     }
 
-    private static string Body(string kind, string described, IReadOnlyList<string> affects, bool historyOnly, IReadOnlyList<string> apps)
+    private static string Body(string kind, string described, IReadOnlyList<string> affects, bool historyOnly, IReadOnlyList<string> apps, int proposals = 0)
     {
         var body = new StringBuilder();
         body.Append("## What is purged\n\n")
             .Append($"Information written by accident ({kind}): {described}.\n\n")
-            .Append("## Where it is\n\n")
-            .Append(historyOnly ? "It is no longer in the current files, only in earlier versions of these, as they are named after the purge:\n\n" : "In these files, or in earlier versions of them, as they are named after the purge:\n\n")
-            .Append(string.Concat(affects.Select(a => $"- `{a}`\n")));
+            .Append("## Where it is\n\n");
+        if (historyOnly && proposals > 0)
+        {
+            body.Append($"It is in no file or earlier version the repository has accepted, only in {proposals} of its proposals, open or closed, which the purge rewrites.\n");
+        }
+        else
+        {
+            body.Append(historyOnly ? "It is no longer in the current files, only in earlier versions of these, as they are named after the purge:\n\n" : "In these files, or in earlier versions of them, as they are named after the purge:\n\n")
+                .Append(string.Concat(affects.Select(a => $"- `{a}`\n")));
+            if (proposals > 0)
+            {
+                body.Append($"\nIt is also in {proposals} of the repository's proposals, open or closed, which the purge rewrites.\n");
+            }
+        }
+
         if (apps.Count > 0)
         {
             body.Append($"\nIt is also in the standalone apps {string.Join(", ", apps)}, which each record the purge as a Change of their own when it is applied.\n");

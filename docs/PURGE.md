@@ -37,8 +37,13 @@ If it is a credential (a password, a token, a key or a connection string), revok
 Follow GitHub's guide, [Removing sensitive data from a repository](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository), which uses `git-filter-repo` with `--sensitive-data-removal`. In short:
 
 1. Take a fresh clone of the whole repository.
-2. Put each text to remove on a line of a file **outside the clone**, never in it, and rewrite every branch and tag with `--replace-text` pointing at that file. Where a file name or a folder name itself reveals something, also remove or rename that path in history (`--invert-paths --path ...`, or `--path-rename`).
-3. Check the rewrite: search the whole history for each text, for example `git log --all -S '<text>'` and a search of every file at every tag, and look at the count of affected pull requests the guide shows. If anything is left, or the count is more than you expect, throw the clone away and start again.
+2. Put each text to remove on a line of a file **outside the clone**, never in it, and rewrite every branch and tag with both `--replace-text` and `--replace-message` pointing at that file. `--replace-text` changes only files: without `--replace-message`, the text stays in any commit or tag message that holds it. Where a file name or a folder name itself reveals something, also remove or rename that path in history (`--invert-paths --path ...`, or `--path-rename`). Write each text as every way it was written, such as wrapped across a line, and as it appears escaped in a quoted value (`\"` for a double quote).
+3. Check the rewrite, reading the texts from the same file so they never go on a command line:
+   - files at every commit: `git grep -F -f <file> $(git rev-list --all)`;
+   - commit and tag messages: `git log --all --format=%B | grep -F -f <file>` and `git for-each-ref --format='%(contents)' refs/tags | grep -F -f <file>`;
+   - branch and tag names: `git for-each-ref --format='%(refname)' | grep -F -f <file>`.
+
+   Each should find nothing. `git log -S` alone isn't enough: it searches file changes, not messages. If anything is left, throw the clone away and start again. Expect the rewrite to touch more commits than held the text: `git-filter-repo` drops signatures, so every signed commit is rewritten, and so is everything after it. On Quorfee's own repository, where almost every commit is signed, that is nearly all of history, every branch included. That is expected, not a reason to start again; a count of affected pull requests far beyond what held the text is only a sign of something wrong when few commits are signed.
 4. Force-push everything, as the guide says. Branch protection may need to be off for the push; turn it back on straight afterwards. Pushes to pull request references fail, because GitHub keeps them read-only; step 5 covers them.
 5. Delete the file of texts.
 
@@ -86,3 +91,4 @@ Recorded so the next change reads them rather than re-deciding them ([CONSISTENC
 2. **It names GitHub and `git-filter-repo`**, because they are what Quorfee's own repository uses, and the steps must be followable as written (M2-09.V4). This is the Quorfee project layer, where Quorfee's own hosting is a fact, not a requirement ([LAYERS.md](../LAYERS.md)).
 3. **It points to GitHub's own guides rather than copying their commands in full**, so the steps keep up as GitHub's change, and repeats only what Quorfee adds: the order, what never to quote, and the record.
 4. **Commit identifiers never go in the record**, for the same reason the core salts its hashes ([ADR 0013](../decisions/0013-purging-recorded-history.md)): a hash over content that held the text lets anyone test a guess at it.
+5. **The check reads the texts from the file, never the command line, and searches messages and names as well as files**, since `--replace-text` and `git log -S` reach only files (the independent walk of M2-09.V4, 26 December 2026). A text on a command line lands in the shell's history.

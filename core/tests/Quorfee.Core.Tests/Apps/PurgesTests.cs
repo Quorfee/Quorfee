@@ -170,4 +170,69 @@ public sealed class PurgesTests : IDisposable
         Assert.Contains(applied.Informers, i => i.Summary.Contains("must be replaced", StringComparison.Ordinal));
         Assert.DoesNotContain(applied.Informers, i => i.Summary.Contains(secret, StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void A_title_cut_short_in_a_record_file_name_is_purged_from_it()
+    {
+        var (suite, _, adapter) = Suite();
+        var control = StepRecorders.Control(suite.Root, [adapter], out _)!;
+        var told = control.Propose(new ChangeRequest($"Announce that {Sentence}", "Planning.", [Plan], Purges.Gate, "Sam Example")).Change!;
+        Assert.DoesNotContain(Sentence.Replace(' ', '-'), told.Path, StringComparison.Ordinal);
+
+        var report = Purges.Propose(suite.Root, Sentence, "confidential", "news about an office", null, Sam, [adapter]);
+        Assert.Equal(SuiteOutcome.Done, report.Outcome);
+        Assert.Contains("changes/0002-announce-that-purged.md", report.Change!.Affects);
+        Approve(suite, adapter, report.Change.Id);
+        Assert.Equal(SuiteOutcome.Done, Purges.Apply(suite.Root, report.Change.Id, Sentence, Sam, [adapter]).Outcome);
+        Assert.True(File.Exists(Path.Combine(suite.Root, "changes/0002-announce-that-purged.md")));
+        Assert.False(File.Exists(Path.Combine(suite.Root, told.Path)));
+        Assert.Empty(new ChangeControl(suite.Root).Verify().Problems);
+    }
+
+    [Fact]
+    public void A_text_a_record_holds_escaped_is_purged_and_the_log_still_verifies()
+    {
+        const string quoted = "the \"Zebra\" plant shuts next autumn for good";
+        var (suite, _, adapter) = Suite();
+        var control = StepRecorders.Control(suite.Root, [adapter], out _)!;
+        var told = control.Propose(new ChangeRequest($"Say {quoted}", "Planning.", [Plan], Purges.Gate, "Sam Example")).Change!;
+        Assert.Contains("\\\"Zebra\\\"", File.ReadAllText(Path.Combine(suite.Root, told.Path)), StringComparison.Ordinal);
+
+        var id = Purges.Propose(suite.Root, quoted, "confidential", "news about a plant", null, Sam, [adapter]).Change!.Id;
+        Approve(suite, adapter, id);
+        Assert.Equal(SuiteOutcome.Done, Purges.Apply(suite.Root, id, quoted, Sam, [adapter]).Outcome);
+        Assert.All(Directory.EnumerateFiles(suite.Root, "*", SearchOption.AllDirectories), f => Assert.DoesNotContain("Zebra", File.ReadAllText(f), StringComparison.Ordinal));
+        Assert.Empty(new ChangeControl(suite.Root).Verify().Problems);
+    }
+
+    [Fact]
+    public void A_purge_that_would_rename_a_file_onto_another_is_refused()
+    {
+        var (suite, _, adapter) = Suite();
+        Provisioned.Record(suite, adapter, "Two ideas.", ("ideas/riverside-office.md", "a\n"), ("ideas/purged.md", "b\n"));
+        var report = Purges.Propose(suite.Root, "riverside office", "confidential", "an office", null, Sam, [adapter]);
+        var problem = Assert.Single(report.Problems);
+        Assert.Equal(("purge-path-taken", "ideas/purged.md"), (problem.Code, problem.Path));
+        Assert.Equal("b\n", File.ReadAllText(Path.Combine(suite.Root, "ideas/purged.md")));
+    }
+
+    [Fact]
+    public void A_name_the_decision_log_holds_is_refused_saying_why()
+    {
+        var (suite, _, adapter) = Suite();
+        var problem = Assert.Single(Purges.Propose(suite.Root, "Sam Example", "personal", "a name", null, Sam, [adapter]).Problems);
+        Assert.Equal("purge-in-log", problem.Code);
+        Assert.Contains("as the name of who took a step", problem.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void What_nothing_holds_is_refused_naming_what_couldnt_be_read()
+    {
+        // The test adapter declares proposals but refuses to list them, so the refusal says so.
+        var (suite, _, adapter) = Suite();
+        var problem = Assert.Single(Purges.Propose(suite.Root, "nowhere in this suite at all", "other", "a sentence", null, Sam, [adapter]).Problems);
+        Assert.Equal("purge-not-found", problem.Code);
+        Assert.Contains("couldn't read the suite's proposals", problem.Message, StringComparison.Ordinal);
+        Assert.Contains("other branches and tags", problem.Message, StringComparison.Ordinal);
+    }
 }
