@@ -1,4 +1,4 @@
-# Change 0032: A purge finds every form quorfee writes, reads proposals, and names what it can't read
+# Change 0033: A purge finds every form quorfee writes, reads proposals, and names what it can't read
 
 - **Status:** Proposed. Approved and applied when the owner approves the pull request that adds it, for M2-09.T5 (Quorfee/Quorfee#312).
 - **Kind:** One contract changed, in what an existing command does: the command line contract (`cli/1`). `purge` finds more forms of a text and reads proposals; it gains one refusal, `purge-path-taken`; and two refusals' messages say more. No schema changes. No Vision document changes. No Feature, Requirement, Test or Task is added, removed or reworded. [docs/PURGE.md](../docs/PURGE.md), Quorfee's own procedure, is corrected in the same pull request; it needs the owner's approval too (M2-09.T4's rule).
@@ -27,7 +27,7 @@ The independent testing of M2-09 (Quorfee/Quorfee#282, 26 December 2026) found a
    - `purge-not-found` names what quorfee couldn't read, and says a version control system's other branches and tags are beyond it.
    - `purge-in-log` says where in the log the text is: a name of who took a step, or a record's path a `decision-log/1` line keeps.
    - New: `purge-path-taken`, when the purge would rename a file onto a path already there, from `--propose` and `--apply`.
-   - Recorded decision 36.
+   - Recorded decision 39.
 
 ## Why this shape
 
