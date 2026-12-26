@@ -11,8 +11,9 @@ earlier version, no export and no inherited copy; the decision log verifies, and
 An adapter that can't rewrite its history purges the current files and raises an informer naming the history, and a
 purged credential raises an informer saying it must be replaced.
 
-The adapter is the test-only plain folder beside the repository capability's contract tests, which offers `purge`, and
-a copy of it that doesn't. The reference adapter's purge is M2-09.T3's, and its tests are the adapter's own.
+V1 and V2 run on the test-only plain folder beside the repository capability's contract tests, and on the adapter
+package QUORFEE_REPOSITORY_ADAPTER names, as CI names the reference adapter; V3 on a copy of the plain folder that
+doesn't offer `purge`.
 
 Run: QUORFEE_CLI=/path/to/quorfee python -m unittest conformance/cli/test_purge.py
 """
@@ -36,6 +37,15 @@ write_release = _cli.write_release
 COMMAND = _cli.COMMAND
 
 PLAIN_FOLDER = HERE.parent / "repository" / "plain-folder"
+
+
+def packages() -> dict[str, Path]:
+    found = {"plain-folder": PLAIN_FOLDER}
+    if os.environ.get("QUORFEE_REPOSITORY_ADAPTER"):
+        found["named"] = Path(os.environ["QUORFEE_REPOSITORY_ADAPTER"]).resolve()
+    return found
+
+
 SENTENCE = "the riverside office closes next spring and its team moves north"
 GATE = '---\nformat: responsibility/1\nid: "{0}"\nname: "Approve a change"\n---\n\nDecides.\n'
 
@@ -53,10 +63,10 @@ class PurgingRevealedInformation(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
-    def adapters(self, purges: bool) -> Path:
+    def adapters(self, purges: bool, package: Path = PLAIN_FOLDER) -> Path:
         folder = self.base / ("purging" if purges else "not-purging")
-        copy = folder / "repository" / "plain-folder"
-        shutil.copytree(PLAIN_FOLDER, copy, ignore=shutil.ignore_patterns("test_*", "__pycache__"))
+        copy = folder / "repository" / package.name
+        shutil.copytree(package, copy, ignore=shutil.ignore_patterns("test_*", "__pycache__"))
         if not purges:
             declaration = json.loads((copy / "repository.json").read_text(encoding="utf-8"))
             declaration["operations"].remove("purge")
@@ -87,6 +97,7 @@ class PurgingRevealedInformation(unittest.TestCase):
     def suite(self, adapters: Path, text: str = SENTENCE) -> Path:
         """A suite whose governed file holds the text across three recorded changes, one a Change now approved."""
         suite = self.base / "suite"
+        self.outputs.clear()
         (suite / "responsibilities").mkdir(parents=True)
         for gate in ("approve-suite-change", "approve-app-change"):
             (suite / "responsibilities" / f"{gate}.md").write_text(GATE.format(gate), encoding="utf-8", newline="\n")
@@ -116,8 +127,21 @@ class PurgingRevealedInformation(unittest.TestCase):
                     run = " ".join(words[i : i + 3]).encode("utf-8")
                     self.assertNotIn(run, data.replace(b"\n", b" "), path)
 
+    def each_package(self, check) -> None:
+        for name, package in packages().items():
+            with self.subTest(adapter=name):
+                for left in self.base.iterdir():
+                    if left.name != "release":
+                        shutil.rmtree(left)
+                check(self.adapters(purges=True, package=package))
+
     def test_v1_a_purged_sentence_is_gone_from_files_history_exports_and_copies(self):
-        adapters = self.adapters(purges=True)
+        self.each_package(self.v1)
+
+    def test_v2_a_purge_without_approval_is_refused_and_changes_nothing(self):
+        self.each_package(self.v2)
+
+    def v1(self, adapters: Path) -> None:
         suite = self.suite(adapters)
         flags = ("--repository", str(suite), "--adapters", str(adapters), "--by", "Sam Example")
         app = self.base / "standalone"
@@ -162,8 +186,7 @@ class PurgingRevealedInformation(unittest.TestCase):
         for out in self.outputs:
             self.assertNotIn("riverside office closes", out)
 
-    def test_v2_a_purge_without_approval_is_refused_and_changes_nothing(self):
-        adapters = self.adapters(purges=True)
+    def v2(self, adapters: Path) -> None:
         suite = self.suite(adapters)
         flags = ("--repository", str(suite), "--adapters", str(adapters), "--by", "Sam Example")
         code, output = self.run_json(

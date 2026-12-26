@@ -1,7 +1,7 @@
 {
   "capability": "repository",
   "contract": "repository/1",
-  "operations": ["read", "history", "record", "propose", "proposals", "accept", "withdraw", "access", "export", "import"],
+  "operations": ["read", "history", "record", "propose", "proposals", "accept", "withdraw", "access", "export", "import", "purge"],
   "runs": "owner-machine",
   "limits": {
     "access": "none",
