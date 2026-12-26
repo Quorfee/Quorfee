@@ -22,6 +22,7 @@ internal sealed class CommandLine
         ["update"] = ["offer", "apply", "adapters", "by"],
         ["move-suite"] = ["propose", "repository-adapter", "apply", "to", "adapters", "by"],
         ["purge"] = ["propose", "kind", "described", "why", "apply", "adapters", "by"],
+        ["profile"] = ["propose", "file", "migrate", "owner", "why", "apply", "adapters", "by"],
         ["upgrade"] = ["bundle", "roll-back", "reinstall"],
         ["change"] = ["propose", "approve", "reject", "withdraw", "title", "why", "affects", "gate", "by", "drafted-by", "builds-on", "body", "adapters"],
         ["decision"] = ["propose", "accept", "reject", "title", "gate", "by", "change", "supersedes", "body", "adapters"],
@@ -36,7 +37,7 @@ internal sealed class CommandLine
 
     private static readonly HashSet<string> TakesValue = new(StringComparer.Ordinal)
     {
-        "repository", "name", "id", "bundle", "suite", "port", "revoke", "repository-adapter", "adapters", "to", "kind", "described",
+        "repository", "name", "id", "bundle", "suite", "port", "revoke", "repository-adapter", "adapters", "to", "kind", "described", "file", "owner",
         "approve", "reject", "withdraw", "accept", "apply", "change", "supersedes", "title", "why", "affects", "gate", "by", "drafted-by", "builds-on", "body", "record", "against",
     };
 
@@ -194,6 +195,11 @@ internal sealed class CommandLine
         if (Command == "purge" && (Has("propose") == Has("apply") || Has("propose") != Has("kind") || Has("propose") != Has("described") || (Has("apply") && Has("why"))))
         {
             Fail("`purge` needs exactly one of `--propose` with `--kind <credential, personal, confidential or other>` and `--described \"<a few plain words>\"`, or `--apply <id>`, the purge's approved Change. Either way, the text to purge goes on standard input, never on the command line.");
+        }
+
+        if (Command == "profile" && (Has("propose") == Has("apply") || (Has("propose") && Has("file") == Has("migrate")) || (Has("apply") && (Has("file") || Has("migrate") || Has("why"))) || (Has("owner") && !Has("migrate"))))
+        {
+            Fail("`profile` needs exactly one of `--propose` with `--file <profile.md>`, the whole new profile, or `--migrate`, to move it to the latest version (with `--owner <name>` when it asks who owns the suite); or `--apply <id>`, the profile's approved Change.");
         }
 
         if (Command == "move-app" && (!Has("id") || !Has("to")))

@@ -16,6 +16,9 @@ namespace Quorfee.Core.Profiles;
 /// </summary>
 public static class ProfileText
 {
+    /// <summary>The profile's file, at the suite repository's root.</summary>
+    public const string FileName = "profile.md";
+
     /// <summary>The body of a profile that is set up, for people.</summary>
     public const string Body =
         "# Profile\n\n" +

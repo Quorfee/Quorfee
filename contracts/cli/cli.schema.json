@@ -12,7 +12,7 @@
     },
     "command": {
       "description": "The command that ran. `quorfee` alone, or a command line that names no command, is `none`.",
-      "enum": ["init", "interview", "status", "check", "export", "move-app", "move-suite", "purge", "update", "upgrade", "change", "decision", "log", "serve", "token", "chat", "none"]
+      "enum": ["init", "interview", "status", "check", "export", "move-app", "move-suite", "purge", "profile", "update", "upgrade", "change", "decision", "log", "serve", "token", "chat", "none"]
     },
     "outcome": {
       "description": "What happened, matching the exit code (README.md, Exit codes).",
@@ -82,6 +82,20 @@
           "recommended": { "description": "The choice recommended, as one of the options names it.", "type": "string" }
         }
       }
+    },
+    "profileChanges": {
+      "description": "From `profile`: what the change does to the profile, in plain English, one sentence each.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "marked": {
+      "description": "From `profile`: the apps inside the suite marked for regeneration, by id, because the adapters change. Each app.md gets `regenerate` once the change is applied.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "applied": {
+      "description": "From `profile`, when it is done: whether the new profile was written, by `--apply`, or by `--propose` when the profile says a change to it needs no approval and whoever proposes it holds the gate.",
+      "type": "boolean"
     },
     "places": {
       "description": "From `purge`: where the text to purge was found, now or in history, as paths from the suite's root, a place in an app named by its folder. Never the text.",
